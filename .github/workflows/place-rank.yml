@@ -2,8 +2,8 @@ name: 네이버 플레이스 일일 순위
 
 on:
   schedule:
-    # 한국시간 매일 06:40 (UTC 21:40)
-    - cron: '40 21 * * *'
+    # 한국시간 매일 06:23(UTC 21:23)
+    - cron: '23 21 * * *'
   workflow_dispatch:
     inputs:
       keywords:
