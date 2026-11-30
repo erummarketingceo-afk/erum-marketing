@@ -2,44 +2,48 @@ name: 에시르의원 네이버 상위노출 일일 트래킹
 
 on:
   schedule:
-      - cron: '0 23 * * *'
-        workflow_dispatch:
-            inputs:
-                  dry_run:
-                          description: '시트에 쓰지 않고 로그로만 결과 확인'
-                                  type: boolean
-                                          default: false
-                                                limit:
-                                                        description: '테스트용 최대 키워드 수 (비우면 전체)'
-                                                                required: false
-                                                                        default: ''
+    # 한국시간 매일 08:00 (UTC 23:00)
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '시트에 쓰지 않고 로그로만 결과 확인'
+        type: boolean
+        default: false
+      limit:
+        description: '테스트용 최대 키워드 수 (비우면 전체)'
+        required: false
+        default: ''
 
-                                                                        permissions:
-                                                                          contents: read
+permissions:
+  contents: read
 
-                                                                          concurrency:
-                                                                            group: aechir-rank-daily
-                                                                              cancel-in-progress: false
+concurrency:
+  group: aechir-rank-daily
+  cancel-in-progress: false
 
-                                                                              jobs:
-                                                                                track:
-                                                                                    runs-on: ubuntu-latest
-                                                                                        timeout-minutes: 30
-                                                                                            steps:
-                                                                                                  - uses: actions/checkout@v4
-                                                                                                        - uses: actions/setup-python@v5
-                                                                                                                with:
-                                                                                                                          python-version: '3.11'
-                                                                                                                                - name: 의존성 설치
-                                                                                                                                        run: python -m pip install -r aechir_rank_tracker/requirements.txt
-                                                                                                                                              - name: 네이버 순위 수집 및 시트 기록
-                                                                                                                                                      shell: bash
-                                                                                                                                                              env:
-                                                                                                                                                                        GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-                                                                                                                                                                                  DRY_RUN: ${{ inputs.dry_run }}
-                                                                                                                                                                                            LIMIT: ${{ inputs.limit }}
-                                                                                                                                                                                                    run: |
-                                                                                                                                                                                                              extra=()
-                                                                                                                                                                                                                        if [[ "$DRY_RUN" == "true" ]]; then extra+=(--dry-run); fi
-                                                                                                                                                                                                                                  if [[ -n "${LIMIT// /}" ]]; then extra+=(--limit "$LIMIT"); fi
-                                                                                                                                                                                                                                            python -u -m aechir_rank_tracker.main "${extra[@]}"
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 의존성 설치
+        run: python -m pip install -r aechir_rank_tracker/requirements.txt
+
+      - name: 네이버 순위 수집 및 시트 기록
+        shell: bash
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          extra=()
+          if [[ "$DRY_RUN" == "true" ]]; then extra+=(--dry-run); fi
+          if [[ -n "${LIMIT// /}" ]]; then extra+=(--limit "$LIMIT"); fi
+          python -u -m aechir_rank_tracker.main "${extra[@]}"
