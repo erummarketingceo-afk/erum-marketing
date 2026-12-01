@@ -165,15 +165,21 @@ def check_keyword(
     target_url: str,
     known_blog_ids: set[str] | None = None,
     known_cafe_posts: set[tuple[str, str]] | None = None,
+    known_cafe_ids: set[str] | None = None,
     delay: float = 2.0,
 ) -> dict:
     target = parse_target(target_url)
     blog_ids = set(known_blog_ids or set()) | {OUR_BLOG_ID}
     cafe_posts = set(known_cafe_posts or set())
+    # 우리가 글을 올리는 카페 채널(시트 D열의 카페 주소에서 수집). 같은 카페의 다른 글이
+    # 더 위에 노출되면 그 글을 우리 노출로 본다(예: 울산 울쎄라 → ▶뷰티이벤트룸◀ 3위).
+    cafe_ids = set(known_cafe_ids or set())
     if target.kind == "blog" and target.owner_id:
         blog_ids.add(target.owner_id)
     if target.kind == "cafe" and target.owner_id and target.post_id:
         cafe_posts.add((target.owner_id, target.post_id))
+    if target.kind == "cafe" and target.owner_id:
+        cafe_ids.add(target.owner_id)
     q = urllib.parse.quote(keyword)
 
     # 1. 통합검색 1페이지 (비로그인 시크릿 세션) - 결과 카드 단위로 순위 집계
@@ -187,7 +193,7 @@ def check_keyword(
         is_exact = (kind == target.kind and owner == target.owner_id and pid == target.post_id)
         is_our_channel = (
             (kind == "blog" and owner in blog_ids)
-            or (kind == "cafe" and (owner, pid) in cafe_posts)
+            or (kind == "cafe" and (owner in cafe_ids or (owner, pid) in cafe_posts))
             or ("에시르" in snippet)
             or is_exact
         )

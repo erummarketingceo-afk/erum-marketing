@@ -33,10 +33,15 @@ def main():
         for it in items
         if parse_target(it["target_url"]).kind == "cafe"
     }
+    known_cafe_ids = {
+        parse_target(it["target_url"]).owner_id
+        for it in items
+        if parse_target(it["target_url"]).kind == "cafe"
+    }
     if args.limit:
         items = items[: args.limit]
-    LOG.info("시트에서 키워드 %d건, 블로그 ID %d개, 카페 글 %d개 로드 완료",
-             len(items), len(known_blog_ids), len(known_cafe_posts))
+    LOG.info("시트에서 키워드 %d건, 블로그 ID %d개, 카페 글 %d개, 카페 채널 %d개 로드 완료",
+             len(items), len(known_blog_ids), len(known_cafe_posts), len(known_cafe_ids))
 
     results = []
     for idx, item in enumerate(items):
@@ -46,6 +51,7 @@ def main():
                 item["target_url"],
                 known_blog_ids=known_blog_ids,
                 known_cafe_posts=known_cafe_posts,
+                known_cafe_ids=known_cafe_ids,
                 delay=random.uniform(1.0, 2.0),
             )
             res["row_num"] = item["row_num"]
