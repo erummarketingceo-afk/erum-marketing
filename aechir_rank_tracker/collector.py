@@ -46,18 +46,50 @@ def parse_target(url: str) -> TargetInfo:
     return TargetInfo(m.group(1), m.group(2).lower(), m.group(3))
 
 
+# 403/429 또는 차단 문구가 나왔을 때 재시도까지 기다리는 시간(초).
+# 재시도 2회(60초, 90초) 후에도 막히면 BlockedError를 올린다.
+BLOCK_RETRY_WAITS = (60.0, 90.0)
+BLOCK_TEXT_MARKERS = ("자동화된 요청", "접속이 일시적으로 제한")
+
+
+def _block_text_message(text: str) -> str | None:
+    for marker in BLOCK_TEXT_MARKERS:
+        if marker in text:
+            return marker
+    return None
+
+
 def _fetch_html(url: str) -> str:
-    req = urllib.request.Request(url, headers=HEADERS)
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            text = resp.read().decode("utf-8", "ignore")
-    except urllib.error.HTTPError as exc:
-        if exc.code in (403, 429):
-            raise BlockedError(f"HTTP {exc.code} 차단 감지: {url}") from exc
-        raise
-    if "자동화된 요청" in text or "접속이 일시적으로 제한" in text:
-        raise BlockedError(f"네이버 자동화 차단 문구 감지: {url}")
-    return text
+    """HTML을 가져온다. 403/429/차단 문구는 60초, 90초 쉬고 최대 2번 재시도한다."""
+    attempts = len(BLOCK_RETRY_WAITS) + 1
+    for attempt in range(1, attempts + 1):
+        req = urllib.request.Request(url, headers=HEADERS)
+        text = None
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                text = resp.read().decode("utf-8", "ignore")
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (403, 429):
+                raise
+            reason = f"HTTP {exc.code} 차단 감지"
+            if attempt >= attempts:
+                raise BlockedError(f"{reason}: {url}") from exc
+            wait = BLOCK_RETRY_WAITS[attempt - 1]
+            LOG.warning("%s (%d/%d회) - %.0f초 뒤 재시도: %s", reason, attempt, attempts, wait, url)
+            time.sleep(wait)
+            continue
+
+        marker = _block_text_message(text)
+        if marker is None:
+            return text
+        reason = f"네이버 자동화 차단 문구 감지({marker})"
+        if attempt >= attempts:
+            raise BlockedError(f"{reason}: {url}")
+        wait = BLOCK_RETRY_WAITS[attempt - 1]
+        LOG.warning("%s (%d/%d회) - %.0f초 뒤 재시도: %s", reason, attempt, attempts, wait, url)
+        time.sleep(wait)
+
+    raise BlockedError(f"차단 감지 후 재시도 실패: {url}")
 
 
 def _strip_non_visible(html: str) -> str:
