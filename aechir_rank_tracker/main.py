@@ -7,7 +7,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from .collector import BlockedError, check_keyword, parse_target
-from .sheets_writer import DEFAULT_SHEET_ID, read_sheet_rows_public, write_results
+from .sheets_writer import DEFAULT_SHEET_ID, ensure_current_tab, read_sheet_rows, write_results
 
 KST = timezone(timedelta(hours=9), "KST")
 LOG = logging.getLogger(__name__)
@@ -23,7 +23,15 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    items = read_sheet_rows_public(args.sheet_id)
+    today = datetime.now(KST).date()
+    # 읽고 쓰는 대상은 그날의 회차 탭 하나(15일이면 새 회차 탭이 없을 때 만들어 준다)
+    tab_title = ensure_current_tab(args.sheet_id, today)
+
+    items = read_sheet_rows(args.sheet_id, tab_title, today)
+    if not items:
+        LOG.warning("새 회차 탭에 아직 등록된 키워드가 없습니다. ('%s' 탭)", tab_title)
+        return
+
     known_blog_ids = {
         parse_target(it["target_url"]).owner_id
         for it in items
@@ -83,8 +91,7 @@ def main():
                   len(results), len(items), blocked_error)
         sys.exit(1)
 
-    today = datetime.now(KST).date()
-    write_results(results, today, sheet_id=args.sheet_id, dry_run=args.dry_run)
+    write_results(results, today, sheet_id=args.sheet_id, tab_title=tab_title, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

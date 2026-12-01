@@ -1,17 +1,38 @@
+"""에시르의원 네이버 순위 시트 읽기/쓰기.
+
+2026-12-01 부터 시트는 새 운영 시트(월 회차 탭 구조)를 쓴다.
+- 매일 읽고 쓰는 대상은 '현재 회차 탭' 하나다.
+- 재계약일은 매월 15일이라, 15일이 되면 마지막 탭을 복제해 `12~1월` 같은
+  새 회차 탭을 만들어 쓰고, 15일 이전이면 그대로 그 회차 탭에 쓴다.
+- 순위는 시트 기존 표기(숫자만, 미노출)에 맞춘다.
+- 순위 두 열은 쓸 때마다 가운데 정렬을 다시 걸어 아래에 새로 추가된
+  키워드 행까지 자동으로 맞춰진다.
+"""
+
 import csv
 import io
 import json
 import logging
 import os
-from datetime import date
-
+import re
+import urllib.parse
 import urllib.request
+from datetime import date, timedelta
 
 LOG = logging.getLogger(__name__)
 
-DEFAULT_SHEET_ID = "1qOC4kPyxORTq5jzyg_YCzsFJEDDqWaJL4zIOdT0xPcA"
-TAB_NAME = "시트1"
+DEFAULT_SHEET_ID = "1QaSbgvbt6Vf7khoFxFbpmLFStfTqbo-MbV_sQtiuiSs"
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
+
+# 이 날짜부터 '15일 재계약' 회차 탭 규칙을 적용한다(그 전에는 마지막 탭 그대로 사용).
+CONTRACT_RENEWAL_FROM = date(2026, 12, 15)
+
+RANK_HEADERS = ["통합노출", "블탭노출"]
+NOTE_HEADER = "*비고"
+DEFAULT_RANK_COL = 6  # F열: 헤더를 못 찾았을 때 통합노출/블탭노출을 쓸 기본 위치
+
+KEYWORD_COL = 2  # B열
+URL_COL = 4  # D열
 
 
 def col_letter(number: int) -> str:
@@ -22,33 +43,36 @@ def col_letter(number: int) -> str:
     return result
 
 
-def read_sheet_rows_public(sheet_id: str = DEFAULT_SHEET_ID) -> list[dict]:
-    """공개 CSV export로 시트 A~E열 기본 데이터를 읽어온다."""
-    url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/export?format=csv&gid=0"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        raw = resp.read().decode("utf-8", "ignore")
-    reader = csv.reader(io.StringIO(raw))
-    rows = list(reader)
-    items = []
-    for row_idx, row in enumerate(rows[1:], 2):
-        if len(row) < 4:
-            continue
-        keyword = row[1].strip()
-        target_url = row[3].strip()
-        if not keyword or not target_url:
-            continue
-        items.append({
-            "row_num": row_idx,
-            "date": row[0].strip(),
-            "keyword": keyword,
-            "category": row[2].strip() if len(row) > 2 else "",
-            "target_url": target_url,
-        })
-    return items
+# ---------------------------------------------------------------- 회차 탭 규칙
 
 
-def _values_api():
+def contract_period_start(day: date) -> date:
+    """계약 회차 시작일. 매월 15일이 재계약일이므로 15일 이전이면 지난달 15일."""
+    if day.day >= 15:
+        return day.replace(day=15)
+    prev_month_end = day.replace(day=1) - timedelta(days=1)
+    return prev_month_end.replace(day=15)
+
+
+def next_month_of(day: date) -> int:
+    return day.month % 12 + 1
+
+
+def tab_title_for(day: date) -> str | None:
+    """그날 써야 할 회차 탭 이름. 아직 새 규칙 전이면 None(마지막 탭 사용).
+
+    시트의 기존 탭 이름 규칙(`7~8월`, `11~12월`)을 따른다.
+    """
+    start = contract_period_start(day)
+    if start < CONTRACT_RENEWAL_FROM:
+        return None
+    return f"{start.month}~{next_month_of(start)}월"
+
+
+# ------------------------------------------------------------------ 구글 연결
+
+
+def _service():
     from google.oauth2.service_account import Credentials
     from googleapiclient.discovery import build
 
@@ -61,26 +85,173 @@ def _values_api():
         if raw
         else Credentials.from_service_account_file(path, scopes=SCOPES)
     )
-    return build("sheets", "v4", credentials=creds, cache_discovery=False).spreadsheets().values()
+    return build("sheets", "v4", credentials=creds, cache_discovery=False)
 
 
-HEADERS_WANTED = ["통합노출", "블탭노출"]
-NOTE_HEADER = "*비고"
-DEFAULT_RANK_COL = 6  # F열: 헤더를 못 찾았을 때 통합노출/블탭노출을 쓸 기본 위치
+def _values_api(service=None):
+    return (service or _service()).spreadsheets().values()
 
+
+def list_tabs(sheet_id: str = DEFAULT_SHEET_ID, service=None) -> list[dict]:
+    """시트의 탭 목록을 왼쪽부터 돌려준다."""
+    svc = service or _service()
+    meta = svc.spreadsheets().get(spreadsheetId=sheet_id, fields="sheets.properties").execute()
+    tabs = []
+    for sheet in meta.get("sheets", []):
+        props = sheet.get("properties", {})
+        tabs.append({
+            "title": props.get("title", ""),
+            "sheet_id": props.get("sheetId"),
+            "index": props.get("index", 0),
+        })
+    tabs.sort(key=lambda t: t["index"])
+    return tabs
+
+
+def ensure_current_tab(sheet_id: str = DEFAULT_SHEET_ID, day: date | None = None, service=None) -> str:
+    """그날 써야 할 회차 탭 이름을 돌려주고, 필요하면 새 회차 탭을 만든다."""
+    day = day or date.today()
+    svc = service or _service()
+    tabs = list_tabs(sheet_id, svc)
+    if not tabs:
+        raise RuntimeError(f"시트에 탭이 없습니다: {sheet_id}")
+
+    wanted = tab_title_for(day)
+    if wanted is None:
+        return tabs[-1]["title"]
+
+    if any(t["title"] == wanted for t in tabs):
+        return wanted
+
+    source = tabs[-1]
+    LOG.info("새 회차 탭 생성: %s (복제 원본: %s)", wanted, source["title"])
+    svc.spreadsheets().batchUpdate(
+        spreadsheetId=sheet_id,
+        body={"requests": [{
+            "duplicateSheet": {
+                "sourceSheetId": source["sheet_id"],
+                "insertSheetIndex": len(tabs),
+                "newSheetName": wanted,
+            }
+        }]},
+    ).execute()
+    svc.spreadsheets().values().clear(
+        spreadsheetId=sheet_id,
+        range=f"'{wanted}'!A2:Z1000",
+    ).execute()
+    LOG.info("새 회차 탭 준비 완료: %s (2행~ 데이터 비움)", wanted)
+    return wanted
+
+
+# ------------------------------------------------------------------ 시트 읽기
+
+
+def _read_rows_public(sheet_id: str, tab_title: str) -> list[list[str]]:
+    """공개 시트일 때 탭 이름으로 CSV를 받아온다(서비스 계정이 없을 때 대비)."""
+    quoted = urllib.parse.quote(tab_title, safe="")
+    url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/gviz/tq?tqx=out:csv&sheet={quoted}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        raw = resp.read().decode("utf-8", "ignore")
+    return list(csv.reader(io.StringIO(raw)))
+
+
+def read_sheet_rows(
+    sheet_id: str = DEFAULT_SHEET_ID,
+    tab_title: str | None = None,
+    day: date | None = None,
+    service=None,
+) -> list[dict]:
+    """현재 회차 탭에서 A~E열 기본 데이터를 읽어온다."""
+    tab = tab_title or ensure_current_tab(sheet_id, day, service)
+
+    rows: list[list[str]] = []
+    try:
+        resp = _values_api(service).get(
+            spreadsheetId=sheet_id,
+            range=f"'{tab}'!A1:J",
+        ).execute()
+        rows = resp.get("values", [])
+    except Exception as exc:  # 인증 정보가 없거나 권한이 없을 때 공개 CSV로 대체
+        LOG.warning("Sheets API로 읽지 못해 공개 CSV로 대체합니다(%s): %s", tab, exc)
+        rows = _read_rows_public(sheet_id, tab)
+
+    items = []
+    for row_idx, row in enumerate(rows[1:], 2):
+        padded = list(row) + [""] * (URL_COL - len(row))
+        keyword = str(padded[KEYWORD_COL - 1]).strip()
+        target_url = str(padded[URL_COL - 1]).strip()
+        if not keyword or not target_url:
+            continue
+        items.append({
+            "row_num": row_idx,
+            "date": str(padded[0]).strip(),
+            "keyword": keyword,
+            "category": str(padded[2]).strip(),
+            "target_url": target_url,
+        })
+    LOG.info("'%s' 탭에서 키워드 %d건 로드", tab, len(items))
+    return items
+
+
+# ------------------------------------------------------------------ 시트 쓰기
 
 def _find_header(headers: list, wanted: str, start_idx: int = 1) -> int | None:
     """헤더 목록에서 wanted와 같은 열 번호(1부터)를 start_idx부터 찾는다."""
-    for idx, h in enumerate(headers, 1):
+    for idx, header in enumerate(headers, 1):
         if idx < start_idx:
             continue
-        if str(h).strip() == wanted:
+        if str(header).strip() == wanted:
             return idx
     return None
 
 
-def write_results(results: list[dict], day: date, sheet_id: str = DEFAULT_SHEET_ID, dry_run: bool = False) -> None:
-    """통합노출/블탭노출 두 열만 매 실행마다 같은 자리에 덮어쓴다.
+def plain_rank(label: str) -> str:
+    """`2위` -> `2`. 시트 기존 표기(숫자만, 미노출)에 맞춘다."""
+    text = str(label or "").strip()
+    match = re.fullmatch(r"(\d+)\s*위", text)
+    return match.group(1) if match else text
+
+
+def _sheet_id_of(service, sheet_id: str, tab_title: str) -> int | None:
+    for tab in list_tabs(sheet_id, service):
+        if tab["title"] == tab_title:
+            return tab["sheet_id"]
+    return None
+
+
+def _center_align(service, sheet_id: str, tab_title: str, start_col: int, end_col: int, max_row: int) -> None:
+    """순위 열을 가운데 정렬한다(아래에 새로 추가된 행까지 매번 다시 적용)."""
+    grid_id = _sheet_id_of(service, sheet_id, tab_title)
+    if grid_id is None:
+        LOG.warning("탭 '%s'의 sheetId를 찾지 못해 가운데 정렬을 건너뜁니다.", tab_title)
+        return
+    service.spreadsheets().batchUpdate(
+        spreadsheetId=sheet_id,
+        body={"requests": [{
+            "repeatCell": {
+                "range": {
+                    "sheetId": grid_id,
+                    "startRowIndex": 0,
+                    "endRowIndex": max_row,
+                    "startColumnIndex": start_col - 1,
+                    "endColumnIndex": end_col,
+                },
+                "cell": {"userEnteredFormat": {"horizontalAlignment": "CENTER"}},
+                "fields": "userEnteredFormat.horizontalAlignment",
+            }
+        }]},
+    ).execute()
+
+
+def write_results(
+    results: list[dict],
+    day: date,
+    sheet_id: str = DEFAULT_SHEET_ID,
+    tab_title: str | None = None,
+    dry_run: bool = False,
+) -> None:
+    """통합노출/블탭노출 두 열을 매 실행마다 같은 자리에 덮어쓴다.
 
     날짜가 붙은 열을 새로 만들지 않으므로 시트에는 항상 그날 순위만 남는다.
     시트 구조는 A~E(기본 정보), F '통합노출', G '블탭노출', H '*비고' 8열이다.
@@ -93,14 +264,16 @@ def write_results(results: list[dict], day: date, sheet_id: str = DEFAULT_SHEET_
         LOG.info("[DRY RUN] %s 기준 %d건 결과:", day.isoformat(), len(results))
         for r in results:
             LOG.info("  행 %d | %s | 통합: %s | 블탭: %s",
-                     r["row_num"], r["keyword"], r["integ_label"], r["blog_label"])
+                     r["row_num"], r["keyword"], plain_rank(r["integ_label"]), plain_rank(r["blog_label"]))
         return
 
-    api = _values_api()
-    header_resp = api.get(spreadsheetId=sheet_id, range=f"'{TAB_NAME}'!1:1").execute()
+    tab = tab_title or ensure_current_tab(sheet_id, day)
+    service = _service()
+    api = _values_api(service)
+    header_resp = api.get(spreadsheetId=sheet_id, range=f"'{tab}'!1:1").execute()
     existing_headers = header_resp.get("values", [[]])[0]
 
-    start_col = _find_header(existing_headers, HEADERS_WANTED[0])
+    start_col = _find_header(existing_headers, RANK_HEADERS[0])
     if start_col is None:
         start_col = DEFAULT_RANK_COL
 
@@ -110,15 +283,15 @@ def write_results(results: list[dict], day: date, sheet_id: str = DEFAULT_SHEET_
 
     # 행 번호에 맞춰 2행~max_row까지 매핑
     by_row = {r["row_num"]: r for r in results}
-    body_rows = [HEADERS_WANTED]
+    body_rows = [RANK_HEADERS]
     for rnum in range(2, max_row + 1):
         item = by_row.get(rnum)
         if item:
-            body_rows.append([item["integ_label"], item["blog_label"]])
+            body_rows.append([plain_rank(item["integ_label"]), plain_rank(item["blog_label"])])
         else:
             body_rows.append(["", ""])
 
-    target_range = f"'{TAB_NAME}'!{c1}1:{c2}{max_row}"
+    target_range = f"'{tab}'!{c1}1:{c2}{max_row}"
     api.update(
         spreadsheetId=sheet_id,
         range=target_range,
@@ -126,3 +299,5 @@ def write_results(results: list[dict], day: date, sheet_id: str = DEFAULT_SHEET_
         body={"values": body_rows},
     ).execute()
     LOG.info("시트 기록 완료: %s (%d행, %s 기준)", target_range, len(body_rows), day.isoformat())
+
+    _center_align(service, sheet_id, tab, start_col, start_col + 1, max_row)
