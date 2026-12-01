@@ -64,56 +64,64 @@ def _values_api():
     return build("sheets", "v4", credentials=creds, cache_discovery=False).spreadsheets().values()
 
 
+HEADERS_WANTED = ["통합노출", "블탭노출"]
+NOTE_HEADER = "*비고"
+
+
+def _find_header(headers: list, wanted: str, start_idx: int = 1) -> int | None:
+    """헤더 목록에서 wanted와 같은 열 번호(1부터)를 start_idx부터 찾는다."""
+    for idx, h in enumerate(headers, 1):
+        if idx < start_idx:
+            continue
+        if str(h).strip() == wanted:
+            return idx
+    return None
+
+
 def write_results(results: list[dict], day: date, sheet_id: str = DEFAULT_SHEET_ID, dry_run: bool = False) -> None:
+    """통합노출/블탭노출 두 열만 매 실행마다 같은 자리에 덮어쓴다.
+
+    날짜가 붙은 열을 새로 만들지 않으므로 시트에는 항상 그날 순위만 남는다.
+    대상 열은 '*비고' 오른쪽에서 '통합노출' 헤더를 찾아 정하고, 없으면 맨 오른쪽에 붙인다.
+    """
     if not results:
         return
 
-    date_prefix = f"{day.month:02d}/{day.day:02d}"
-    headers_wanted = [
-        f"{date_prefix} 통합노출",
-        f"{date_prefix} 블탭노출",
-        f"{date_prefix} 게시글노출",
-    ]
-
     if dry_run:
-        LOG.info("[DRY RUN] %s 기준 %d건 결과:", date_prefix, len(results))
+        LOG.info("[DRY RUN] %s 기준 %d건 결과:", day.isoformat(), len(results))
         for r in results:
-            LOG.info("  행 %d | %s | 통합: %s | 블탭: %s | 게시글: %s",
-                     r["row_num"], r["keyword"], r["integ_label"], r["blog_label"], r["exact_label"])
+            LOG.info("  행 %d | %s | 통합: %s | 블탭: %s",
+                     r["row_num"], r["keyword"], r["integ_label"], r["blog_label"])
         return
 
     api = _values_api()
     header_resp = api.get(spreadsheetId=sheet_id, range=f"'{TAB_NAME}'!1:1").execute()
     existing_headers = header_resp.get("values", [[]])[0]
 
-    # 같은 날짜 헤더가 이미 있으면 해당 열부터 덮어쓰고, 없으면 맨 오른쪽 새 열 3개 추가
-    start_col = None
-    for idx, h in enumerate(existing_headers, 1):
-        if str(h).strip() == headers_wanted[0]:
-            start_col = idx
-            break
+    note_col = _find_header(existing_headers, NOTE_HEADER) or 9
+    start_col = _find_header(existing_headers, HEADERS_WANTED[0], start_idx=note_col + 1)
     if start_col is None:
         start_col = max(len(existing_headers), 9) + 1
 
     c1 = col_letter(start_col)
-    c3 = col_letter(start_col + 2)
+    c2 = col_letter(start_col + 1)
     max_row = max(r["row_num"] for r in results)
 
     # 행 번호에 맞춰 2행~max_row까지 매핑
     by_row = {r["row_num"]: r for r in results}
-    body_rows = [headers_wanted]
+    body_rows = [HEADERS_WANTED]
     for rnum in range(2, max_row + 1):
         item = by_row.get(rnum)
         if item:
-            body_rows.append([item["integ_label"], item["blog_label"], item["exact_label"]])
+            body_rows.append([item["integ_label"], item["blog_label"]])
         else:
-            body_rows.append(["", "", ""])
+            body_rows.append(["", ""])
 
-    target_range = f"'{TAB_NAME}'!{c1}1:{c3}{max_row}"
+    target_range = f"'{TAB_NAME}'!{c1}1:{c2}{max_row}"
     api.update(
         spreadsheetId=sheet_id,
         range=target_range,
         valueInputOption="USER_ENTERED",
         body={"values": body_rows},
     ).execute()
-    LOG.info("시트 기록 완료: %s (%d행)", target_range, len(body_rows))
+    LOG.info("시트 기록 완료: %s (%d행, %s 기준)", target_range, len(body_rows), day.isoformat())

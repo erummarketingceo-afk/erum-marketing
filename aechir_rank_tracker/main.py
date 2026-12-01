@@ -50,9 +50,9 @@ def main():
             )
             res["row_num"] = item["row_num"]
             results.append(res)
-            LOG.info("[%d/%d] %s -> 통합:%s / 블탭:%s / 게시글:%s",
+            LOG.info("[%d/%d] %s -> 통합:%s / 블탭:%s",
                      idx + 1, len(items), item["keyword"],
-                     res["integ_label"], res["blog_label"], res["exact_label"])
+                     res["integ_label"], res["blog_label"])
         except BlockedError as exc:
             LOG.error("네이버 차단 감지 중단 (%s): %s", item["keyword"], exc)
             break
@@ -63,7 +63,6 @@ def main():
                 "keyword": item["keyword"],
                 "integ_label": "오류",
                 "blog_label": "오류",
-                "exact_label": "오류",
             })
         if idx + 1 < len(items):
             time.sleep(random.uniform(args.delay_min, args.delay_max))
