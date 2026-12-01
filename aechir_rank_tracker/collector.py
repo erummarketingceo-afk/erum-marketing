@@ -6,6 +6,8 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 
+from bs4 import BeautifulSoup
+
 LOG = logging.getLogger(__name__)
 
 HEADERS = {
@@ -20,6 +22,10 @@ HEADERS = {
 OUR_BLOG_ID = "ulsanaechir"
 POST_URL_RE = re.compile(r"https://(blog|cafe)\.naver\.com/([a-zA-Z0-9_-]+)/(\d+)")
 BLOG_ONLY_RE = re.compile(r"https://blog\.naver\.com/([a-zA-Z0-9_-]+)/(\d+)")
+
+# 통합검색 1페이지의 결과 카드(블로그/카페/인기글 등 글 단위 결과) 컨테이너.
+# 카드 1개 = 순위 1개. 카드 안의 반복 링크와 하위 목록 링크는 순위로 세지 않는다.
+UNIFIED_CARD_SELECTOR = ".fds-ugc-ur-desk"
 
 
 class BlockedError(RuntimeError):
@@ -60,6 +66,19 @@ def _strip_non_visible(html: str) -> str:
     return cleaned
 
 
+def _strip_embedded_url_attrs(html: str) -> str:
+    """href가 아닌 속성값(이미지 메타데이터 JSON 등)에 박힌 포스트 URL을 지운다.
+
+    통합검색 카드에는 이미지 뷰어용 JSON 속성에 다른 블로그 글 URL이 수십 개 들어 있어,
+    링크를 정규식으로 순서대로 세면 그 값들이 순위로 잡힌다.
+    """
+    return re.sub(
+        r"""\s(?![hH][rR][eE][fF]\s*=)[\w:.-]+\s*=\s*(?:"[^"]*(?:blog|cafe)\.naver\.com[^"]*"|'[^']*(?:blog|cafe)\.naver\.com[^']*')""",
+        " ",
+        html,
+    )
+
+
 def _extract_cards_for_match(html: str, pattern: re.Pattern, limit: int | None = None):
     """HTML에서 스크립트를 제외한 본문 포스트 URL과 주변 텍스트를 순서대로 추출한다."""
     visible = _strip_non_visible(html)
@@ -82,6 +101,65 @@ def _extract_cards_for_match(html: str, pattern: re.Pattern, limit: int | None =
     return ordered
 
 
+def _unified_result_cards(soup: BeautifulSoup) -> list:
+    """통합검색 결과 카드를 문서 순서대로 돌려준다(중첩 카드는 제외)."""
+    cards = soup.select(UNIFIED_CARD_SELECTOR)
+    if not cards:
+        return []
+    card_ids = {id(card) for card in cards}
+    top_level = []
+    for card in cards:
+        parent = card.parent
+        nested = False
+        while parent is not None:
+            if id(parent) in card_ids:
+                nested = True
+                break
+            parent = parent.parent
+        if not nested:
+            top_level.append(card)
+    return top_level
+
+
+def _extract_unified_posts(html: str, pattern: re.Pattern = POST_URL_RE, limit: int | None = None):
+    """통합검색 1페이지를 '결과 카드' 단위로 집계한다.
+
+    카드 1개를 순위 1개로 본다. 카드 하나에는 같은 글로 가는 링크가 여러 번(제목/썸네일/
+    프로필) 나오고, 사이트·공식블로그 카드(fds-web-doc-root)나 인기글 묶음은 최근 글
+    목록을 수십 개 링크로 품고 있어서 링크를 순서대로 세면 뒤에 오는 실제 글 카드의
+    순위가 부풀려진다(예: 6위 글이 38위로 집계).
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    cards = _unified_result_cards(soup)
+    if not cards:
+        LOG.warning("통합검색 결과 카드 구조를 찾지 못해 링크 순차 집계로 대체합니다.")
+        return _extract_cards_for_match(_strip_embedded_url_attrs(html), pattern, limit)
+
+    seen = set()
+    ordered = []
+    for card in cards:
+        match = None
+        for anchor in card.find_all("a", href=True):
+            match = pattern.search(anchor["href"])
+            if match:
+                break
+        if not match:
+            continue
+        if pattern is POST_URL_RE:
+            kind, owner, pid = match.group(1), match.group(2).lower(), match.group(3)
+        else:
+            kind, owner, pid = "blog", match.group(1).lower(), match.group(2)
+        key = (kind, owner, pid)
+        if key in seen:
+            continue
+        seen.add(key)
+        snippet = re.sub(r"\s+", " ", card.get_text(" ", strip=True))[:1200]
+        ordered.append((kind, owner, pid, snippet))
+        if limit and len(ordered) >= limit:
+            break
+    return ordered
+
+
 def check_keyword(
     keyword: str,
     target_url: str,
@@ -98,10 +176,10 @@ def check_keyword(
         cafe_posts.add((target.owner_id, target.post_id))
     q = urllib.parse.quote(keyword)
 
-    # 1. 통합검색 1페이지 (비로그인 시크릿 세션)
+    # 1. 통합검색 1페이지 (비로그인 시크릿 세션) - 결과 카드 단위로 순위 집계
     integ_url = f"https://search.naver.com/search.naver?query={q}"
     integ_html = _fetch_html(integ_url)
-    integ_posts = _extract_cards_for_match(integ_html, POST_URL_RE)
+    integ_posts = _extract_unified_posts(integ_html, POST_URL_RE)
 
     integ_channel_rank = None
     integ_exact_rank = None
