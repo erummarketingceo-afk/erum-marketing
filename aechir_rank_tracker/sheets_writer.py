@@ -66,6 +66,7 @@ def _values_api():
 
 HEADERS_WANTED = ["통합노출", "블탭노출"]
 NOTE_HEADER = "*비고"
+DEFAULT_RANK_COL = 6  # F열: 헤더를 못 찾았을 때 통합노출/블탭노출을 쓸 기본 위치
 
 
 def _find_header(headers: list, wanted: str, start_idx: int = 1) -> int | None:
@@ -82,7 +83,8 @@ def write_results(results: list[dict], day: date, sheet_id: str = DEFAULT_SHEET_
     """통합노출/블탭노출 두 열만 매 실행마다 같은 자리에 덮어쓴다.
 
     날짜가 붙은 열을 새로 만들지 않으므로 시트에는 항상 그날 순위만 남는다.
-    대상 열은 '*비고' 오른쪽에서 '통합노출' 헤더를 찾아 정하고, 없으면 맨 오른쪽에 붙인다.
+    시트 구조는 A~E(기본 정보), F '통합노출', G '블탭노출', H '*비고' 8열이다.
+    1행에서 '통합노출' 헤더를 찾아 그 열과 다음 열에 쓰고, 못 찾으면 F열부터 쓴다.
     """
     if not results:
         return
@@ -98,10 +100,9 @@ def write_results(results: list[dict], day: date, sheet_id: str = DEFAULT_SHEET_
     header_resp = api.get(spreadsheetId=sheet_id, range=f"'{TAB_NAME}'!1:1").execute()
     existing_headers = header_resp.get("values", [[]])[0]
 
-    note_col = _find_header(existing_headers, NOTE_HEADER) or 9
-    start_col = _find_header(existing_headers, HEADERS_WANTED[0], start_idx=note_col + 1)
+    start_col = _find_header(existing_headers, HEADERS_WANTED[0])
     if start_col is None:
-        start_col = max(len(existing_headers), 9) + 1
+        start_col = DEFAULT_RANK_COL
 
     c1 = col_letter(start_col)
     c2 = col_letter(start_col + 1)
