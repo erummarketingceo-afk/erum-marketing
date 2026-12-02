@@ -41,16 +41,49 @@ def _grid_id(service, sheet_id: str, tab: str) -> int:
     raise RuntimeError(f"탭을 찾지 못했습니다: {tab}")
 
 
-def _existing_rules(service, sheet_id: str, tab: str) -> list[dict]:
-    """시트에 걸려 있는 데이터 확인 규칙과 적용 범위를 읽는다."""
+def _data_validations(service, sheet_id: str, tab: str, col: str,
+                      last_row: int = LAST_ROW) -> set[tuple[str, ...]]:
+    """한 열에 실제로 걸려 있는 드롭다운 값 목록들을 읽는다(적용 결과 확인용)."""
     meta = service.spreadsheets().get(
         spreadsheetId=sheet_id,
-        fields="sheets(properties(title),dataValidationRules)",
+        ranges=[f"'{tab}'!{col}2:{col}{last_row}"],
+        includeGridData=True,
+        fields="sheets.data(rowData.values.dataValidation)",
     ).execute()
+    found = set()
     for sheet in meta.get("sheets", []):
-        if sheet.get("properties", {}).get("title") == tab:
-            return sheet.get("dataValidationRules", []) or []
-    return []
+        for block in sheet.get("data", []):
+            for row in block.get("rowData", []):
+                for cell in row.get("values", []):
+                    dv = (cell or {}).get("dataValidation") or {}
+                    values = tuple(
+                        v.get("userEnteredValue")
+                        for v in dv.get("condition", {}).get("values", [])
+                        if v.get("userEnteredValue")
+                    )
+                    if values:
+                        found.add(values)
+    return found
+
+
+def _notes(service, sheet_id: str, tab: str, col: str, last_row: int = LAST_ROW) -> list[tuple[int, str]]:
+    """한 열에 남아 있는 셀 메모 목록을 (행 번호, 메모)로 돌려준다."""
+    meta = service.spreadsheets().get(
+        spreadsheetId=sheet_id,
+        ranges=[f"'{tab}'!{col}1:{col}{last_row}"],
+        includeGridData=True,
+        fields="sheets.data(startRow,rowData.values.note)",
+    ).execute()
+    found = []
+    for sheet in meta.get("sheets", []):
+        for block in sheet.get("data", []):
+            base_row = block.get("startRow", 0)
+            for offset, row in enumerate(block.get("rowData", [])):
+                for cell in row.get("values", []):
+                    note = (cell or {}).get("note")
+                    if note:
+                        found.append((base_row + offset + 1, note))
+    return found
 
 
 def apply_validations(service, sheet_id: str, tab: str, dry_run: bool = False) -> None:
@@ -146,32 +179,13 @@ def delete_notes(service, sheet_id: str, tab: str, dry_run: bool = False) -> int
 
 def verify(service, sheet_id: str, tab: str) -> None:
     """적용 결과를 다시 읽어 로그로 확인한다."""
-    rules = _existing_rules(service, sheet_id, tab)
-    LOG.info("확인: 데이터 확인 규칙 %d개", len(rules))
-    for rule in rules:
-        ranges = rule.get("ranges", [])
-        values = [v.get("userEnteredValue") for v in
-                  rule.get("rule", {}).get("condition", {}).get("values", [])]
-        label = ", ".join(
-            f"{r.get('startColumnIndex', 0)}열 {r.get('startRowIndex', 0) + 1}~{r.get('endRowIndex', 0)}행"
-            for r in ranges
-        )
-        LOG.info("  규칙 %s -> %s", label, " / ".join(v for v in values if v))
-
-    remaining = service.spreadsheets().get(
-        spreadsheetId=sheet_id,
-        ranges=[f"'{tab}'!{col}1:{col}{LAST_ROW}" for col in NOTE_CLEAR_COLS],
-        includeGridData=True,
-        fields="sheets.data.rowData.values.note",
-    ).execute()
-    count = 0
-    for sheet in remaining.get("sheets", []):
-        for block in sheet.get("data", []):
-            for row in block.get("rowData", []):
-                for cell in row.get("values", []):
-                    if (cell or {}).get("note"):
-                        count += 1
-    LOG.info("확인: 남은 셀 메모 %d개", count)
+    for letter, name, values in VALIDATIONS:
+        found = _data_validations(service, sheet_id, tab, letter)
+        LOG.info("확인: %s열(%s) 드롭다운 %s", letter, name,
+                 " / ".join("/".join(v) for v in found) if found else "없음")
+    for col in NOTE_CLEAR_COLS:
+        remaining = _notes(service, sheet_id, tab, col)
+        LOG.info("확인: %s열 남은 셀 메모 %d개", col, len(remaining))
 
 
 def setup(sheet_id: str = DEFAULT_SHEET_ID, tab: str | None = None,
