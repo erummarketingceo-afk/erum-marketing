@@ -2,8 +2,12 @@ name: 에시르의원 네이버 상위노출 일일 트래킹
 
 on:
   schedule:
-    # 한국시간 매일 08:00 (UTC 23:00)
-    - cron: '0 23 * * *'
+    # 한국시간 오전에 수집한다. UTC 정각(23:00 = KST 08:00)은 GitHub 크론 혼잡 구간이라
+    # 수 시간~12시간씩 밀리므로, 정각을 피한 분으로 3번 걸어 두고 먼저 성공한 실행이
+    # 있으면 나머지는 수집 없이 건너뛴다(중복 수집/네이버 차단 방지).
+    - cron: '17 21 * * *'   # KST 06:17 (1차)
+    - cron: '37 22 * * *'   # KST 07:37 (2차)
+    - cron: '7 23 * * *'    # KST 08:07 (3차)
   workflow_dispatch:
     inputs:
       dry_run:
@@ -14,9 +18,14 @@ on:
         description: '테스트용 최대 키워드 수 (비우면 전체)'
         required: false
         default: ''
+      reformat_only:
+        description: '수집 없이 시트에 적힌 순위 표기만 N위로 정리'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: aechir-rank-daily
@@ -27,23 +36,54 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      # 예약 실행이 밀려 같은 날 두 번 돌면, 먼저 성공한 실행이 있을 때 건너뛴다.
+      - name: 오늘(KST) 수집 완료 여부 확인
+        if: github.event_name == 'schedule'
+        id: already
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cutoff=$(TZ=Asia/Seoul date -d "today 00:00" -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "이번 크론 슬롯: ${{ github.event.schedule }}"
+          echo "KST 오늘 00:00 = ${cutoff} (UTC)"
+          done_count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/aechir-rank.yml/runs?per_page=50" \
+            --jq "[.workflow_runs[]
+                   | select(.id != ${GITHUB_RUN_ID})
+                   | select(.conclusion == \"success\")
+                   | select(.event == \"schedule\" or .event == \"workflow_dispatch\")
+                   | select(.head_branch == \"main\")
+                   | select(.updated_at >= \"${cutoff}\")] | length")
+          echo "오늘 성공한 선행 실행: ${done_count}건"
+          if [ "${done_count}" -gt 0 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: github.event_name != 'schedule' || steps.already.outputs.skip != 'true'
 
       - uses: actions/setup-python@v5
+        if: github.event_name != 'schedule' || steps.already.outputs.skip != 'true'
         with:
           python-version: '3.11'
 
       - name: 의존성 설치
+        if: github.event_name != 'schedule' || steps.already.outputs.skip != 'true'
         run: python -m pip install -r aechir_rank_tracker/requirements.txt
 
       - name: 네이버 순위 수집 및 시트 기록
+        if: github.event_name != 'schedule' || steps.already.outputs.skip != 'true'
         shell: bash
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           DRY_RUN: ${{ inputs.dry_run }}
           LIMIT: ${{ inputs.limit }}
+          REFORMAT_ONLY: ${{ inputs.reformat_only }}
         run: |
           extra=()
           if [[ "$DRY_RUN" == "true" ]]; then extra+=(--dry-run); fi
+          if [[ "$REFORMAT_ONLY" == "true" ]]; then extra+=(--reformat-only); fi
           if [[ -n "${LIMIT// /}" ]]; then extra+=(--limit "$LIMIT"); fi
           python -u -m aechir_rank_tracker.main "${extra[@]}"
