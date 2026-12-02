@@ -80,10 +80,18 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--force", action="store_true",
                         help="오늘 이미 수집했어도 다시 수집")
+    parser.add_argument("--setup-sheet", action="store_true",
+                        help="순위 수집 없이 시트 서식만 정리(드롭다운 적용, F/G열 메모 삭제)")
     args = parser.parse_args()
 
     today = datetime.now(KST).date()
     tab_title = ensure_current_tab(args.sheet_id, today)
+
+    if args.setup_sheet:
+        from .sheet_setup import setup
+
+        setup(args.sheet_id, tab_title, args.dry_run)
+        return
 
     # 예약 실행이 밀려 같은 날 두 번 돌면 두 번째는 수집 없이 끝낸다(네이버 차단 방지).
     # 수동 실행은 일부러 돌린 것이므로 그대로 진행한다.
