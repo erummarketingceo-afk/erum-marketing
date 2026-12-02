@@ -7,7 +7,13 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from .collector import BlockedError, check_keyword, parse_target
-from .sheets_writer import DEFAULT_SHEET_ID, ensure_current_tab, read_sheet_rows, write_results
+from .sheets_writer import (
+    DEFAULT_SHEET_ID,
+    ensure_current_tab,
+    read_sheet_rows,
+    reformat_rank_labels,
+    write_results,
+)
 
 KST = timezone(timedelta(hours=9), "KST")
 LOG = logging.getLogger(__name__)
@@ -21,11 +27,17 @@ def main():
     parser.add_argument("--delay-min", type=float, default=50.0)
     parser.add_argument("--delay-max", type=float, default=65.0)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--reformat-only", action="store_true",
+                        help="수집 없이 시트에 이미 적힌 순위 표기만 `N위`로 정리")
     args = parser.parse_args()
 
     today = datetime.now(KST).date()
     # 읽고 쓰는 대상은 그날의 회차 탭 하나(15일이면 새 회차 탭이 없을 때 만들어 준다)
     tab_title = ensure_current_tab(args.sheet_id, today)
+
+    if args.reformat_only:
+        reformat_rank_labels(today, sheet_id=args.sheet_id, tab_title=tab_title, dry_run=args.dry_run)
+        return
 
     items = read_sheet_rows(args.sheet_id, tab_title, today)
     if not items:

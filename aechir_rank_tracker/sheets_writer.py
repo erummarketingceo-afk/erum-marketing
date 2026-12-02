@@ -4,7 +4,7 @@
 - 매일 읽고 쓰는 대상은 '현재 회차 탭' 하나다.
 - 재계약일은 매월 15일이라, 15일이 되면 마지막 탭을 복제해 `12~1월` 같은
   새 회차 탭을 만들어 쓰고, 15일 이전이면 그대로 그 회차 탭에 쓴다.
-- 순위는 시트 기존 표기(숫자만, 미노출)에 맞춘다.
+- 순위는 `2위` 표기로 쓴다(미노출은 `미노출` 그대로).
 - 순위 두 열은 쓸 때마다 가운데 정렬을 다시 걸어 아래에 새로 추가된
   키워드 행까지 자동으로 맞춰진다.
 """
@@ -206,11 +206,20 @@ def _find_header(headers: list, wanted: str, start_idx: int = 1) -> int | None:
     return None
 
 
-def plain_rank(label: str) -> str:
-    """`2위` -> `2`. 시트 기존 표기(숫자만, 미노출)에 맞춘다."""
-    text = str(label or "").strip()
-    match = re.fullmatch(r"(\d+)\s*위", text)
-    return match.group(1) if match else text
+NUMERIC_RE = re.compile(r"\d+")
+RANK_LABEL_RE = re.compile(r"(\d+)\s*위")
+
+
+def rank_label(label) -> str:
+    """순위 표기를 `N위`로 맞춘다. `2`, `2위` -> `2위`. `미노출`·`오류`·빈 값은 그대로."""
+    text = str("" if label is None else label).strip()
+    text = re.sub(r"^(\d+)\.0+$", r"\1", text)
+    if NUMERIC_RE.fullmatch(text):
+        return f"{text}위"
+    match = RANK_LABEL_RE.fullmatch(text)
+    if match:
+        return f"{match.group(1)}위"
+    return text
 
 
 def _sheet_id_of(service, sheet_id: str, tab_title: str) -> int | None:
@@ -264,7 +273,7 @@ def write_results(
         LOG.info("[DRY RUN] %s 기준 %d건 결과:", day.isoformat(), len(results))
         for r in results:
             LOG.info("  행 %d | %s | 통합: %s | 블탭: %s",
-                     r["row_num"], r["keyword"], plain_rank(r["integ_label"]), plain_rank(r["blog_label"]))
+                     r["row_num"], r["keyword"], rank_label(r["integ_label"]), rank_label(r["blog_label"]))
         return
 
     tab = tab_title or ensure_current_tab(sheet_id, day)
@@ -287,7 +296,7 @@ def write_results(
     for rnum in range(2, max_row + 1):
         item = by_row.get(rnum)
         if item:
-            body_rows.append([plain_rank(item["integ_label"]), plain_rank(item["blog_label"])])
+            body_rows.append([rank_label(item["integ_label"]), rank_label(item["blog_label"])])
         else:
             body_rows.append(["", ""])
 
@@ -301,3 +310,57 @@ def write_results(
     LOG.info("시트 기록 완료: %s (%d행, %s 기준)", target_range, len(body_rows), day.isoformat())
 
     _center_align(service, sheet_id, tab, start_col, start_col + 1, max_row)
+
+
+def reformat_rank_labels(
+    day: date,
+    sheet_id: str = DEFAULT_SHEET_ID,
+    tab_title: str | None = None,
+    dry_run: bool = False,
+) -> int:
+    """이미 기록된 순위를 다시 수집하지 않고 `N위` 표기로만 바꾼다.
+
+    숫자만 있던 셀(`2`)은 `2위`가 되고, `미노출`·`오류`·빈 셀은 그대로 둔다.
+    표기 변경이 끝나면 순위 두 열의 가운데 정렬을 다시 건다.
+    """
+    tab = tab_title or ensure_current_tab(sheet_id, day)
+    service = _service()
+    api = _values_api(service)
+    header_resp = api.get(spreadsheetId=sheet_id, range=f"'{tab}'!1:1").execute()
+    existing_headers = header_resp.get("values", [[]])[0]
+
+    start_col = _find_header(existing_headers, RANK_HEADERS[0]) or DEFAULT_RANK_COL
+    c1 = col_letter(start_col)
+    c2 = col_letter(start_col + 1)
+
+    resp = api.get(spreadsheetId=sheet_id, range=f"'{tab}'!{c1}2:{c2}").execute()
+    values = resp.get("values", [])
+    if not values:
+        LOG.info("'%s' 탭 %s2:%s 에 순위 값이 없습니다.", tab, c1, c2)
+        return 0
+
+    changed = 0
+    body_rows = []
+    for row in values:
+        padded = list(row) + [""] * max(0, 2 - len(row))
+        cells = []
+        for cell in padded[:2]:
+            after = rank_label(cell)
+            if after != str("" if cell is None else cell).strip():
+                changed += 1
+            cells.append(after)
+        body_rows.append(cells)
+
+    if dry_run:
+        LOG.info("[DRY RUN] '%s' 탭 %s2:%s 표기 변경 대상 %d칸", tab, c1, c2, changed)
+        return changed
+
+    api.update(
+        spreadsheetId=sheet_id,
+        range=f"'{tab}'!{c1}2:{c2}{len(body_rows) + 1}",
+        valueInputOption="USER_ENTERED",
+        body={"values": body_rows},
+    ).execute()
+    _center_align(service, sheet_id, tab, start_col, start_col + 1, len(body_rows) + 1)
+    LOG.info("'%s' 탭 %s2:%s 표기를 `N위`로 정리했습니다(변경 %d칸).", tab, c1, c2, changed)
+    return changed
