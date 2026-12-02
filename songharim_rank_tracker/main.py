@@ -105,9 +105,12 @@ def main():
         slug = resolve_cafe_slug(cafe_id)
         if slug:
             cafe_slugs[slug] = cafe_id
+    cafe_id_to_slug = {cid: slug for slug, cid in cafe_slugs.items()}
     LOG.info("채널 확인: 블로그 %d개(%s), 카페 %d개(%s)",
              len(blog_ids), ", ".join(sorted(blog_ids)) or "-",
-             len(cafe_ids), ", ".join(f"{cid}({slug or '주소 미확인'})" for cid in sorted(cafe_ids)) or "-")
+             len(cafe_ids),
+             ", ".join(f"{cid}({cafe_id_to_slug.get(cid) or '주소 미확인'})"
+                       for cid in sorted(cafe_ids)) or "-")
 
     rows_without_link = [it for it in items if not it["target_url"]]
     if rows_without_link:
