@@ -1,9 +1,11 @@
 import argparse
+import json
 import logging
 import os
 import random
 import sys
 import time
+import urllib.request
 from datetime import datetime, timedelta, timezone
 
 from .collector import BlockedError, check_keyword, parse_target
@@ -18,6 +20,49 @@ from .sheets_writer import (
 KST = timezone(timedelta(hours=9), "KST")
 LOG = logging.getLogger(__name__)
 
+# 오늘(KST) 이미 성공한 수집이 있는지 볼 때 쓰는 공개 API. 이 저장소는 공개라
+# 토큰 없이 읽을 수 있다(그래서 워크플로에 권한/토큰 설정을 추가하지 않는다).
+RUNS_URL = "https://api.github.com/repos/{repo}/actions/workflows/aechir-rank.yml/runs?per_page=50"
+API_HEADERS = {"User-Agent": "aechir-rank-tracker", "Accept": "application/vnd.github+json"}
+
+
+def already_collected_today(today) -> bool:
+    """오늘(KST) 성공한 수집 실행이 이미 있는지 본다.
+
+    예약 크론이 밀려 같은 날 여러 번 돌면, 뒤 실행이 네이버를 다시 긁어 차단당하지 않도록
+    먼저 성공한 실행이 있을 때 건너뛴다. 확인이 실패하면 그냥 수집을 진행한다.
+    """
+    repo = (os.getenv("GITHUB_REPOSITORY") or "").strip()
+    current_run = (os.getenv("GITHUB_RUN_ID") or "").strip()
+    if not repo:
+        return False
+
+    try:
+        req = urllib.request.Request(RUNS_URL.format(repo=repo), headers=API_HEADERS)
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.loads(resp.read().decode("utf-8", "ignore"))
+    except Exception as exc:  # 확인 실패는 수집을 막지 않는다
+        LOG.warning("오늘 수집 여부 확인 실패(그대로 진행): %s", exc)
+        return False
+
+    cutoff = datetime.combine(today, datetime.min.time(), tzinfo=KST).astimezone(timezone.utc)
+    for run in payload.get("workflow_runs", []):
+        if current_run and str(run.get("id")) == current_run:
+            continue
+        if run.get("event") not in ("schedule", "workflow_dispatch"):
+            continue
+        if run.get("conclusion") != "success":
+            continue
+        try:
+            updated = datetime.fromisoformat(str(run.get("updated_at")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if updated >= cutoff:
+            LOG.info("오늘(KST) 이미 성공한 수집이 있습니다(run %s, %s 종료). 오늘 수집은 건너뜁니다.",
+                     run.get("id"), run.get("updated_at"))
+            return True
+    return False
+
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -29,6 +74,8 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--reformat-only", action="store_true",
                         help="수집 없이 시트에 이미 적힌 순위 표기만 `N위`로 정리")
+    parser.add_argument("--force", action="store_true",
+                        help="오늘 이미 수집했어도 다시 수집")
     args = parser.parse_args()
 
     today = datetime.now(KST).date()
@@ -37,6 +84,11 @@ def main():
 
     if args.reformat_only:
         reformat_rank_labels(today, sheet_id=args.sheet_id, tab_title=tab_title, dry_run=args.dry_run)
+        return
+
+    # 예약 실행이 밀려 같은 날 두 번 돌면 두 번째는 수집 없이 끝낸다(네이버 차단 방지).
+    # 수동 실행(workflow_dispatch)은 경욱 님이 일부러 돌린 것이므로 그대로 진행한다.
+    if not args.force and os.getenv("GITHUB_EVENT_NAME") == "schedule" and already_collected_today(today):
         return
 
     items = read_sheet_rows(args.sheet_id, tab_title, today)
