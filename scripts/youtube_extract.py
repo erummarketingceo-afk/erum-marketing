@@ -34,6 +34,8 @@ PLAYER_CLIENTS = [
 MIN_FRAMES = 5
 MIN_GAP_SECONDS = 3.0
 MAX_AUDIO_MB = 24.0  # Whisper 25MB 제한 대비 여유
+COOKIES_FILE = None
+PROXY = None
 
 
 def log(msg):
@@ -62,6 +64,10 @@ def base_opts(player_client):
     }
     if player_client:
         opts["extractor_args"] = {"youtube": {"player_client": player_client.split(",")}}
+    if COOKIES_FILE and os.path.exists(COOKIES_FILE):
+        opts["cookiefile"] = COOKIES_FILE
+    if PROXY:
+        opts["proxy"] = PROXY
     return opts
 
 
@@ -145,7 +151,9 @@ def download_subtitles(ydl_mod, url, out_dir, meta):
 
     langs = []
     for cand in ("ko", "ko-orig", "en", "en-orig"):
-        if cand in meta["manual_subtitle_langs"] or cand in meta["auto_subtitle_langs"]:
+        if cand in (meta.get("manual_subtitle_langs") or []) or cand in (
+            meta.get("auto_subtitle_langs") or []
+        ):
             langs.append(cand)
     if not langs:
         log("자막 없음 (수동/자동 모두)")
@@ -389,7 +397,17 @@ def main():
     parser.add_argument("--out", default="out")
     parser.add_argument("--chunk-seconds", type=int, default=1200)
     parser.add_argument("--keep-video", action="store_true", help="원본 영상을 out/ 에 남긴다")
+    parser.add_argument("--cookies", help="유튜브 봇 차단 우회용 cookies.txt 경로")
+    parser.add_argument("--proxy", help="유튜브 봇 차단 우회용 프록시 주소")
     args = parser.parse_args()
+
+    global COOKIES_FILE, PROXY
+    COOKIES_FILE = args.cookies or os.environ.get("YOUTUBE_COOKIES_FILE") or None
+    PROXY = args.proxy or os.environ.get("YTDLP_PROXY") or None
+    if COOKIES_FILE:
+        log(f"cookies 사용: {COOKIES_FILE}")
+    if PROXY:
+        log("프록시 사용")
 
     started = time.time()
     out_dir = args.out
