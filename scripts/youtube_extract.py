@@ -39,6 +39,7 @@ PLAYER_CLIENTS = [
 
 MIN_FRAMES = 5
 MIN_GAP_SECONDS = 3.0
+GAP_EPS = 1e-6
 MAX_AUDIO_MB = 24.0  # Whisper 25MB 제한 대비 여유
 COOKIES_FILE = None
 PROXY = None
@@ -48,6 +49,14 @@ NODE_DIST = "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz"
 
 def log(msg):
     print(f"[youtube_extract] {msg}", flush=True)
+
+
+# 윈도우 콘솔(cp1252)에서 한글 로그가 죽지 않도록
+for stream in (sys.stdout, sys.stderr):
+    try:
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def run(cmd, check=True):
@@ -452,7 +461,7 @@ def choose_frame_times(video_path, duration, max_frames, threshold):
     # 최소 간격으로 중복 컷 제거
     deduped = []
     for t in candidates:
-        if not deduped or t - deduped[-1] >= MIN_GAP_SECONDS:
+        if not deduped or t - deduped[-1] >= MIN_GAP_SECONDS - GAP_EPS:
             deduped.append(t)
     log(f"최소 간격 {MIN_GAP_SECONDS}초 적용 후 {len(deduped)}개")
 
@@ -461,13 +470,17 @@ def choose_frame_times(video_path, duration, max_frames, threshold):
     if len(times) < MIN_FRAMES:
         total = duration or (deduped[-1] if deduped else 60)
         count = max(MIN_FRAMES, min(max_frames, int(total // 30) or MIN_FRAMES))
+        # 영상이 짧으면 최소 간격을 지키는 선에서 장수를 줄인다
+        room = max(MIN_FRAMES, int(total // MIN_GAP_SECONDS) + 1)
+        count = max(MIN_FRAMES, min(count, room))
         start, end = total * 0.02, total * 0.98
-        step = (end - start) / max(count - 1, 1)
+        step = max(MIN_GAP_SECONDS, (end - start) / max(count - 1, 1))
         uniform = [round(start + step * i, 2) for i in range(count)]
+        uniform = [t for t in uniform if t <= end]
         log(f"장면 프레임이 {len(times)}개로 적어 균등 간격 {len(uniform)}개로 보완")
         merged = sorted(set(times))
         for t in uniform:
-            if all(abs(t - m) >= MIN_GAP_SECONDS for m in merged):
+            if all(abs(t - m) >= MIN_GAP_SECONDS - GAP_EPS for m in merged):
                 merged.append(t)
         merged.sort()
         times = spread(merged, max_frames)
