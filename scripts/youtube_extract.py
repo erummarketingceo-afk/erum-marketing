@@ -14,6 +14,7 @@
 """
 
 import argparse
+import glob
 import json
 import os
 import re
@@ -21,14 +22,19 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.request
+import lzma
+import tarfile
+import io
 
 # 유튜브가 데이터센터 IP를 막을 때 순서대로 재시도할 player_client 조합
+# web/mweb 은 PO Token 공급자가 있으면 봇 검사를 통과할 확률이 높아 먼저 시도한다.
 PLAYER_CLIENTS = [
+    "web,mweb",
     None,  # yt-dlp 기본값
     "tv,web_safari",
-    "android,web",
+    "android_vr",
     "ios",
-    "mweb",
 ]
 
 MIN_FRAMES = 5
@@ -36,6 +42,8 @@ MIN_GAP_SECONDS = 3.0
 MAX_AUDIO_MB = 24.0  # Whisper 25MB 제한 대비 여유
 COOKIES_FILE = None
 PROXY = None
+JS_RUNTIME_PATH = None
+NODE_DIST = "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz"
 
 
 def log(msg):
@@ -70,6 +78,12 @@ def base_opts(player_client):
         opts["proxy"] = PROXY
     if os.environ.get("YTDLP_VERBOSE"):
         opts["verbose"] = True
+    runtime = os.environ.get("YTDLP_JS_RUNTIME")
+    if runtime:
+        name, _, path = runtime.partition(":")
+        opts["js_runtimes"] = {name: ({"path": path} if path else {})}
+    elif JS_RUNTIME_PATH:
+        opts["js_runtimes"] = {"node": {"path": JS_RUNTIME_PATH}}
     return opts
 
 
@@ -87,6 +101,108 @@ def import_ytdlp():
         import yt_dlp
 
         return yt_dlp
+
+
+def http_ok(url, timeout=3):
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            return resp.status == 200
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def ensure_py_plugins():
+    """yt-dlp 를 import 하기 전에 PO Token 플러그어와 ejs 를 준비한다."""
+    import importlib.util
+
+    needed = []
+    if importlib.util.find_spec("yt_dlp_plugins") is None:
+        needed.append("bgutil-ytdlp-pot-provider")
+    if importlib.util.find_spec("yt_dlp_ejs") is None:
+        needed.append("yt-dlp-ejs")
+    for pkg in needed:
+        log(f"패키지 설치: {pkg}")
+        run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", pkg], check=False)
+
+
+def ensure_pot_server():
+    """유튜브 봇 검사 우회용 PO Token 서버를 docker 로 띄운다."""
+    if http_ok("http://127.0.0.1:4416/ping"):
+        log("PO Token 서버가 이미 있어 그대로 사용")
+        return None
+    if not shutil.which("docker"):
+        log("PO Token 서버 생략 (docker 없음)")
+        return None
+    log("PO Token 서버 실행 (docker)")
+    run(
+        [
+            "docker", "run", "-d", "--name", "pickle-bgutil", "--init",
+            "-p", "127.0.0.1:4416:4416",
+            "brainicism/bgutil-ytdlp-pot-provider:2.0.2",
+        ],
+        check=False,
+    )
+    for _ in range(20):
+        if http_ok("http://127.0.0.1:4416/ping"):
+            log("PO Token 서버 준비 완료")
+            return "pickle-bgutil"
+        time.sleep(2)
+    log("PO Token 서버 응답 없음, 그대로 진행")
+    return None
+
+
+def ensure_node(work_dir):
+    """유튜브 플레이어 JS 계산에 쓸 node 바이너리를 찾거나 받는다."""
+    cands = [shutil.which("node")]
+    cands += sorted(glob.glob("/opt/hostedtoolcache/node/*/x64/bin/node"), reverse=True)
+    cands += [
+        os.path.expanduser("~/.local/bin/node"),
+        "/usr/local/bin/node",
+        "/usr/bin/node",
+    ]
+    for cand in cands:
+        if cand and os.path.exists(cand):
+            proc = run([cand, "--version"], check=False)
+            if proc.returncode == 0:
+                log(f"node 확인: {cand} ({proc.stdout.strip()})")
+                return cand
+
+    target = os.path.join(work_dir, "node")
+    if os.path.exists(os.path.join(target, "bin", "node")):
+        return os.path.join(target, "bin", "node")
+    log("node 가 없어 공식 바이너리를 내려받습니다 (약 30MB)")
+    try:
+        with urllib.request.urlopen(NODE_DIST, timeout=180) as resp:
+            blob = resp.read()
+        tf = tarfile.open(fileobj=io.BytesIO(lzma.decompress(blob)))
+        os.makedirs(target, exist_ok=True)
+        for member in tf.getmembers():
+            parts = member.name.split("/", 1)
+            if len(parts) < 2 or not parts[1]:
+                continue
+            member.name = parts[1]
+            tf.extract(member, target, set_attrs=False)
+        node_path = os.path.join(target, "bin", "node")
+        if os.path.exists(node_path):
+            os.chmod(node_path, 0o755)
+            proc = run([node_path, "--version"], check=False)
+            log(f"node 내려받기 완료: {proc.stdout.strip()}")
+            return node_path
+    except Exception as exc:  # noqa: BLE001
+        log(f"node 준비 실패: {str(exc)[:300]}")
+    return None
+
+
+def bootstrap(work_dir):
+    """실행 환경을 스스로 갖춘다. 실패한 항목은 로그만 남기고 계속 간다."""
+    global JS_RUNTIME_PATH
+    if os.environ.get("YTDLP_AUTO_SETUP") == "0":
+        return None
+    container = ensure_pot_server()
+    ensure_py_plugins()
+    if not os.environ.get("YTDLP_JS_RUNTIME"):
+        JS_RUNTIME_PATH = ensure_node(work_dir)
+    return container
 
 
 def with_fallback(step_name, worker):
@@ -417,6 +533,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     os.makedirs(work_dir, exist_ok=True)
 
+    container = bootstrap(work_dir)
     ydl_mod = import_ytdlp()
     log(f"yt-dlp {ydl_mod.version.__version__}")
 
@@ -464,6 +581,9 @@ def main():
         log("영상을 받지 못해 프레임 추출 생략")
 
     shutil.rmtree(work_dir, ignore_errors=True)
+    if container:
+        log("PO Token 서버 정리")
+        run(["docker", "rm", "-f", container], check=False)
 
     result = {
         "url": args.url,
