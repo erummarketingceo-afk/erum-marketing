@@ -443,7 +443,7 @@ def scene_timestamps(video_path, threshold):
 
 
 def spread(items, limit):
-    if len(items) <= limit:
+    if not limit or limit <= 0 or len(items) <= limit:
         return items
     if limit == 1:
         return [items[len(items) // 2]]
@@ -476,12 +476,13 @@ def choose_frame_times(video_path, duration, max_frames, threshold):
     # 첫 장면이 늦게 잡히면 오프닝/제목 화면이 빠지므로 한 장 보탠다
     if times and times[0] > 5:
         times = [0.5] + times
-        if len(times) > max_frames:
+        if max_frames > 0 and len(times) > max_frames:
             times = times[:max_frames]
 
     if len(times) < MIN_FRAMES:
         total = duration or (deduped[-1] if deduped else 60)
-        count = max(MIN_FRAMES, min(max_frames, int(total // 30) or MIN_FRAMES))
+        cap = max_frames if max_frames > 0 else 999999
+        count = max(MIN_FRAMES, min(cap, int(total // 30) or MIN_FRAMES))
         # 영상이 짧으면 최소 간격을 지키는 선에서 장수를 줄인다
         room = max(MIN_FRAMES, int(total // MIN_GAP_SECONDS) + 1)
         count = max(MIN_FRAMES, min(count, room))
