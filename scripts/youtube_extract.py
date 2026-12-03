@@ -206,9 +206,7 @@ def download_video(ydl_mod, url, work_dir):
     raise RuntimeError("영상 파일을 찾지 못했습니다")
 
 
-def download_audio(ydl_mod, url, out_dir, work_dir, meta, chunk_seconds):
-    audio_dir = os.path.join(out_dir, "audio")
-    os.makedirs(audio_dir, exist_ok=True)
+def download_audio(ydl_mod, url, work_dir):
     raw_tmpl = os.path.join(work_dir, "source_audio.%(ext)s")
 
     def worker(client):
@@ -226,7 +224,13 @@ def download_audio(ydl_mod, url, out_dir, work_dir, meta, chunk_seconds):
     if not raw:
         raise RuntimeError("오디오 파일을 찾지 못했습니다")
     log(f"원본 오디오: {os.path.basename(raw)} ({os.path.getsize(raw)/1e6:.1f}MB)")
+    return raw
 
+
+def prepare_audio(raw, out_dir, work_dir, meta, chunk_seconds):
+    """Whisper 25MB 제한에 맞춰 64kbps mono mp3 로 바꾸고 길면 나눈다."""
+    audio_dir = os.path.join(out_dir, "audio")
+    os.makedirs(audio_dir, exist_ok=True)
     mp3 = os.path.join(work_dir, "source_audio_norm.mp3")
     before = os.path.getsize(raw) / 1e6
     run(
@@ -257,6 +261,15 @@ def download_audio(ydl_mod, url, out_dir, work_dir, meta, chunk_seconds):
             for n in os.listdir(audio_dir)
             if n.startswith("audio_part") and n.endswith(".mp3")
         )
+        # 분할 경계에서 생기는 몇 초짜리 빈 조각은 Whisper 호출 낭비라 버린다
+        kept = []
+        for path in chunks:
+            if os.path.getsize(path) < 20000:
+                log(f"빈 조각 제거: {os.path.basename(path)}")
+                os.remove(path)
+            else:
+                kept.append(path)
+        chunks = kept
     else:
         single = os.path.join(audio_dir, "audio.mp3")
         shutil.copyfile(mp3, single)
@@ -323,7 +336,11 @@ def choose_frame_times(video_path, duration, max_frames, threshold):
         step = (end - start) / max(count - 1, 1)
         uniform = [round(start + step * i, 2) for i in range(count)]
         log(f"장면 프레임이 {len(times)}개로 적어 균등 간격 {len(uniform)}개로 보완")
-        merged = sorted(set(times) | set(uniform))
+        merged = sorted(set(times))
+        for t in uniform:
+            if all(abs(t - m) >= MIN_GAP_SECONDS for m in merged):
+                merged.append(t)
+        merged.sort()
         times = spread(merged, max_frames)
 
     return times
@@ -393,9 +410,18 @@ def main():
 
     meta = hold("메타데이터", fetch_metadata, ydl_mod, args.url, out_dir) or {}
     subs = hold("자막", download_subtitles, ydl_mod, args.url, out_dir, meta) or []
-    audio_files = hold(
-        "오디오", download_audio, ydl_mod, args.url, out_dir, work_dir, meta, args.chunk_seconds
-    ) or []
+    raw_audio = hold("오디오 다운로드", download_audio, ydl_mod, args.url, work_dir)
+    audio_files = []
+    if raw_audio:
+        audio_files = hold(
+            "오디오 변환",
+            prepare_audio,
+            raw_audio,
+            out_dir,
+            work_dir,
+            meta,
+            args.chunk_seconds,
+        ) or []
 
     video_path = hold("영상", download_video, ydl_mod, args.url, work_dir)
     frame_count = 0
