@@ -3,3 +3,7 @@ results/
 __pycache__/
 *.pyc
 place-rank.log
+
+# 유튜브 추출 산출물은 저장하지 않는다
+out/
+youtube-extract.log
