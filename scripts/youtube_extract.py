@@ -279,30 +279,36 @@ def download_subtitles(ydl_mod, url, out_dir, meta):
     sub_dir = os.path.join(out_dir, "subtitles")
     os.makedirs(sub_dir, exist_ok=True)
 
-    langs = []
-    for cand in ("ko", "ko-orig", "en", "en-orig"):
-        if cand in (meta.get("manual_subtitle_langs") or []) or cand in (
-            meta.get("auto_subtitle_langs") or []
-        ):
-            langs.append(cand)
+    manual = meta.get("manual_subtitle_langs") or []
+    auto = meta.get("auto_subtitle_langs") or []
+    wanted = ("ko", "ko-orig", "en", "en-orig")
+    # 수동 자막이 있으면 그것만 쓴다. 자동 자막은 용량이 커서 429를 만들기 쉽다.
+    langs = [lang for lang in wanted if lang in manual] or [
+        lang for lang in ("ko", "en") if lang in auto
+    ]
     if not langs:
         log("자막 없음 (수동/자동 모두)")
         return []
 
     def worker(client):
-        opts = base_opts(client)
-        opts.update(
-            {
-                "skip_download": True,
-                "writesubtitles": True,
-                "writeautomaticsub": True,
-                "subtitleslangs": langs,
-                "subtitlesformat": "srt/vtt/best",
-                "outtmpl": os.path.join(sub_dir, "%(id)s.%(ext)s"),
-            }
-        )
-        with ydl_mod.YoutubeDL(opts) as ydl:
-            ydl.download([url])
+        # 언어를 하나씩 받아 하나가 실패해도 나머지를 건진다
+        for lang in langs:
+            opts = base_opts(client)
+            opts.update(
+                {
+                    "skip_download": True,
+                    "writesubtitles": True,
+                    "writeautomaticsub": True,
+                    "subtitleslangs": [lang],
+                    "subtitlesformat": "srt/vtt/best",
+                    "ignoreerrors": True,
+                    "outtmpl": os.path.join(sub_dir, "%(id)s.%(ext)s"),
+                }
+            )
+            with ydl_mod.YoutubeDL(opts) as ydl:
+                ydl.download([url])
+            if os.listdir(sub_dir):
+                break
 
     try:
         with_fallback("자막", worker)
@@ -466,6 +472,12 @@ def choose_frame_times(video_path, duration, max_frames, threshold):
     log(f"최소 간격 {MIN_GAP_SECONDS}초 적용 후 {len(deduped)}개")
 
     times = spread(deduped, max_frames)
+
+    # 첫 장면이 늦게 잡히면 오프닝/제목 화면이 빠지므로 한 장 보탠다
+    if times and times[0] > 5:
+        times = [0.5] + times
+        if len(times) > max_frames:
+            times = times[:max_frames]
 
     if len(times) < MIN_FRAMES:
         total = duration or (deduped[-1] if deduped else 60)
