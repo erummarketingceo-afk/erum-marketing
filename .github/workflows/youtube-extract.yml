@@ -1,0 +1,96 @@
+name: 유튜브 대본 화면 추출
+
+on:
+  workflow_dispatch:
+    inputs:
+      youtube_url:
+        description: '유튜브 영상 URL'
+        required: true
+        type: string
+      max_frames:
+        description: '최대 프레임 수'
+        required: false
+        default: '35'
+        type: string
+      scene_threshold:
+        description: '장면 전환 민감도 (낮을수록 프레임이 많아짐)'
+        required: false
+        default: '0.28'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: youtube-extract-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: ffmpeg 확인
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version | head -1
+          else
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+            ffmpeg -version | head -1
+          fi
+
+      - name: yt-dlp 설치
+        run: |
+          python -m pip install --upgrade pip >/dev/null
+          python -m pip install --upgrade yt-dlp
+          python -c "import yt_dlp; print('yt-dlp', yt_dlp.version.__version__)"
+
+      - name: 오디오 자막 프레임 추출
+        env:
+          YOUTUBE_URL: ${{ inputs.youtube_url }}
+          MAX_FRAMES: ${{ inputs.max_frames || '35' }}
+          SCENE_THRESHOLD: ${{ inputs.scene_threshold || '0.28' }}
+          YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
+          YTDLP_PROXY: ${{ secrets.YTDLP_PROXY }}
+        run: |
+          set -o pipefail
+          extra=()
+          # 유튜브가 러너 IP를 봇으로 막을 때만 쓰는 보험. 시크릿이 없으면 그냥 건너뜁니다.
+          if [[ -n "${YOUTUBE_COOKIES// /}" ]]; then
+            printf '%s\n' "$YOUTUBE_COOKIES" > cookies.txt
+            extra+=(--cookies cookies.txt)
+          fi
+          if [[ -n "${YTDLP_PROXY// /}" ]]; then
+            extra+=(--proxy "$YTDLP_PROXY")
+          fi
+          python -u scripts/youtube_extract.py \
+            --url "$YOUTUBE_URL" \
+            --max-frames "$MAX_FRAMES" \
+            --scene-threshold "$SCENE_THRESHOLD" \
+            --out out "${extra[@]}" 2>&1 | tee youtube-extract.log
+          echo "--- 산출물 목록 ---"
+          find out -type f | sort | sed 's/^/  /'
+
+      - name: 실행 로그 저장
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-extract-log
+          path: youtube-extract.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: 추출 결과 저장
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-extracted
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 7
