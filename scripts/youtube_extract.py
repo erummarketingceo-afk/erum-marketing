@@ -134,7 +134,7 @@ def ensure_pot_server():
         log("PO Token 서버 생략 (docker 없음)")
         return None
     log("PO Token 서버 실행 (docker)")
-    run(
+    proc = run(
         [
             "docker", "run", "-d", "--name", "pickle-bgutil", "--init",
             "-p", "127.0.0.1:4416:4416",
@@ -142,6 +142,9 @@ def ensure_pot_server():
         ],
         check=False,
     )
+    if proc.returncode != 0:
+        log(f"PO Token 서버를 띄우지 못했습니다: {str(proc.stderr or proc.stdout)[:200]}")
+        return None
     for _ in range(20):
         if http_ok("http://127.0.0.1:4416/ping"):
             log("PO Token 서버 준비 완료")
