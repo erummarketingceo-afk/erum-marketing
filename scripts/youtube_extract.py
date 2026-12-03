@@ -539,6 +539,13 @@ def main():
     COOKIES_FILE = args.cookies or os.environ.get("YOUTUBE_COOKIES_FILE") or None
     PROXY = args.proxy or os.environ.get("YTDLP_PROXY") or None
     if COOKIES_FILE:
+        if os.path.exists(COOKIES_FILE):
+            raw_ck = open(COOKIES_FILE, "r", encoding="utf-8", errors="ignore").read().strip()
+            if raw_ck.startswith("BASE64:"):
+                import base64
+                decoded = base64.b64decode(raw_ck[7:].strip()).decode("utf-8")
+                with open(COOKIES_FILE, "w", encoding="utf-8", newline="\n") as wf:
+                    wf.write(decoded)
         log(f"cookies 사용: {COOKIES_FILE}")
     if PROXY:
         log("프록시 사용")
