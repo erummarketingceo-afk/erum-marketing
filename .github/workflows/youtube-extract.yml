@@ -17,6 +17,15 @@ on:
         required: false
         default: '0.28'
         type: string
+      runner:
+        description: '실행 러너 (유튜브 차단이 러너 IP에 따라 다를 수 있어 바꿔 시도)'
+        required: false
+        default: ubuntu-latest
+        type: choice
+        options:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
 
 permissions:
   contents: read
@@ -27,8 +36,8 @@ concurrency:
 
 jobs:
   extract:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -37,15 +46,25 @@ jobs:
           python-version: '3.11'
 
       - name: ffmpeg 확인
+        shell: bash
         run: |
           if command -v ffmpeg >/dev/null 2>&1; then
             ffmpeg -version | head -1
-          else
-            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-            ffmpeg -version | head -1
+            exit 0
           fi
+          case "$RUNNER_OS" in
+            Linux)
+              sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg ;;
+            macOS)
+              brew install ffmpeg;;
+            Windows)
+              choco install ffmpeg -y --no-progress;;
+          esac
+          ffmpeg -version | head -1
 
-      - name: 유튜브 PO Token 공급자 실행
+      - name: 유튜브 PO Token 공급자 실행 (리눅스만)
+        if: runner.os == 'Linux'
+        shell: bash
         run: |
           # 러너 IP가 유튜브 봇으로 몰릴 때 쓰는 완화 장치. 실패해도 아래 단계는 그대로 진행한다.
           docker run -d --name bgutil-provider --init \
@@ -61,12 +80,14 @@ jobs:
           docker logs bgutil-provider 2>&1 | tail -5 || true
 
       - name: yt-dlp 설치
+        shell: bash
         run: |
           python -m pip install --upgrade pip >/dev/null
-          python -m pip install --upgrade yt-dlp bgutil-ytdlp-pot-provider
+          python -m pip install --upgrade yt-dlp bgutil-ytdlp-pot-provider yt-dlp-ejs
           python -c "import yt_dlp; print('yt-dlp', yt_dlp.version.__version__)"
 
       - name: 오디오 자막 프레임 추출
+        shell: bash
         env:
           YOUTUBE_URL: ${{ inputs.youtube_url }}
           MAX_FRAMES: ${{ inputs.max_frames || '35' }}
@@ -94,7 +115,8 @@ jobs:
           find out -type f | sort | sed 's/^/  /'
 
       - name: PO Token 공급자 정리
-        if: always()
+        if: always() && runner.os == 'Linux'
+        shell: bash
         run: docker rm -f bgutil-provider >/dev/null 2>&1 || true
 
       - name: 실행 로그 저장
