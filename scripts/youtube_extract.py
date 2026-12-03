@@ -68,6 +68,8 @@ def base_opts(player_client):
         opts["cookiefile"] = COOKIES_FILE
     if PROXY:
         opts["proxy"] = PROXY
+    if os.environ.get("YTDLP_VERBOSE"):
+        opts["verbose"] = True
     return opts
 
 
