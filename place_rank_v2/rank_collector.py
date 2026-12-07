@@ -33,17 +33,18 @@ def _count(value):
 
 
 def _rank(rows, total, ended, target):
-    # 전체 50개 또는 목록의 끝을 확인한 경우에만 미노출로 판정한다.
+    # 순위는 목록의 위치 순서이므로 다른 카드의 ID를 못 읽어도 대상 카드의 순위는 확정된다.
     for rank, (place_id, data) in enumerate(rows[:50], 1):
-        if not place_id:
-            raise ValueError("업체 ID를 판독할 수 없음")
-        if place_id == target:
+        if place_id and place_id == target:
             blog = _count(data.get("blogReviewCount"))
             if blog is None:
                 blog = _count(data.get("blogCafeReviewCount"))
             return rank, _count(data.get("visitorReviewCount")), blog
+    # 전체 50개 또는 목록의 끝을 확인했고 모든 카드의 ID를 읽었을 때만 미노출로 판정한다.
     if len(rows) >= 50 or ended is True or _count(total) == len(rows):
-        return None, None, None
+        if all(place_id for place_id, _ in rows[:50]):
+            return None, None, None
+        raise ValueError("업체 ID를 판독할 수 없음")
     raise ValueError("목록의 끝을 확인할 수 없음")
 
 
@@ -75,7 +76,8 @@ def parse_pc(html: str, target: str) -> tuple[int | None, int | None, int | None
         if ref is None:
             place_id = str(data.get("id", ""))
         else:
-            match = re.fullmatch(r"PlaceListBusinessesItem:([0-9]+)(?::[^\s]*)?", str(ref))
+            # 캐시 키 뒤에 ':7;*_새해 첫날' 같은 공휴일 라벨이 공백과 함께 붙는다. 앞의 업체 ID만 읽는다.
+            match = re.match(r"PlaceListBusinessesItem:([0-9]+)(?::|$)", str(ref))
             place_id = match[1] if match else ""
             if data.get("id") is not None and str(data["id"]) != place_id:
                 place_id = ""
@@ -335,9 +337,11 @@ class Collector:
         return parse_backup(html, TARGET)
 
     def collect(self, keyword, mobile, row):
+        # 한 키워드의 판독 실패가 다음 키워드의 조회 경로까지 바꾸지 않게 한다.
+        # mplace 목록 HTML은 서버 응답에 업체 데이터가 없는 SPA 껍데기라 보조 경로로 쓸 수 없다.
         sources = [self.list_source]
-        if self.list_source == "pcmap" and self.fallback_request:
-            sources.append("mplace")
+        if self.fallback_request:
+            sources.append("mplace" if self.list_source == "pcmap" else "pcmap")
         for index, source in enumerate(sources):
             if index:
                 time.sleep(random.uniform(0, self.subrequest_jitter))
@@ -345,13 +349,10 @@ class Collector:
                 rank, visitor, blog = self._map(source, keyword)
             except requests.RequestException as exc:
                 row["rank_error"] = str(exc)
-                if source == "mplace":
-                    self.list_source = "pcmap"
                 break
             except ValueError as exc:
                 row["rank_error"] = str(exc)
-                self.list_source = "mplace" if source == "pcmap" else "pcmap"
-                LOG.warning("%s %s 목록 판독 실패, 다음 목록은 %s 사용", keyword, source, self.list_source)
+                LOG.warning("%s %s 목록 판독 실패: %s", keyword, source, exc)
                 continue
             row.update(rank=rank, unexposed=rank is None, visitor_reviews=visitor,
                        blog_reviews=blog, source=source)

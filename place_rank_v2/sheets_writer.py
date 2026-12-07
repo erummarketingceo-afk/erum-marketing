@@ -95,6 +95,7 @@ def write_sheet(rows: list[dict], day: date, dry_run: bool, allow_new_column: bo
         if cells and str(cells[0]).strip():
             positions[str(cells[0]).strip()].append(n)
     pending = {}
+    missing = []
     for row in rows:
         key = row["keyword"].strip()
         rank = row.get("rank")
@@ -104,11 +105,15 @@ def write_sheet(rows: list[dict], day: date, dry_run: bool, allow_new_column: bo
             pending[positions[key][0]] = rank
         elif rank is None and row.get("unexposed") is True:
             pending[positions[key][0]] = "미노출"
+        else:
+            missing.append(key)
         # 같은 업체의 리뷰 수는 마지막으로 확인된 정수를 각각 사용한다.
         for field, number in (("visitor_reviews", 43), ("blog_reviews", 44)):
             count = row.get(field)
             if type(count) is int and count >= 0:
                 pending[number] = count
+    if missing:
+        LOG.warning("순위를 확인하지 못해 빈칸으로 남긴 키워드 %d개: %s", len(missing), ", ".join(missing))
     data = [{"range": prefix + str(n), "values": [[v]]} for n, v in sorted(fixed.items())]
     data += [{"range": prefix + str(n), "values": [[v]]} for n, v in sorted(pending.items())]
     if dry_run:

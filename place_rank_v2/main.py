@@ -152,6 +152,10 @@ def main():
     for row in rows:
         LOG.info("%s | %s | %s | %s | %s", row["keyword"], label(row), row["source"],
                  row["mobile_first_screen_status"], row["mobile_first_screen_order"])
+    unread = [row["keyword"] for row in rows
+              if row["rank"] is None and row.get("unexposed") is not True]
+    if unread:
+        LOG.warning("순위 확인 불가 %d개, 시트는 빈칸으로 남습니다: %s", len(unread), ", ".join(unread))
     LOG.info("결과 %s, %d/%d개, 네이버 %d회, %.1f초",
              path, len(rows), len(keywords), data["total_requests"], data["elapsed_seconds"])
     return code
