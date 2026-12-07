@@ -8,7 +8,7 @@ import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-from .collector import BlockedError, check_keyword, parse_target
+from .collector import BlockedError, QueryReadError, check_keyword, parse_target
 from .sheets_writer import (
     DEFAULT_SHEET_ID,
     ensure_current_tab,
@@ -76,11 +76,14 @@ def main():
                         help="수집 없이 시트에 이미 적힌 순위 표기만 `N위`로 정리")
     parser.add_argument("--force", action="store_true",
                         help="오늘 이미 수집했어도 다시 수집")
+    parser.add_argument("--tab", default=None,
+                        help="쓸 회차 탭 이름을 직접 지정(비우면 날짜로 계산한 회차 탭)")
     args = parser.parse_args()
 
     today = datetime.now(KST).date()
     # 읽고 쓰는 대상은 그날의 회차 탭 하나(15일이면 새 회차 탭이 없을 때 만들어 준다)
-    tab_title = ensure_current_tab(args.sheet_id, today)
+    tab_title = args.tab or ensure_current_tab(args.sheet_id, today)
+    LOG.info("대상 시트: %s / 탭: '%s' (기준일 %s)", args.sheet_id, tab_title, today.isoformat())
 
     if args.reformat_only:
         reformat_rank_labels(today, sheet_id=args.sheet_id, tab_title=tab_title, dry_run=args.dry_run)
@@ -137,6 +140,15 @@ def main():
             LOG.error("네이버 차단 감지 중단 (%s): %s", item["keyword"], exc)
             blocked_error = exc
             break
+        except QueryReadError as exc:
+            # 결과를 못 읽은 것을 미노출로 적지 않는다. '오류'로 남기고 다음 키워드로 넘어간다.
+            LOG.warning("[%d/%d] %s 읽기 실패: %s", idx + 1, len(items), item["keyword"], exc)
+            results.append({
+                "row_num": item["row_num"],
+                "keyword": item["keyword"],
+                "integ_label": "오류",
+                "blog_label": "오류",
+            })
         except Exception as exc:
             LOG.warning("[%d/%d] %s 오류: %s", idx + 1, len(items), item["keyword"], exc)
             results.append({

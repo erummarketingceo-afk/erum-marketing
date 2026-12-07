@@ -2,8 +2,10 @@
 
 2026-12-01 부터 시트는 새 운영 시트(월 회차 탭 구조)를 쓴다.
 - 매일 읽고 쓰는 대상은 '현재 회차 탭' 하나다.
-- 재계약일은 매월 15일이라, 15일이 되면 마지막 탭을 복제해 `12~1월` 같은
-  새 회차 탭을 만들어 쓰고, 15일 이전이면 그대로 그 회차 탭에 쓴다.
+- 재계약일은 매월 15일이라, 15일이 되면 직전 회차 탭을 복제해 `12~1월` 같은
+  새 회차 탭을 만들어 쓰고, 15일 이전이면 그 회차 탭(`11~12월`)에 쓴다.
+- 탭은 날짜로 계산해 고른다. 탭 목록의 마지막(`tabs[-1]`)을 쓰면 시트 탭 순서가
+  바뀌었을 때 `7~8월` 같은 엉뚱한 탭에 순위를 덮어쓴다(2026-12-04 사고).
 - 순위는 `2위` 표기로 쓴다(미노출은 `미노출` 그대로).
 - 순위 두 열은 쓸 때마다 가운데 정렬을 다시 걸어 아래에 새로 추가된
   키워드 행까지 자동으로 맞춰진다.
@@ -24,8 +26,8 @@ LOG = logging.getLogger(__name__)
 DEFAULT_SHEET_ID = "1QaSbgvbt6Vf7khoFxFbpmLFStfTqbo-MbV_sQtiuiSs"
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 
-# 이 날짜부터 '15일 재계약' 회차 탭 규칙을 적용한다(그 전에는 마지막 탭 그대로 사용).
-CONTRACT_RENEWAL_FROM = date(2026, 12, 15)
+# 재계약일(회차 시작일). 이 날짜를 기준으로 쓸 회차 탭 이름을 계산한다.
+PERIOD_START_DAY = 15
 
 RANK_HEADERS = ["통합노출", "블탭노출"]
 NOTE_HEADER = "*비고"
@@ -48,25 +50,46 @@ def col_letter(number: int) -> str:
 
 def contract_period_start(day: date) -> date:
     """계약 회차 시작일. 매월 15일이 재계약일이므로 15일 이전이면 지난달 15일."""
-    if day.day >= 15:
-        return day.replace(day=15)
+    if day.day >= PERIOD_START_DAY:
+        return day.replace(day=PERIOD_START_DAY)
     prev_month_end = day.replace(day=1) - timedelta(days=1)
-    return prev_month_end.replace(day=15)
+    return prev_month_end.replace(day=PERIOD_START_DAY)
 
 
 def next_month_of(day: date) -> int:
     return day.month % 12 + 1
 
 
-def tab_title_for(day: date) -> str | None:
-    """그날 써야 할 회차 탭 이름. 아직 새 규칙 전이면 None(마지막 탭 사용).
-
-    시트의 기존 탭 이름 규칙(`7~8월`, `11~12월`)을 따른다.
-    """
-    start = contract_period_start(day)
-    if start < CONTRACT_RENEWAL_FROM:
-        return None
+def period_title(start: date) -> str:
+    """회차 시작일을 시트 탭 이름으로 바꾼다(`2026-11-15` -> `11~12월`)."""
     return f"{start.month}~{next_month_of(start)}월"
+
+
+def tab_title_for(day: date) -> str:
+    """그날 써야 할 회차 탭 이름.
+
+    시트의 기존 탭 이름 규칙(`7~8월`, `11~12월`)을 그대로 따른다.
+    날짜만으로 계산하므로 탭 순서가 바뀌어도 엉뚱한 탭을 고르지 않는다.
+    """
+    return period_title(contract_period_start(day))
+
+
+def previous_period_start(day: date) -> date:
+    """직전 회차 시작일(새 회차 탭을 만들 때 복제할 탭을 정하는 데 쓴다)."""
+    return contract_period_start(contract_period_start(day) - timedelta(days=1))
+
+
+def _normalize_title(title: str) -> str:
+    """탭 이름 비교용. 공백과 유무로 다른 탭을 놓치지 않게 한다."""
+    return re.sub(r"\s+", "", str(title or ""))
+
+
+def _find_tab(tabs: list[dict], wanted: str) -> dict | None:
+    target = _normalize_title(wanted)
+    for tab in tabs:
+        if _normalize_title(tab["title"]) == target:
+            return tab
+    return None
 
 
 # ------------------------------------------------------------------ 구글 연결
@@ -117,13 +140,17 @@ def ensure_current_tab(sheet_id: str = DEFAULT_SHEET_ID, day: date | None = None
         raise RuntimeError(f"시트에 탭이 없습니다: {sheet_id}")
 
     wanted = tab_title_for(day)
-    if wanted is None:
-        return tabs[-1]["title"]
+    found = _find_tab(tabs, wanted)
+    if found is not None:
+        LOG.info("이번 회차 탭: '%s' (기준일 %s)", found["title"], day.isoformat())
+        return found["title"]
 
-    if any(t["title"] == wanted for t in tabs):
-        return wanted
-
-    source = tabs[-1]
+    prev_title = period_title(previous_period_start(day))
+    source = _find_tab(tabs, prev_title)
+    if source is None:
+        source = tabs[-1]
+        LOG.warning("직전 회차 탭('%s')이 없어 마지막 탭('%s')을 복제합니다.",
+                    prev_title, source["title"])
     LOG.info("새 회차 탭 생성: %s (복제 원본: %s)", wanted, source["title"])
     svc.spreadsheets().batchUpdate(
         spreadsheetId=sheet_id,

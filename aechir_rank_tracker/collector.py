@@ -22,6 +22,8 @@ HEADERS = {
 OUR_BLOG_ID = "ulsanaechir"
 POST_URL_RE = re.compile(r"https://(blog|cafe)\.naver\.com/([a-zA-Z0-9_-]+)/(\d+)")
 BLOG_ONLY_RE = re.compile(r"https://blog\.naver\.com/([a-zA-Z0-9_-]+)/(\d+)")
+# 블로그탭 응답의 <title>에 붙는 문구(`... : 네이버 블로그검색`).
+BLOG_TAB_MARKER = "블로그검색"
 
 # 통합검색 1페이지의 결과 카드(블로그/카페/인기글 등 글 단위 결과) 컨테이너.
 # 카드 1개 = 순위 1개. 카드 안의 반복 링크와 하위 목록 링크는 순위로 세지 않는다.
@@ -30,6 +32,14 @@ UNIFIED_CARD_SELECTOR = ".fds-ugc-ur-desk"
 
 class BlockedError(RuntimeError):
     pass
+
+
+class QueryReadError(RuntimeError):
+    """검색 결과 페이지를 읽지 못했다(차단이 아니라 구조/응답 문제).
+
+    결과를 하나도 못 읽은 페이지를 그대로 미노출로 적으면 오탐이 되므로,
+    이런 경우는 '오류'로 남기고 시트에 미노출을 쓰지 않는다.
+    """
 
 
 @dataclass
@@ -90,6 +100,11 @@ def _fetch_html(url: str) -> str:
         time.sleep(wait)
 
     raise BlockedError(f"차단 감지 후 재시도 실패: {url}")
+
+
+def _has_post_links(html: str) -> bool:
+    """응답 HTML 안에 블로그/카페 글 링크가 하나라도 있는지 본다."""
+    return ("blog.naver.com" in html) or ("cafe.naver.com" in html)
 
 
 def _strip_non_visible(html: str) -> str:
@@ -218,6 +233,12 @@ def check_keyword(
     integ_url = f"https://search.naver.com/search.naver?query={q}"
     integ_html = _fetch_html(integ_url)
     integ_posts = _extract_unified_posts(integ_html, POST_URL_RE)
+    if not integ_posts and not _has_post_links(integ_html):
+        # 결과 카드도 글 링크도 없는 응답이면 구조가 바뀌었거나 빈 페이지를 받은 것이다.
+        # 이걸 그대로 미노출로 적으면 오탐이 되므로 읽기 실패로 남긴다.
+        raise QueryReadError(
+            f"통합검색 결과를 읽지 못했습니다(응답 {len(integ_html)}자, 카드 0개): {integ_url}"
+        )
 
     integ_channel_rank = None
     integ_exact_rank = None
@@ -241,7 +262,15 @@ def check_keyword(
     blog_exact_rank = None
     blog_url = f"https://search.naver.com/search.naver?ssc=tab.blog.all&sm=tab_jum&query={q}"
     blog_html = _fetch_html(blog_url)
+    if BLOG_TAB_MARKER not in blog_html:
+        # 블로그탭 파라미터가 먹지 않아 통합검색 페이지가 오면, 그 목록을 블탭 순위로
+        # 읽게 되므로 읽기 실패로 남긴다.
+        raise QueryReadError(f"블로그탭 응답이 블로그 검색 페이지가 아닙니다: {blog_url}")
     blog_posts = _extract_cards_for_match(blog_html, BLOG_ONLY_RE, limit=30)
+    if not blog_posts and not _has_post_links(blog_html):
+        raise QueryReadError(
+            f"블로그탭 결과를 읽지 못했습니다(응답 {len(blog_html)}자, 글 0개): {blog_url}"
+        )
     for idx, (_, owner, pid, snippet) in enumerate(blog_posts, 1):
         is_exact = (target.kind == "blog" and owner == target.owner_id and pid == target.post_id)
         is_our_channel = (owner in blog_ids) or ("에시르" in snippet) or is_exact
