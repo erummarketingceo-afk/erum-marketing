@@ -146,7 +146,7 @@ class WriteRowsTest(unittest.TestCase):
                     "https://blog.naver.com/365ongyeol/1", {date(2026, 12, 2): "3위"},
                     target=parse_target("https://blog.naver.com/365ongyeol/1"))]
         write_rows(fake, "s", 11, dates, rows, blank_rows=3, start_row=10)
-        request = fake.requests[0]["updateCells"]
+        request = next(r["updateCells"] for r in fake.requests if "updateCells" in r)
         self.assertEqual(request["range"]["startRowIndex"], 9)
         self.assertEqual(request["range"]["endRowIndex"], 12)
         first = request["rows"][0]["values"]
@@ -160,7 +160,7 @@ class WriteRowsTest(unittest.TestCase):
         self.assertEqual(first[4]["userEnteredValue"]["stringValue"], "3위")
         # 남는 행은 비운다.
         self.assertEqual(request["rows"][2]["values"][0]["userEnteredValue"], {})
-        self.assertIn("repeatCell", fake.requests[1])
+        self.assertTrue(any("repeatCell" in r for r in fake.requests))
 
     def test_rows_without_link_have_no_link_run(self):
         fake = FakeSheets()

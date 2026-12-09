@@ -524,13 +524,20 @@ def parse_table_rows(values, table, today, links: dict | None = None) -> list:
     col_map = dict(table["dates"])
     links = links or {}
     result = []
+    last_keyword = ""
     for offset, row in enumerate((values or [])[start_row - 1:], start=start_row):
         cells = list(row) + [""] * max(0, last_col - len(row))
         keyword = str(cells[0]).strip()
-        if not keyword:
+        date_text = str(cells[1]).strip()
+        media = str(cells[2]).strip()
+        if keyword:
+            last_keyword = keyword
+        elif (date_text or media) and last_keyword:
+            keyword = last_keyword
+        else:
+            last_keyword = ""
             continue
         date = parse_date(cells[1], today)
-        media = str(cells[2]).strip()
         ranks = {}
         for col, day in col_map.items():
             value = str(cells[col - 1]).strip()
@@ -600,6 +607,17 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
                       "startIndex": at, "endIndex": at + grow},
             "inheritFromBefore": True}})
     requests.append({
+        "unmergeCells": {
+            "range": {
+                "sheetId": tab_gid,
+                "startRowIndex": start_row - 1,
+                "endRowIndex": start_row - 1 + total_rows,
+                "startColumnIndex": 0,
+                "endColumnIndex": 1,
+            }
+        }
+    })
+    requests.append({
         "updateCells": {
             "range": {
                 "sheetId": tab_gid,
@@ -626,7 +644,29 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
             "fields": "userEnteredFormat(horizontalAlignment,verticalAlignment)",
         }
     }
-    client.batch_update(sheet_id, requests + [center])
+    merges = []
+    idx = 0
+    while idx < len(rows):
+        kw = rows[idx].keyword
+        end = idx + 1
+        while end < len(rows) and rows[end].keyword == kw:
+            end += 1
+        if kw and end - idx >= 2:
+            merges.append({
+                "mergeCells": {
+                    "range": {
+                        "sheetId": tab_gid,
+                        "startRowIndex": start_row - 1 + idx,
+                        "endRowIndex": start_row - 1 + end,
+                        "startColumnIndex": 0,
+                        "endColumnIndex": 1,
+                    },
+                    "mergeType": "MERGE_ALL",
+                }
+            })
+        idx = end
+
+    client.batch_update(sheet_id, requests + [center] + merges)
     LOG.info("시트 기록 완료: %d행 x %d열(늘어난 행 %d)", total_rows, width, max(0, grow))
 
 
