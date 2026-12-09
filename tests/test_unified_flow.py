@@ -78,8 +78,7 @@ class FlowTest(unittest.TestCase):
         # 그룹 정렬: '망포 임폴란트' 두 건이 먼저(대표 표기는 첫 등장), 그다음 '수원임플란트'
         self.assertEqual([r["values"][0]["userEnteredValue"].get("stringValue") for r in rows[:3]],
                          ["망포 임폴란트", "망포 임폴란트", "수원임플란트"])
-        self.assertEqual(rows[0]["values"][1]["userEnteredValue"]["numberValue"],
-                         date_serial(date(2026, 12, 3)))
+        self.assertEqual(rows[0]["values"][1]["userEnteredValue"]["stringValue"], "12/03")
         self.assertEqual(rows[2]["values"][2]["userEnteredValue"]["stringValue"], "익명블로그 / drfenfox")
         # 12/09는 D열(인덱스 3) + 8 = 11번째 칸
         self.assertEqual(rows[0]["values"][11]["userEnteredValue"]["stringValue"], "2위")

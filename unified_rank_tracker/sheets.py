@@ -307,8 +307,6 @@ def read_existing_rows(client: SheetClient, sheet_id: str, tab_title: str, today
 def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, rows: list,
                blank_rows: int = 0, dry_run: bool = False) -> None:
     """A3부터 회차 행 전체를 다시 쓴다(키워드, 발행일, 매체 링크, 날짜별 순위)."""
-    from .cycle import date_serial
-
     total_rows = max(len(rows), blank_rows)
     if total_rows == 0:
         return
@@ -316,7 +314,7 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
     for row in rows:
         cells = [
             {"userEnteredValue": {"stringValue": row.keyword}},
-            {"userEnteredValue": {"numberValue": date_serial(row.date)}},
+            {"userEnteredValue": {"stringValue": date_label(row.date)}},
             {
                 "userEnteredValue": {"stringValue": row.media},
                 "textFormatRuns": [{"startIndex": 0, "format": {"link": {"uri": row.url}}}],

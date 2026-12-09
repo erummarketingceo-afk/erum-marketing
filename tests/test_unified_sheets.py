@@ -80,7 +80,7 @@ class WriteRowsTest(unittest.TestCase):
         self.assertEqual(request["range"]["endRowIndex"], 5)
         first = request["rows"][0]["values"]
         self.assertEqual(first[0]["userEnteredValue"]["stringValue"], "망포 임폴란트")
-        self.assertEqual(first[1]["userEnteredValue"]["numberValue"], date_serial(date(2026, 12, 5)))
+        self.assertEqual(first[1]["userEnteredValue"]["stringValue"], "12/05")
         self.assertEqual(first[2]["textFormatRuns"][0]["format"]["link"]["uri"],
                          "https://blog.naver.com/365ongyeol/1")
         self.assertEqual(first[2]["userEnteredValue"]["stringValue"], "실명블로그 / 365ongyeol")
