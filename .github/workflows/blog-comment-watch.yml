@@ -72,7 +72,9 @@ jobs:
         run: |
           set -euo pipefail
           already=false
-          if [[ "${{ inputs.baseline }}" != "true" && "${{ inputs.commands_only }}" != "true" ]]; then
+          if [[ "${{ inputs.commands_only }}" == "true" ]]; then
+            already=true
+          elif [[ "${{ inputs.baseline }}" != "true" ]]; then
             today=$(TZ=Asia/Seoul date +%F)
             last=$(python3 -c "import json,sys;print(json.load(open('blog_comment_watch/state.json')).get('last_report_date',''))")
             echo "오늘(KST) ${today} / 마지막 보고 ${last:-없음}"
