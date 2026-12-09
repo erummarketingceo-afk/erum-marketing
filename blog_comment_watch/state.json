@@ -3477,5 +3477,8 @@
  },
  "last_report_date": "2026-12-09",
  "last_run_at": "2026-12-09T14:15:11+09:00",
+ "telegram": {
+  "offset": 315422337
+ },
  "version": 1
 }
