@@ -10,6 +10,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 LOG = logging.getLogger(__name__)
 
@@ -113,6 +114,61 @@ def get_posts(blog_id: str, count_per_page: int = 30, page: int = 1) -> dict:
     }
 
 
+def get_all_posts(
+    blog_id: str, max_pages: int = 50, per_page: int = 30, workers: int = 4
+) -> dict:
+    """블로그의 전체 글 목록. 최신 글이 앞에 오고, logNo 중복은 버린다.
+
+    countPerPage 는 네이버가 30까지만 받아 준다. 첫 페이지에서 전체 글 수를 읽어
+    나머지 페이지는 병렬로 받는다(max_pages 기본 1,500개 글에서 멈춘다).
+    """
+    first = get_posts(blog_id, count_per_page=per_page, page=1)
+    total_count = first["total_count"]
+    posts: list[dict] = []
+    seen: set[str] = set()
+
+    def add(batch: list[dict]) -> int:
+        added = 0
+        for post in batch:
+            log_no = str(post.get("logNo") or "")
+            if not log_no or log_no in seen:
+                continue
+            seen.add(log_no)
+            posts.append(post)
+            added += 1
+        return added
+
+    add(first["posts"])
+    pages = 1
+    if total_count:
+        pages = min(max_pages, max(1, (total_count + per_page - 1) // per_page))
+    if pages > 1:
+        results: dict[int, list[dict]] = {}
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {
+                pool.submit(get_posts, blog_id, per_page, page): page
+                for page in range(2, pages + 1)
+            }
+            for future in as_completed(futures):
+                page = futures[future]
+                try:
+                    results[page] = future.result()["posts"]
+                except ScoutError as exc:
+                    LOG.warning("%s %d페이지 실패: %s", blog_id, page, exc)
+        for page in range(2, pages + 1):
+            batch = results.get(page)
+            if not batch:
+                continue  # 빈 페이지(글이 줄었거나 마지막)는 건너뛴다
+            add(batch)
+
+    return {
+        "blog_no": first.get("blog_no", ""),
+        "total_count": total_count or len(posts),
+        "pages": pages,
+        "posts": posts,
+    }
+
+
 def _comment_url(blog_no: str, log_no: str, page: int, page_size: int = 50) -> str:
     object_id = f"{blog_no}_201_{log_no}"
     query = urllib.parse.urlencode(
@@ -144,7 +200,11 @@ def get_comments_page(blog_id: str, blog_no: str, log_no: str, page: int = 1) ->
     except json.JSONDecodeError as exc:
         raise ScoutError("댓글 응답 해석 실패") from exc
     if not data.get("success"):
-        raise ScoutError(f"댓글 응답 오류: {data.get('message') or data.get('code')}")
+        message = str(data.get("message") or "")
+        if "게시중단" in message or "삭제" in message:
+            # 게시중단/삭제된 글은 댓글을 볼 수 없다. 확인 실패가 아니라 '볼 댓글 없음'으로 본다.
+            return {"comments": [], "total_pages": 1, "closed": True}
+        raise ScoutError(f"댓글 응답 오류: {message or data.get('code')}")
     result = data.get("result") or {}
     model = result.get("pageModel") or {}
     return {
