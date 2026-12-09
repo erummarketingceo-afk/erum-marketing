@@ -47,11 +47,15 @@ def api(token: str, method: str, params: dict | None = None) -> dict:
 
 
 def send_message(token: str, chat_id: str, text: str) -> None:
-    api(
-        token,
-        "sendMessage",
-        {"chat_id": chat_id, "text": text, "disable_web_page_preview": "true"},
-    )
+    """안내 문구 발송. 실패해도 목록 변경은 계속 진행한다."""
+    try:
+        api(
+            token,
+            "sendMessage",
+            {"chat_id": chat_id, "text": text, "disable_web_page_preview": "true"},
+        )
+    except Exception as exc:  # noqa: BLE001
+        LOG.warning("안내 문구 발송 실패: %s", exc)
 
 
 def get_updates(token: str, offset: int | None) -> list[dict]:
@@ -281,20 +285,22 @@ def apply_commands(
             changed = True
             note = "업체 변경" if existing else "추가"
             send_message(token, chat_id, f"목록 업데이트 완료: {vendor} {blog_id} {note}했습니다.")
-            try:
-                baseline_func(blog_id)
-                send_message(
-                    token,
-                    chat_id,
-                    f"{blog_id} 기준 기록을 만들었습니다. 오늘부터 새 댓글만 보고합니다.",
-                )
-            except Exception as exc:  # noqa: BLE001
-                LOG.warning("기준 기록 실패 %s: %s", blog_id, exc)
-                send_message(
-                    token,
-                    chat_id,
-                    f"{blog_id} 기준 기록을 만들지 못했습니다({exc}). 다음 실행에서 한 번 더 시도합니다.",
-                )
+            if not existing:
+                # 처음 추가한 블로그만 기준 기록을 만든다(이미 보던 블로그는 그대로 이어간다).
+                try:
+                    baseline_func(blog_id)
+                    send_message(
+                        token,
+                        chat_id,
+                        f"{blog_id} 기준 기록을 만들었습니다. 오늘부터 새 댓글만 보고합니다.",
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    LOG.warning("기준 기록 실패 %s: %s", blog_id, exc)
+                    send_message(
+                        token,
+                        chat_id,
+                        f"{blog_id} 기준 기록을 만들지 못했습니다({exc}). 다음 실행에서 한 번 더 시도합니다.",
+                    )
             continue
 
         if action == "remove":

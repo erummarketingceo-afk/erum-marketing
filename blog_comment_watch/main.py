@@ -43,10 +43,10 @@ def load_json(path: Path) -> dict:
         return json.load(f)
 
 
-def save_json(path: Path, data: dict) -> None:
+def save_json(path: Path, data: dict, indent: int = 1, sort_keys: bool = True) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     with tmp.open("w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
+        json.dump(data, f, ensure_ascii=False, indent=indent, sort_keys=sort_keys)
         f.write("\n")
     tmp.replace(path)
 
@@ -501,7 +501,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         if changed:
             config["updated"] = now.strftime("%Y-%m-%d")
-            save_json(targets_path, config)
+            save_json(targets_path, config, indent=2, sort_keys=False)
             LOG.info("목록 파일(targets.json) 갱신")
         save_json(state_path, state)
         LOG.info("명령 처리 완료 (목록 변경 %s)", "있음" if changed else "없음")

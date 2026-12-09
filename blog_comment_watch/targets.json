@@ -1,38 +1,62 @@
 {
-  "updated": "2026-12-09",
   "note": "업체별 네이버 블로그 아이디 목록. 블로그를 추가하려면 해당 업체의 blog_ids 배열에 아이디만 넣으면 됩니다. 새 업체는 {\"vendor\": \"업체명\", \"blog_ids\": [\"아이디\"]} 를 targets 배열에 추가하세요.",
   "targets": [
     {
       "vendor": "송하림 세무사",
-      "blog_ids": ["hrhrhrhrhr09", "scoreii59", "viistaa", "skj34088"]
+      "blog_ids": [
+        "hrhrhrhrhr09",
+        "scoreii59",
+        "viistaa",
+        "skj34088"
+      ]
     },
     {
       "vendor": "이비안한의원",
-      "blog_ids": ["nailchampion", "777maim", "yulya_minayeva_94"]
+      "blog_ids": [
+        "nailchampion",
+        "777maim",
+        "yulya_minayeva_94"
+      ]
     },
     {
       "vendor": "샤인더마의원",
-      "blog_ids": ["shinederma11", "shinederma12"]
+      "blog_ids": [
+        "shinederma11",
+        "shinederma12"
+      ]
     },
     {
       "vendor": "에시르의원",
-      "blog_ids": ["ulsanaechir"]
+      "blog_ids": [
+        "ulsanaechir"
+      ]
     },
     {
       "vendor": "루니아의원 경산점",
-      "blog_ids": ["risfy1977"]
+      "blog_ids": [
+        "risfy1977"
+      ]
     },
     {
       "vendor": "라온누리치과",
-      "blog_ids": ["saqina654", "365laonnuri"]
+      "blog_ids": [
+        "saqina654",
+        "365laonnuri"
+      ]
     },
     {
       "vendor": "온결치과",
-      "blog_ids": ["365ongyeol", "drfenfox"]
+      "blog_ids": [
+        "365ongyeol",
+        "drfenfox"
+      ]
     },
     {
       "vendor": "리체안한의원",
-      "blog_ids": ["ekdowna735", "hanisa_jysang"]
+      "blog_ids": [
+        "ekdowna735",
+        "hanisa_jysang"
+      ]
     },
     {
       "vendor": "기타",
@@ -41,9 +65,9 @@
         "moment1816",
         "renuu123",
         "santaa11234",
-        "eis43114",
         "penta_marketing",
-        "daptimex12"
+        "daptimex12",
+        "eis43114"
       ]
     }
   ]

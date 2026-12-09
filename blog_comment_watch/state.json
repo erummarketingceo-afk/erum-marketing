@@ -8475,7 +8475,7 @@
      "add_date": "15시간 전",
      "comment_count": 2,
      "last_comment_no": 912786925364969776,
-     "seen": 1796796031
+     "seen": 1796796630
     }
    },
    "total_posts": 3
@@ -27780,7 +27780,8 @@
   }
  },
  "telegram": {
-  "offset": 315422337
+  "last_change_at": "2026-12-09T15:10:30+0900",
+  "offset": 315422343
  },
  "version": 1
 }
