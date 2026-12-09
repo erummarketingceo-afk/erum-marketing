@@ -272,5 +272,38 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(rows[1][2], "실명 블로그 / 365ongyeol")
 
 
+
+class WriteTableRetryTest(unittest.TestCase):
+    """회차 탭을 새로 만든 직후 그리드 아이디가 어긋나도 한 번 다시 써서 끝낸다."""
+
+    class Fake:
+        def __init__(self):
+            self.gid = 11
+            self.calls = []
+            self.failed = False
+
+        def metadata(self, sheet_id):
+            return {"sheets": [{"title": "1월", "sheet_id": self.gid, "index": 0}]}
+
+        def clear_cache(self):
+            self.gid = 12  # 탭을 다시 만들며 아이디가 바뀐 상황
+
+        def batch_update(self, sheet_id, requests):
+            self.calls.append(self.gid)
+            if self.gid == 11 and not self.failed:
+                self.failed = True
+                raise RuntimeError("Invalid requests[0].updateCells: No grid with id: 11")
+            return {}
+
+    def test_retries_once_with_fresh_tab_id(self):
+        from unified_rank_tracker.archive import Row
+        from unified_rank_tracker.main import write_table
+
+        fake = self.Fake()
+        rows = [Row("망포치과", date(2026, 1, 2), "카페 / 죽본맘", "", {})]
+        write_table(fake, "s", "1월", [date(2026, 1, 2)], rows, start_row=2)
+        self.assertEqual(fake.calls, [11, 12])
+
+
 if __name__ == "__main__":
     unittest.main()
