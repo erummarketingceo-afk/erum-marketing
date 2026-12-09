@@ -4,33 +4,46 @@ from datetime import date
 from unittest import mock
 
 from unified_rank_tracker import main as tracker_main
-from unified_rank_tracker.cycle import cycle_dates, date_serial
+from unified_rank_tracker.cycle import cycle_dates
+from unified_rank_tracker.layout import layout_rows
+from unified_rank_tracker.media import parse_target
+
+CHANNELS = [
+    ["블로그", "365ongyeol", "전용", "실명 블로그", "365온결, 온결치과"],
+    ["블로그", "drfenfox", "공용", "익명 블로그", ""],
+    ["카페", "fncad(죽본맘)", "공용", "", ""],
+    ["카페", "cjyeonsu(충주시닷컴)", "공용", "", ""],
+]
+DATALABELS = [f"{day.month:02d}/{day.day:02d}"
+              for day in cycle_dates(date(2026, 12, 1), date(2026, 12, 31))]
+COLUMNS = 3 + len(DATALABELS)
+HEADER_ROW = layout_rows(len(CHANNELS))["header_row"]
+DATA_ROW = HEADER_ROW + 1
 
 
-def month_header():
-    days = cycle_dates(date(2026, 12, 1), date(2026, 12, 31))
-    return ["키워드", "발행일", "링크(URL)"] + [f"{d.month:02d}/{d.day:02d}" for d in days]
+def tab_row(keyword, when, media, ranks=None):
+    row = [keyword, when, media] + [""] * len(DATALABELS)
+    for label, value in (ranks or {}).items():
+        row[3 + DATALABELS.index(label)] = value
+    return row
+
+
+def tab_values(data):
+    rows = [["📋 글 발행 블로그/카페 목록"],
+            ["채널 구분", "블로그 ID / 카페 카테고리", "운영 방식", "매체 구분", "화자/브랜드 키워드"]]
+    rows += CHANNELS + [[], [], ["📊 키워드별 통합검색 순위"],
+                        ["핵심 키워드", "발행일", "매체 / 링크"] + DATALABELS]
+    return rows + list(data)
 
 
 class FakeSheets:
-    def __init__(self):
-        self.dates = cycle_dates(date(2026, 12, 1), date(2026, 12, 31))
-        self.tabs = [
-            {"title": "12월", "sheet_id": 10, "index": 0},
-            {"title": "모든 글 발행 시트", "sheet_id": 20, "index": 1},
-        ]
-        self.cells = {
-            "'12월'!2:2": [month_header()],
-            "'12월'!A3:AH1000": [
-                ["울산 리프팅", "11/29", "실명블로그 / ulsanaechir"] + [""] * 31,
-            ],
-            "'모든 글 발행 시트'!A3:C1000": [
-                ["12/03", "망포 임폴란트", "https://blog.naver.com/365ongyeol/1"],
-                ["12/04", "망포임폴란트", "https://cafe.naver.com/cjyeonsu/2"],
-                ["12/05", "수원임플란트", "https://blog.naver.com/drfenfox/3"],
-                ["11/20", "지난달 글", "https://blog.naver.com/365ongyeol/4"],
-            ],
-        }
+    def __init__(self, data, archive=None, links=None, with_archive=True):
+        self.tabs = [{"title": "12월", "sheet_id": 10, "index": 0}]
+        if with_archive:
+            self.tabs.append({"title": "모든 글 발행 시트", "sheet_id": 20, "index": 1})
+        self.cells = {"'12월'!A1:ZZ1000": tab_values(data)}
+        self.cells["'모든 글 발행 시트'!A3:D1000"] = archive or []
+        self.links = {f"'12월'!C{DATA_ROW}:C1000": links or {}}
         self.requests = []
 
     def metadata(self, sheet_id):
@@ -38,12 +51,24 @@ class FakeSheets:
 
     def values(self, sheet_id, a1, render="FORMATTED_VALUE"):
         if a1 in self.cells:
-            return self.cells[a1]
+            return [list(row) for row in self.cells[a1]]
         raise AssertionError(f"예상하지 못한 읽기: {a1}")
+
+    def hyperlinks(self, sheet_id, a1):
+        return self.links.get(a1, {})
 
     def batch_update(self, sheet_id, requests):
         self.requests.extend(requests)
         return {"replies": [{} for _ in requests]}
+
+    def written(self):
+        request = next(r["updateCells"] for r in self.requests if "updateCells" in r)
+        rows = []
+        for item in request["rows"]:
+            cells = [cell.get("userEnteredValue", {}).get("stringValue", "") for cell in item["values"]]
+            if any(cells):
+                rows.append(cells)
+        return request, rows
 
 
 def args(**overrides):
@@ -53,82 +78,155 @@ def args(**overrides):
     return argparse.Namespace(**base)
 
 
+CONFIG = {
+    "clients": [{"key": "ongyeol", "name": "365온결치과", "sheet_id": "s", "renewal_day": 1,
+                 "channels": []}],
+    "blog_types": {"365ongyeol": "실명블로그", "drfenfox": "익명블로그"},
+    "cafe_names": {"cjyeonsu": "충주시닷컴", "fncad": "죽본맘"},
+}
+CLIENT = CONFIG["clients"][0]
+DAY = date(2026, 12, 9)
+
+
 class FlowTest(unittest.TestCase):
-    def test_archive_sort_and_rank_write(self):
-        config = {
-            "clients": [{"key": "ongyeol", "name": "365온결치과", "sheet_id": "s", "renewal_day": 1}],
-            "blog_types": {"365ongyeol": "실명블로그", "drfenfox": "익명블로그"},
-            "cafe_names": {"cjyeonsu": "충주시닷컴"},
-        }
-        fake = FakeSheets()
-        ranks = {}
+    def test_past_rank_kept_and_table_rewritten_below_block(self):
+        data = [tab_row("망포 임폴란트", "12/03", "카페 / fncad(죽본맘)", {"12/09": "6위"})]
+        links = {DATA_ROW: "https://cafe.naver.com/fncad/1"}
+        fake = FakeSheets(data, links=links)
+        entries = [(parse_target("https://cafe.naver.com/fncad/1"), "카페 글", 2)]
+        with mock.patch.object(tracker_main, "fetch_entries", return_value=entries):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake, args())
+        self.assertEqual(summary["rows"], 1)
+        self.assertEqual(summary["ranked"], 1)
+        request, rows = fake.written()
+        self.assertEqual(request["range"]["startRowIndex"], HEADER_ROW)
+        self.assertEqual(rows[0][0], "망포 임폴란트")
+        self.assertEqual(rows[0][3 + DATALABELS.index("12/09")], "2위")
+        # 매체 표기는 상단 채널 블록의 카페 이름을 그대로 쓴다.
+        self.assertEqual(rows[0][2], "카페 / fncad(죽본맘)")
 
-        def fake_ranks(keyword, targets):
-            ranks[keyword] = len(targets)
-            return {key: 2 for key in targets}
+    def test_other_keyword_post_is_added_as_row_under_keyword(self):
+        data = [
+            tab_row("망포 임폴란트", "12/03", "카페 / fncad(죽본맘)"),
+            tab_row("수원임플란트", "12/07", "익명 블로그 / drfenfox"),
+        ]
+        links = {DATA_ROW: "https://cafe.naver.com/fncad/1",
+                 DATA_ROW + 1: "https://blog.naver.com/drfenfox/777"}
+        fake = FakeSheets(data, links=links)
 
-        with mock.patch.object(tracker_main, "ranks_for_keyword", side_effect=fake_ranks):
-            summary = tracker_main.run_client(config["clients"][0], config, date(2026, 12, 9),
-                                              fake, args())
+        def entries(keyword):
+            if keyword == "망포 임폴란트":
+                return [(parse_target("https://blog.naver.com/drfenfox/777"), "익명 글", 1),
+                        (parse_target("https://cafe.naver.com/fncad/1"), "카페 글", 3)]
+            return [(parse_target("https://blog.naver.com/other/9"), "남의 글", 1)]
 
-        self.assertEqual(summary["rows"], 3)
-        self.assertEqual(ranks, {"망포 임폴란트": 2, "수원임플란트": 1})
-        request = next(r["updateCells"] for r in fake.requests if "updateCells" in r)
-        rows = request["rows"]
-        # 그룹 정렬: '망포 임폴란트' 두 건이 먼저(대표 표기는 첫 등장), 그다음 '수원임플란트'
-        self.assertEqual([r["values"][0]["userEnteredValue"].get("stringValue") for r in rows[:3]],
+        with mock.patch.object(tracker_main, "fetch_entries", side_effect=entries):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake, args())
+        self.assertEqual(summary["added"], 1)
+        _, rows = fake.written()
+        self.assertEqual([row[0] for row in rows],
                          ["망포 임폴란트", "망포 임폴란트", "수원임플란트"])
-        self.assertEqual(rows[0]["values"][1]["userEnteredValue"]["stringValue"], "12/03")
-        self.assertEqual(rows[2]["values"][2]["userEnteredValue"]["stringValue"], "익명블로그 / drfenfox")
-        # 12/09는 D열(인덱스 3) + 8 = 11번째 칸
-        self.assertEqual(rows[0]["values"][11]["userEnteredValue"]["stringValue"], "2위")
-        self.assertEqual(rows[2]["values"][11]["userEnteredValue"]["stringValue"], "2위")
-        # 회차 밖 글은 넣지 않는다.
-        self.assertEqual(len(rows), 3)
-        # 예시 행(옛 3행)은 새 내용으로 덮인다.
-        self.assertEqual(rows[0]["values"][0]["userEnteredValue"]["stringValue"], "망포 임폴란트")
+        self.assertEqual(rows[0][2], "카페 / fncad(죽본맘)")
+        self.assertEqual(rows[0][3 + DATALABELS.index("12/09")], "3위")
+        # 다른 키워드로 발행한 우리 글은 새 행으로 붙고, 순위가 그 행에 들어간다.
+        self.assertEqual(rows[1][2], "익명 블로그 / drfenfox")
+        self.assertEqual(rows[1][3 + DATALABELS.index("12/09")], "1위")
+        # 원래 키워드에서는 미노출
+        self.assertEqual(rows[2][3 + DATALABELS.index("12/09")], "미노출")
 
-    def test_empty_archive_clears_rows_without_error(self):
-        config = {
-            "clients": [{"key": "riche", "name": "리체안한의원", "sheet_id": "s", "renewal_day": 1}],
-            "blog_types": {},
-            "cafe_names": {},
-        }
-        fake = FakeSheets()
-        fake.cells["'모든 글 발행 시트'!A3:C1000"] = []
-        fake.cells["'12월'!A3:AH1000"] = [["울산 리프팅", "11/29", "실명블로그 / ulsanaechir"] + [""] * 31]
-        with mock.patch.object(tracker_main, "ranks_for_keyword", side_effect=AssertionError("조회하면 안 됨")):
-            summary = tracker_main.run_client(config["clients"][0], config, date(2026, 12, 9),
-                                              fake, args())
-        self.assertEqual(summary["rows"], 0)
-        request = next(r["updateCells"] for r in fake.requests if "updateCells" in r)
-        self.assertEqual(request["rows"][0]["values"][0]["userEnteredValue"], {})
+    def test_new_post_from_our_blog_and_brand_phrase_are_added(self):
+        data = [tab_row("망포치과", "12/05", "카페 / fncad(죽본맘)")]
+        fake = FakeSheets(data, links={DATA_ROW: "https://cafe.naver.com/fncad/5"})
+
+        def entries(keyword):
+            return [
+                (parse_target("https://blog.naver.com/drfenfox/888"), "새 익명 글", 1),
+                (parse_target("https://blog.naver.com/stranger/999"), "365온결치과 후기", 2),
+                (parse_target("https://blog.naver.com/other/1"), "남의 글", 3),
+            ]
+
+        with mock.patch.object(tracker_main, "fetch_entries", side_effect=entries):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake, args())
+        self.assertEqual(summary["added"], 2)
+        _, rows = fake.written()
+        medias = [row[2] for row in rows]
+        self.assertIn("익명 블로그 / drfenfox", medias)
+        self.assertIn("블로그 / stranger", medias)
+        # 새로 찾은 글의 발행일은 확인할 수 없으니 오늘로 적는다.
+        for row in rows:
+            if row[2] in ("익명 블로그 / drfenfox", "블로그 / stranger"):
+                self.assertEqual(row[1], "12/09")
+
+    def test_rows_are_read_from_tab_even_without_archive_tab(self):
+        data = [tab_row("망포 임폴란트", "12/03", "카페 / fncad(죽본맘)")]
+        fake = FakeSheets(data, links={DATA_ROW: "https://cafe.naver.com/fncad/1"},
+                          with_archive=False)
+        entries = [(parse_target("https://cafe.naver.com/fncad/1"), "카페 글", 4)]
+        with mock.patch.object(tracker_main, "fetch_entries", return_value=entries):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake, args())
+        self.assertEqual(summary["rows"], 1)
+        _, rows = fake.written()
+        self.assertEqual(rows[0][3 + DATALABELS.index("12/09")], "4위")
+
+    def test_archive_posts_are_merged_into_the_table(self):
+        data = [tab_row("망포 임폴란트", "12/03", "카페 / fncad(죽본맘)")]
+        archive = [["12/08", "수원치과", "", "https://cafe.naver.com/fncad/614569"]]
+        fake = FakeSheets(data, archive=archive,
+                          links={DATA_ROW: "https://cafe.naver.com/fncad/1"})
+
+        def entries(keyword):
+            if keyword == "수원치과":
+                return [(parse_target("https://cafe.naver.com/fncad/614569"), "카페 글", 1)]
+            return []
+
+        with mock.patch.object(tracker_main, "fetch_entries", side_effect=entries):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake, args())
+        self.assertEqual(summary["rows"], 2)
+        _, rows = fake.written()
+        self.assertEqual([row[0] for row in rows], ["망포 임폴란트", "수원치과"])
 
     def test_blocked_keyword_marks_error_and_continues(self):
         from unified_rank_tracker.collector import BlockedError
 
-        config = {
-            "clients": [{"key": "ongyeol", "name": "365온결치과", "sheet_id": "s", "renewal_day": 1}],
-            "blog_types": {"365ongyeol": "실명블로그", "drfenfox": "익명블로그"},
-            "cafe_names": {},
-        }
-        fake = FakeSheets()
+        data = [tab_row("망포 임폴란트", "12/03", "카페 / fncad(죽본맘)"),
+                tab_row("수원임플란트", "12/04", "익명 블로그 / drfenfox")]
+        fake = FakeSheets(data, links={DATA_ROW: "https://cafe.naver.com/fncad/1",
+                                       DATA_ROW + 1: "https://blog.naver.com/drfenfox/2"})
         calls = []
 
-        def flaky(keyword, targets):
+        def flaky(keyword):
             calls.append(keyword)
             if len(calls) == 1:
                 raise BlockedError("차단")
-            return {}
+            return []
 
-        with mock.patch.object(tracker_main, "ranks_for_keyword", side_effect=flaky):
-            summary = tracker_main.run_client(config["clients"][0], config, date(2026, 12, 9),
-                                              fake, args())
-        self.assertEqual(summary["오류"], 2)
+        with mock.patch.object(tracker_main, "fetch_entries", side_effect=flaky):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake, args())
+        self.assertEqual(summary["오류"], 1)
         self.assertEqual(summary["미노출"], 1)
-        request = next(r["updateCells"] for r in fake.requests if "updateCells" in r)
-        self.assertEqual(request["rows"][0]["values"][11]["userEnteredValue"]["stringValue"], "오류")
-        self.assertEqual(request["rows"][2]["values"][11]["userEnteredValue"]["stringValue"], "미노출")
+        _, rows = fake.written()
+        self.assertEqual(rows[0][3 + DATALABELS.index("12/09")], "오류")
+        self.assertEqual(rows[1][3 + DATALABELS.index("12/09")], "미노출")
+
+    def test_no_rows_clears_previous_rows(self):
+        fake = FakeSheets([tab_row("지난 글", "11/20", "카페 / fncad(죽본맘)",
+                                   {"12/09": "1위"})],
+                          links={DATA_ROW: "https://cafe.naver.com/fncad/9"})
+        with mock.patch.object(tracker_main, "fetch_entries",
+                               side_effect=AssertionError("조회하면 안 됨")):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake, args())
+        # 지난 순위 기록이 있는 행은 지우지 않고 남긴다.
+        self.assertEqual(summary["rows"], 1)
+
+    def test_skip_collect_writes_list_only(self):
+        data = [tab_row("망포 임폴란트", "12/03", "카페 / fncad(죽본맘)")]
+        fake = FakeSheets(data, links={DATA_ROW: "https://cafe.naver.com/fncad/1"})
+        with mock.patch.object(tracker_main, "fetch_entries",
+                               side_effect=AssertionError("조회하면 안 됨")):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake,
+                                              args(skip_collect=True))
+        self.assertEqual(summary["rows"], 1)
+        self.assertEqual(summary["ranked"], 0)
 
 
 if __name__ == "__main__":

@@ -2,21 +2,48 @@ import unittest
 from datetime import date
 
 from unified_rank_tracker.archive import Row
-from unified_rank_tracker.cycle import date_serial
+from unified_rank_tracker.cycle import cycle_dates, date_serial
+from unified_rank_tracker.layout import layout_rows
 from unified_rank_tracker.media import parse_target
-from unified_rank_tracker.sheets import ensure_cycle_tab, write_rows
+from unified_rank_tracker.sheets import (
+    archive_tab,
+    ensure_cycle_tab,
+    find_channel_block,
+    find_table,
+    write_rows,
+)
 
-HEADER = ["키워드", "발행일", "링크(URL)"] + [f"12/{d:02d}" for d in range(5, 32)] + \
-         [f"01/{d:02d}" for d in range(1, 5)]
+DATES = ["12/01", "12/02", "12/03", "12/04"]
+
+
+def simple_tab(data=()):
+    rows = [["■ 사용법: 크루는 핵심 키워드와 글 링크만 적어 주세요."],
+            ["핵심 키워드", "발행일", "매체 / 링크"] + DATES]
+    for item in data:
+        rows.append(item)
+    return rows
+
+
+def block_tab(channels, data=()):
+    rows = [["📋 글 발행 블로그/카페 목록"],
+            ["채널 구분", "블로그 ID / 카페 카테고리", "운영 방식", "매체 구분", "화자/브랜드 키워드"]]
+    for channel in channels:
+        rows.append(channel)
+    rows += [[], [], ["📊 키워드별 통합검색 순위"],
+             ["핵심 키워드", "발행일", "매체 / 링크"] + DATES]
+    for item in data:
+        rows.append(item)
+    return rows
 
 
 class FakeSheets:
-    def __init__(self):
+    def __init__(self, cells=None):
         self.tabs = [
             {"title": "12~1월", "sheet_id": 11, "index": 0},
             {"title": "모든 글 발행 시트", "sheet_id": 22, "index": 1},
         ]
-        self.cells = {"'12~1월'!2:2": [HEADER]}
+        self.cells = cells or {}
+        self.links = {}
         self.requests = []
 
     def metadata(self, sheet_id):
@@ -26,6 +53,9 @@ class FakeSheets:
         if a1 in self.cells:
             return self.cells[a1]
         raise AssertionError(f"예상하지 못한 읽기: {a1}")
+
+    def hyperlinks(self, sheet_id, a1):
+        return self.links.get(a1, {})
 
     def batch_update(self, sheet_id, requests):
         self.requests.extend(requests)
@@ -37,59 +67,114 @@ class FakeSheets:
                 self.tabs.insert(dup["insertSheetIndex"], new)
                 for idx, tab in enumerate(self.tabs):
                     tab["index"] = idx
-                self.cells[f"'{new['title']}'!2:2"] = [list(self.cells[f"'{source['title']}'!2:2"][0])]
+                self.cells[f"'{new['title']}'!A1:ZZ60"] = [
+                    list(item) for item in self.cells[f"'{source['title']}'!A1:ZZ60"]]
         return {"replies": [{} for _ in requests]}
+
+
+class FindTableTest(unittest.TestCase):
+    def test_header_at_row_two(self):
+        table = find_table(simple_tab(), date(2026, 12, 9))
+        self.assertEqual(table["header_row"], 2)
+        self.assertEqual([col for col, _ in table["dates"]], [4, 5, 6, 7])
+        self.assertEqual(table["last_col"], 7)
+
+    def test_header_below_channel_block(self):
+        channels = [["블로그", "365ongyeol", "전용", "실명 블로그", "365온결"],
+                    ["카페", "fncad(죽본맘)", "공용", "", ""],
+                    ["카페", "cjyeonsu", "공용", "", ""]]
+        rows = block_tab(channels,
+                         [["망포 임폴란트", "12/03", "카페 / fncad(죽본맘)", "", "", "", ""]])
+        table = find_table(rows, date(2026, 12, 9))
+        self.assertEqual(table["header_row"], layout_rows(len(channels))["header_row"])
+        self.assertEqual(table["dates"][0][0], 4)
+
+    def test_missing_table_returns_none(self):
+        self.assertIsNone(find_table([["안내"]], date(2026, 12, 9)))
+
+
+class ChannelBlockTest(unittest.TestCase):
+    def test_block_is_read_below_title(self):
+        rows = block_tab([["블로그", "365ongyeol", "전용", "실명 블로그", "365온결, 온결치과"],
+                          ["블로그", "drfenfox", "공용", "익명 블로그", ""],
+                          ["카페", "fncad(죽본맘)", "공용", "", ""]])
+        table = find_table(rows, date(2026, 12, 9))
+        block = find_channel_block(rows, table["header_row"])
+        self.assertEqual(block["header_row"], 2)
+        self.assertEqual(len(block["channels"]), 3)
+        self.assertEqual(block["channels"][2]["id"], "fncad(죽본맘)")
+        self.assertEqual(block["channels"][0]["media"], "실명 블로그")
+
+    def test_no_block_returns_none(self):
+        self.assertIsNone(find_channel_block(simple_tab(), 2))
 
 
 class EnsureTabTest(unittest.TestCase):
     def test_existing_tab_is_reused(self):
-        fake = FakeSheets()
+        fake = FakeSheets({"'12~1월'!A1:ZZ60": simple_tab()})
         result = ensure_cycle_tab(fake, "s", "12~1월", [], dry_run=False)
         self.assertFalse(result["created"])
         self.assertEqual(fake.requests, [])
 
-    def test_new_cycle_tab_duplicates_previous_and_sets_dates(self):
-        fake = FakeSheets()
-        dates = [date(2026, 11, 10)] * 0  # placeholder
-        from unified_rank_tracker.cycle import cycle_dates
+    def test_new_cycle_tab_duplicates_previous_and_sets_dates_below_block(self):
+        rows = block_tab([["블로그", "365ongyeol", "전용", "실명 블로그", ""],
+                          ["카페", "fncad(죽본맘)", "공용", "", ""],
+                          ["카페", "cjyeonsu", "공용", "", ""]])
+        fake = FakeSheets({"'12~1월'!A1:ZZ60": rows})
         dates = cycle_dates(date(2026, 11, 10), date(2026, 12, 9))
         result = ensure_cycle_tab(fake, "s", "11~12월", dates, dry_run=False)
         self.assertTrue(result["created"])
-        self.assertEqual(result["tab"]["title"], "11~12월")
         duplicate = fake.requests[0]["duplicateSheet"]
         self.assertEqual(duplicate["sourceSheetId"], 11)
-        self.assertEqual(duplicate["newSheetName"], "11~12월")
-        # 새 회차는 기존 회차보다 앞선 날짜이므로 첫 탭 자리에 들어간다.
         self.assertEqual(duplicate["insertSheetIndex"], 0)
 
-        header_request = fake.requests[1]["updateCells"]
-        values = [cell["userEnteredValue"].get("numberValue") for cell in header_request["rows"][0]["values"]]
+        header_request = next(r["updateCells"] for r in fake.requests if "updateCells" in r)
+        # 블록 아래 표 머리글에 날짜를 쓴다.
+        self.assertEqual(header_request["range"]["startRowIndex"],
+                         layout_rows(3)["header_row"] - 1)
+        values = [cell["userEnteredValue"].get("numberValue")
+                  for cell in header_request["rows"][0]["values"]]
         self.assertEqual(values[0], date_serial(date(2026, 11, 10)))
         self.assertEqual(len(values), 30)
 
 
 class WriteRowsTest(unittest.TestCase):
-    def test_row_payload_has_date_serial_link_and_ranks(self):
+    def test_row_payload_has_date_link_and_ranks_at_given_row(self):
         fake = FakeSheets()
-        dates = [date(2026, 12, 5), date(2026, 12, 6)]
-        rows = [Row("망포 임폴란트", date(2026, 12, 5), "실명블로그 / 365ongyeol",
-                    "https://blog.naver.com/365ongyeol/1", {date(2026, 12, 6): "3위"},
+        dates = [date(2026, 12, 1), date(2026, 12, 2)]
+        rows = [Row("망포 임폴란트", date(2026, 12, 1), "실명 블로그 / 365ongyeol",
+                    "https://blog.naver.com/365ongyeol/1", {date(2026, 12, 2): "3위"},
                     target=parse_target("https://blog.naver.com/365ongyeol/1"))]
-        write_rows(fake, "s", 11, dates, rows, blank_rows=3)
+        write_rows(fake, "s", 11, dates, rows, blank_rows=3, start_row=10)
         request = fake.requests[0]["updateCells"]
-        self.assertEqual(request["range"]["endRowIndex"], 5)
+        self.assertEqual(request["range"]["startRowIndex"], 9)
+        self.assertEqual(request["range"]["endRowIndex"], 12)
         first = request["rows"][0]["values"]
         self.assertEqual(first[0]["userEnteredValue"]["stringValue"], "망포 임폴란트")
-        self.assertEqual(first[1]["userEnteredValue"]["stringValue"], "12/05")
+        self.assertEqual(first[1]["userEnteredValue"]["stringValue"], "12/01")
         self.assertEqual(first[2]["textFormatRuns"][0]["format"]["link"]["uri"],
                          "https://blog.naver.com/365ongyeol/1")
-        self.assertEqual(first[2]["userEnteredValue"]["stringValue"], "실명블로그 / 365ongyeol")
+        self.assertEqual(first[2]["userEnteredValue"]["stringValue"],
+                         "실명 블로그 / 365ongyeol")
         self.assertEqual(first[3]["userEnteredValue"], {})
         self.assertEqual(first[4]["userEnteredValue"]["stringValue"], "3위")
         # 남는 행은 비운다.
         self.assertEqual(request["rows"][2]["values"][0]["userEnteredValue"], {})
-        # 가운데 정렬 요청이 함께 나간다.
         self.assertIn("repeatCell", fake.requests[1])
+
+    def test_rows_without_link_have_no_link_run(self):
+        fake = FakeSheets()
+        rows = [Row("오산치과", date(2026, 12, 1), "카페 / fncad(죽본맘)", "", {})]
+        write_rows(fake, "s", 11, [date(2026, 12, 1)], rows, start_row=10)
+        cell = fake.requests[0]["updateCells"]["rows"][0]["values"][2]
+        self.assertNotIn("textFormatRuns", cell)
+
+
+class ArchiveTabTest(unittest.TestCase):
+    def test_archive_tab_lookup(self):
+        meta = {"sheets": [{"title": "12월"}, {"title": "모든 글 발행 시트"}]}
+        self.assertEqual(archive_tab(meta)["title"], "모든 글 발행 시트")
+        self.assertIsNone(archive_tab({"sheets": [{"title": "12월"}]}))
 
 
 if __name__ == "__main__":

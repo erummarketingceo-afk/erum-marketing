@@ -1,8 +1,12 @@
-"""글 링크(URL) 정규화와 매체 표기(실명블로그/익명블로그/카페).
+"""글 링크(URL) 정규화와 매체 표기(실명 블로그/익명 블로그/카페).
 
 `모든 글 발행 시트`에는 크루가 naver.me 단축 주소를 그대로 붙이는 일이 많다.
 순위 집계는 '우리 글'을 링크로 가려내므로, 모든 링크를 실제 글 주소로 바꾼 뒤
 (매체, 채널, 글번호) 세 값으로 비교한다.
+
+매체 표기는 `모든 글 발행 시트`의 C열 `매체 구분`(드롭다운 4종)을 가장 먼저 믿고,
+비어 있으면 clients.json의 blog_types/cafe_types로 채운다.
+카페는 `카페 / fncad(죽본맘)`처럼 아이디 뒤 괄호에 카페 이름을 붙인다.
 """
 
 import logging
@@ -26,6 +30,10 @@ CAFE_PATH_RE = re.compile(r"cafe\.naver\.com/([A-Za-z0-9_.\-]+)/(\d+)")
 CAFE_READ_RE = re.compile(r"cafe\.naver\.com/ArticleRead\.nhn\?(.+)")
 CAFE_FE_RE = re.compile(r"cafe\.naver\.com/ca-fe/cafes/(\d+)/articles/(\d+)")
 SHORT_HOSTS = ("naver.me",)
+
+# `모든 글 발행 시트` C열 드롭다운 값. 이 네 가지 밖의 값은 매체 구분으로 쓰지 않는다.
+MEDIA_CLASSES = ("실명 블로그", "실명 카페", "익명 블로그", "익명 카페")
+_CLASS_LOOKUP = {re.sub(r"\s+", "", name): name for name in MEDIA_CLASSES}
 
 
 @dataclass(frozen=True)
@@ -159,15 +167,66 @@ def same_target(left: Target, right: Target) -> bool:
     return left.owner.isdigit() or right.owner.isdigit()
 
 
-def media_label(target: Target, config: dict) -> str:
-    """C열에 넣을 매체 표기. 모르는 블로그/카페는 아이디를 그대로 보여 준다."""
-    blog_types = config.get("blog_types") or {}
-    cafe_names = config.get("cafe_names") or {}
-    if target.kind == "blog":
-        kind = blog_types.get(target.owner)
-        return f"{kind} / {target.owner}" if kind else f"블로그 / {target.owner}"
+def normalize_class(value) -> str:
+    """`실명블로그`, `실명 블로그` 같은 표기를 드롭다운 값으로 맞춘다. 모르면 빈 문자열."""
+    text = re.sub(r"\s+", "", str(value or ""))
+    return _CLASS_LOOKUP.get(text, "")
+
+
+def channel_label(target: Target, config: dict) -> str:
+    """매체 칸에서 구분 뒤에 붙는 채널 표기. 카페는 `fncad(죽본맘)`처럼 이름을 괄호로 붙인다."""
     if target.kind == "cafe":
-        name = cafe_names.get(target.owner)
-        return f"카페 / {name}" if name else f"카페 / {target.owner}"
+        name = (config.get("cafe_names") or {}).get(target.owner)
+        return f"{target.owner}({name})" if name else target.owner
+    if target.kind == "blog":
+        return target.owner
     host = urllib.parse.urlparse(target.url).netloc or target.owner
-    return f"기타 / {host}" if host else "기타"
+    return host
+
+
+def declared_class(target: Target, config: dict) -> str:
+    """C열 매체 구분이 비었을 때 clients.json 쪽에서 짐작할 수 있는 구분."""
+    if target.kind == "blog":
+        return normalize_class((config.get("blog_types") or {}).get(target.owner))
+    if target.kind == "cafe":
+        return normalize_class((config.get("cafe_types") or {}).get(target.owner))
+    return ""
+
+
+def media_label(target: Target, config: dict, declared=None) -> str:
+    """매체 칸 표기. C열 `매체 구분`(declared)을 가장 먼저 쓰고, 없으면 설정에서 채운다."""
+    kind_class = normalize_class(declared) or declared_class(target, config)
+    channel = channel_label(target, config)
+    if kind_class:
+        return f"{kind_class} / {channel}"
+    if target.kind == "blog":
+        return f"블로그 / {channel}" if channel else "블로그"
+    if target.kind == "cafe":
+        return f"카페 / {channel}" if channel else "카페"
+    return f"기타 / {channel}" if channel else "기타"
+
+
+def media_keys(label: str) -> set:
+    """매체 표기를 비교용 키 집합으로 바꾼다.
+
+    표기 규칙이 바뀌어도(실명블로그/실명 블로그, 카페 이름 괄호 추가) 지난 순위를
+    이어받도록, 띄어쓰기를 지운 원문과 구분/채널/카페 이름을 모두 넣는다.
+    """
+    text = re.sub(r"\s+", "", str(label or ""))
+    if not text:
+        return set()
+    keys = {text}
+    if "/" in text:
+        kind, channel = text.split("/", 1)
+        keys.add(kind + "/" + channel)
+        match = re.fullmatch(r"(.+?)\((.+?)\)", channel)
+        if match:
+            owner, name = match.group(1), match.group(2)
+            keys.update({kind + "/" + owner, kind + "/" + name, owner, name})
+        else:
+            keys.add(channel)
+    return keys
+
+
+def same_media(left: str, right: str) -> bool:
+    return bool(media_keys(left) & media_keys(right))

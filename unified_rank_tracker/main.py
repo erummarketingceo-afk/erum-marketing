@@ -1,10 +1,17 @@
 """8개 업체 통합 네이버 상위노출 트래커.
 
+`1번 구조` 회차 탭(예: `12월`) 한 장에서 동작한다.
+- 맨 위 고정 블록: `글 발행 블로그/카페 목록`(업체가 쓰는 채널과 매체 구분·브랜드 키워드)
+- 그 아래 순위 표: 핵심 키워드 / 발행일 / 매체·링크 / 날짜별 통합검색 순위
+
 한 번 실행하면 업체별로:
 1. 재계약일 기준 회차 탭을 준비한다(없으면 직전 탭을 복제).
-2. `모든 글 발행 시트`의 글을 회차 탭으로 옮기고, 같은 키워드(공백 무시)끼리 묶어 정렬한다.
-   지난 날짜의 순위 기록은 (정규화 키워드, 매체)로 짝을 찾아 그대로 살린다.
+2. 회차 탭 순위 표와 `모든 글 발행 시트`(아직 있으면)에서 발행 글을 모아 키워드별로 묶는다.
+   지난 날짜의 순위 기록은 (정규화 키워드, 매체 표기)로 짝을 찾아 그대로 살린다.
 3. 네이버 통합검색 1페이지에서 오늘(KST) 순위를 찾아 오늘 날짜 열에 적는다.
+   - 같은 키워드에 우리 글이 여러 개 노출되면 글마다 행을 만든다.
+   - 다른 키워드로 발행했거나 시트에 없는 우리 글도 링크·보유 아이디·브랜드 문구로 찾아
+     그 키워드 묶음 아래에 행을 추가한다.
 """
 
 import argparse
@@ -14,32 +21,41 @@ import os
 import random
 import sys
 import time
-import urllib.request
 from collections import OrderedDict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .archive import (
+    Post,
+    Row,
     build_rows,
+    insert_after_group,
     norm_keyword,
     read_archive_posts,
 )
-from .collector import BlockedError, QueryReadError, rank_label, ranks_for_keyword
+from .channels import channel_config
+from .collector import (
+    BlockedError,
+    QueryReadError,
+    detect_findings,
+    fetch_entries,
+    rank_label,
+)
 from .cycle import (
     cycle_dates,
     cycle_end,
     cycle_start,
     tab_title,
 )
-from .media import canonical_target
+from .media import media_label, normalize_class, parse_target, same_media
 from .sheets import (
     SheetClient,
     SheetsError,
     ensure_cycle_tab,
-    find_tab,
+    find_channel_block,
+    find_table,
+    parse_table_rows,
     read_archive_values,
-    read_existing_rows,
-    read_header_dates,
     write_rows,
 )
 
@@ -68,6 +84,39 @@ def pick_clients(config: dict, selector: str) -> list:
                      + ", ".join(c["key"] for c in clients) + ")")
 
 
+def posts_from_rows(rows, config=None) -> list:
+    """회차 탭 순위 표의 행을 발행 글 목록으로 읽는다(`1번 구조`에서는 이 표가 곧 글 목록).
+
+    매체 칸 표기는 지금 규칙(예: `카페 / fncad(죽본맘)`)으로 다시 계산해, 옛 표기가 남아 있어도
+    같은 채널로 이어지게 한다. 구분(실명/익명)은 행에 적힌 표기를 먼저 따른다.
+    """
+    config = config or {}
+    posts = []
+    for order, row in enumerate(rows or []):
+        if not row.url or row.date is None:
+            continue
+        target = parse_target(row.url)
+        if target.kind not in ("blog", "cafe"):
+            continue
+        declared = normalize_class(str(row.media or "").split("/")[0].strip())
+        media = media_label(target, config, declared) if config else row.media
+        posts.append(Post(row.date, row.keyword, target, media, order))
+    return posts
+
+
+def merge_posts(preferred, extra) -> list:
+    """같은 (키워드, 글) 은 한 번만 남긴다. 앞쪽 목록을 우선한다."""
+    seen = set()
+    result = []
+    for post in list(preferred) + list(extra):
+        key = (norm_keyword(post.keyword), post.target.key)
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(post)
+    return result
+
+
 def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args) -> dict:
     name = client["name"]
     sheet_id = client["sheet_id"]
@@ -85,73 +134,131 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     tab = ensured["tab"]
     tab_title_actual = tab["title"]
 
-    existing_all = read_existing_rows(sheets, sheet_id, tab_title_actual, day)
+    values = sheets.values(sheet_id, f"'{tab_title_actual}'!A1:ZZ1000")
+    table = find_table(values, day)
+    if table is None:
+        raise SheetsError(f"'{tab_title_actual}' 탭에서 순위 표 머리글을 찾지 못했습니다.")
+    header_row = table["header_row"]
+    today_col = next((col for col, value in table["dates"] if value == day), None)
+
+    links = sheets.hyperlinks(sheet_id, f"'{tab_title_actual}'!C{header_row + 1}:C1000")
+    existing_all = parse_table_rows(values, table, day, links)
     existing = [] if ensured["created"] else existing_all
     blank_rows = len(existing_all)
+
+    block = find_channel_block(values, header_row)
+    declared_channels = (block["channels"] if block else None) or client.get("channels") or []
+    channel_info = channel_config(declared_channels, config)
+    effective = channel_info["config"]
+    if declared_channels:
+        LOG.info("[%s] 채널 목록 %d개(블로그 %d / 카페 %d), 브랜드 문구 %d개",
+                 name, len(declared_channels), len(channel_info["blog_ids"]),
+                 len(channel_info["cafe_ids"]), len(channel_info["brands"]))
+
     archive_values = read_archive_values(sheets, sheet_id)
-    posts = read_archive_posts(archive_values, day, config=config)
-    cycle_posts = [p for p in posts if start <= p.date <= end]
-    if len(posts) != len(cycle_posts):
-        LOG.info("발행 시트 글 %d건 중 이번 회차(%s~%s) 글 %d건만 옮깁니다.",
-                 len(posts), start.isoformat(), end.isoformat(), len(cycle_posts))
+    archive_posts = read_archive_posts(archive_values, day, config=effective)
+    rank_posts = posts_from_rows(existing_all, effective)
+    posts = merge_posts(archive_posts, rank_posts)
+    if archive_posts or rank_posts:
+        LOG.info("[%s] 발행 글 %d건(발행 시트 %d건, 회차 탭 %d건)", name, len(posts),
+                 len(archive_posts), len(rank_posts))
 
     rows = build_rows(posts, existing, dates)
     summary = {"client": name, "sheet_id": sheet_id, "tab": tab_title_actual,
                "cycle": f"{start.isoformat()}~{end.isoformat()}", "created": ensured["created"],
-               "rows": len(rows), "ranked": 0, "미노출": 0, "오류": 0, "errors": []}
+               "header_row": header_row, "rows": len(rows), "added": 0,
+               "ranked": 0, "미노출": 0, "오류": 0, "errors": []}
+    start_row = header_row + 1
+    write_common = dict(blank_rows=blank_rows, dry_run=args.dry_run,
+                        start_row=start_row, last_col=table["last_col"])
 
     if not rows:
         LOG.info("[%s] 이번 회차에 옮길 글이 없습니다. 시트만 정리하고 끝냅니다.", name)
-        write_rows(sheets, sheet_id, tab["sheet_id"], dates, [], blank_rows=blank_rows,
-                   dry_run=args.dry_run)
+        write_rows(sheets, sheet_id, tab["sheet_id"], dates, [], **write_common)
         return summary
 
-    header = read_header_dates(sheets, sheet_id, tab_title_actual, day)
-    if not header and ensured["created"]:
-        header = [(4 + offset, d) for offset, d in enumerate(dates)]
-    today_col = next((col for col, d in header if d == day), None)
     if today_col is None:
         LOG.error("[%s] '%s' 탭에 오늘(%s) 날짜 열이 없습니다. 순위는 적지 않고 글 목록만 정리합니다.",
                   name, tab_title_actual, day.isoformat())
         summary["errors"].append(f"오늘 날짜 열 없음({day.isoformat()})")
-        write_rows(sheets, sheet_id, tab["sheet_id"], dates, rows, blank_rows=blank_rows,
-                   dry_run=args.dry_run)
+        write_rows(sheets, sheet_id, tab["sheet_id"], dates, rows, **write_common)
         return summary
 
     if args.skip_collect:
         LOG.info("[%s] 수집 생략(--skip-collect). 글 목록만 정리합니다.", name)
-        write_rows(sheets, sheet_id, tab["sheet_id"], dates, rows, blank_rows=blank_rows,
-                   dry_run=args.dry_run)
+        write_rows(sheets, sheet_id, tab["sheet_id"], dates, rows, **write_common)
         return summary
 
-    groups = OrderedDict()
-    for idx, row in enumerate(rows):
-        groups.setdefault(norm_keyword(row.keyword), []).append(idx)
-    group_items = list(groups.items())
+    # 검색 결과 판별에 쓸 글 풀: 이번 회차 밖의 글도 포함한다.
+    pool = {post.target.key: post for post in posts}
+
+    group_keys = OrderedDict()
+    for row in rows:
+        group_keys.setdefault(norm_keyword(row.keyword), row.keyword)
+    group_items = list(group_keys.items())
     if args.limit:
         group_items = group_items[: args.limit]
 
-    delay_min = args.delay_min
-    delay_max = args.delay_max
     blocked_streak = 0
-    for order, (_, indexes) in enumerate(group_items):
-        keyword = rows[indexes[0]].keyword
-        key_to_indexes = {}
+    for order, (norm, keyword) in enumerate(group_items):
+        indexes = [idx for idx, row in enumerate(rows) if norm_keyword(row.keyword) == norm]
+        ours = {}
         for idx in indexes:
             target = rows[idx].target
-            key_to_indexes.setdefault((target.kind, target.owner.lower(), target.post), []).append(idx)
-        targets = {key: rows[idx[0]].target for key, idx in key_to_indexes.items()}
+            if target is not None and target.kind in ("blog", "cafe"):
+                ours.setdefault(target.key, idx)
+        for idx in indexes:
+            rows[idx].ranks.setdefault(day, "")
         started = time.monotonic()
         try:
-            best = ranks_for_keyword(keyword, targets)
-            for key, idx_list in key_to_indexes.items():
-                value = rank_label(best.get(key))
-                for idx in idx_list:
-                    rows[idx].ranks[day] = value
-                    summary["ranked" if value != "미노출" else "미노출"] += 1
+            entries = fetch_entries(keyword)
+            findings = detect_findings(entries, pool, channel_info["blog_ids"],
+                                       channel_info["cafe_ids"], channel_info["brands"])
+            # 1) 이 키워드 묶음의 행마다 오늘 순위를 적는다.
+            ours_indexes = set(ours.values())
+            for idx in indexes:
+                target = rows[idx].target
+                finding = findings.get(target.key) if target is not None else None
+                if finding is not None:
+                    rows[idx].ranks[day] = rank_label(finding.rank)
+                    summary["ranked"] += 1
+                elif idx in ours_indexes:
+                    rows[idx].ranks[day] = "미노출"
+                    summary["미노출"] += 1
+            # 2) 이 묶음에 행이 없는 우리 글은 그 키워드 아래에 행으로 추가한다.
+            unclaimed = [idx for idx in indexes if idx not in ours_indexes]
+            added_here = 0
+            for key, finding in findings.items():
+                if key in ours:
+                    continue
+                post = finding.post
+                media = post.media if post is not None else media_label(finding.target, effective)
+                when = post.date if post is not None else day
+                claimed = None
+                for idx in unclaimed:
+                    if rows[idx].date == when and same_media(rows[idx].media, media):
+                        claimed = idx
+                        break
+                if claimed is not None:
+                    unclaimed.remove(claimed)
+                    rows[claimed].target = finding.target
+                    rows[claimed].url = finding.target.url
+                    rows[claimed].ranks[day] = rank_label(finding.rank)
+                    summary["ranked"] += 1
+                    continue
+                new_row = Row(keyword, when, media, finding.target.url,
+                              {day: rank_label(finding.rank)},
+                              target=finding.target, detected=True)
+                insert_after_group(rows, keyword, new_row)
+                summary["added"] += 1
+                summary["ranked"] += 1
+                added_here += 1
+                pool.setdefault(key, Post(when, keyword, finding.target, media, 0))
+                LOG.info("[%s] %s → 다른 곳에서 찾은 우리 글 추가: %s (%s위, %s)",
+                         name, keyword, media, finding.rank, finding.reason)
             blocked_streak = 0
-            LOG.info("[%s][%d/%d] %s -> %s", name, order + 1, len(group_items), keyword,
-                     ", ".join(f"{rows[key_to_indexes[k][0]].media}:{rank_label(best.get(k))}" for k in key_to_indexes))
+            LOG.info("[%s][%d/%d] %s -> 우리 글 %d건(새 행 %d건)",
+                     name, order + 1, len(group_items), keyword, len(findings), added_here)
         except BlockedError as exc:
             blocked_streak += 1
             LOG.error("[%s][%d/%d] %s 차단/재시도 실패: %s", name, order + 1, len(group_items), keyword, exc)
@@ -162,10 +269,12 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             if blocked_streak >= MAX_CONSECUTIVE_BLOCKS:
                 LOG.error("[%s] 연속 %d회 차단으로 남은 키워드는 조회하지 않고 '오류'로 적습니다.",
                           name, blocked_streak)
-                for _, rest in group_items[order + 1:]:
-                    for idx in rest:
-                        rows[idx].ranks[day] = "오류"
-                        summary["오류"] += 1
+                for _, rest_keyword in group_items[order + 1:]:
+                    rest_norm = norm_keyword(rest_keyword)
+                    for row in rows:
+                        if norm_keyword(row.keyword) == rest_norm:
+                            row.ranks[day] = "오류"
+                            summary["오류"] += 1
                 summary["errors"].append(f"연속 차단으로 중단(남은 {len(group_items) - order - 1}건 오류)")
                 break
         except Exception as exc:  # noqa: BLE001 - 키워드 단위로 남기고 계속
@@ -177,13 +286,12 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             summary["errors"].append(f"{keyword}: {exc}")
         elapsed = time.monotonic() - started
         if order + 1 < len(group_items):
-            wait = max(0.0, random.uniform(delay_min, delay_max) - elapsed)
+            wait = max(0.0, random.uniform(args.delay_min, args.delay_max) - elapsed)
             time.sleep(wait)
 
-    write_rows(sheets, sheet_id, tab["sheet_id"], dates, rows, blank_rows=blank_rows,
-               dry_run=args.dry_run)
-    LOG.info("[%s] 완료: 행 %d / 노출 %d / 미노출 %d / 오류 %d",
-             name, len(rows), summary["ranked"], summary["미노출"], summary["오류"])
+    write_rows(sheets, sheet_id, tab["sheet_id"], dates, rows, **write_common)
+    LOG.info("[%s] 완료: 행 %d(새 행 %d) / 노출 %d / 미노출 %d / 오류 %d",
+             name, len(rows), summary["added"], summary["ranked"], summary["미노출"], summary["오류"])
     return summary
 
 
@@ -224,9 +332,10 @@ def main(argv=None) -> int:
         if item.get("error"):
             LOG.info("%s: 실패 - %s", item["client"], item["error"])
         else:
-            LOG.info("%s: 탭 '%s' 행 %d / 노출 %d / 미노출 %d / 오류 %d%s",
-                     item["client"], item["tab"], item["rows"], item["ranked"],
-                     item["미노출"], item["오류"], " (새 탭)" if item["created"] else "")
+            LOG.info("%s: 탭 '%s' 행 %d(새 행 %d) / 노출 %d / 미노출 %d / 오류 %d%s",
+                     item["client"], item["tab"], item["rows"], item.get("added", 0),
+                     item["ranked"], item["미노출"], item["오류"],
+                     " (새 탭)" if item["created"] else "")
 
     if args.summary_out:
         with open(args.summary_out, "w", encoding="utf-8") as handle:

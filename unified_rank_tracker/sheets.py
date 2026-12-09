@@ -10,11 +10,13 @@
 import json
 import logging
 import os
+import re
 import subprocess
 import tempfile
 import time
 
 from .cycle import date_label, date_serial, parse_date
+from .media import MEDIA_CLASSES
 
 LOG = logging.getLogger(__name__)
 
@@ -39,6 +41,7 @@ def _norm_metadata(raw: dict) -> dict:
             "rows": grid.get("rowCount"),
             "frozen_rows": grid.get("frozenRowCount"),
             "frozen_cols": grid.get("frozenColumnCount"),
+            "conditional_rules": len(sheet.get("conditionalFormats") or []),
         })
     sheets.sort(key=lambda s: s["index"])
     timezone = (raw.get("properties") or {}).get("timeZone") or raw.get("timeZone")
@@ -87,6 +90,7 @@ class SheetClient:
                 last = exc
                 LOG.warning("%s 서버 오류(%s). 다시 시도합니다: %s", what, status, exc)
         raise SheetsError(f"{what} 실패(재시도 후): {last}")
+
     def metadata(self, sheet_id: str) -> dict:
         key = ("meta", sheet_id)
         if key in self._cache:
@@ -94,7 +98,8 @@ class SheetClient:
         if self.backend == "google":
             result = _norm_metadata(self._google_call(
                 lambda: self._google().spreadsheets().get(
-                    spreadsheetId=sheet_id, fields="properties,sheets.properties").execute(),
+                    spreadsheetId=sheet_id,
+                    fields="properties,sheets.properties,sheets.conditionalFormats").execute(),
                 "시트 정보"))
         else:
             result = _norm_metadata(self._gog(["sheets", "metadata", sheet_id]))
@@ -119,6 +124,47 @@ class SheetClient:
             result = (out or {}).get("values", []) or []
         self._cache[key] = result
         return result
+
+    def hyperlinks(self, sheet_id: str, a1: str) -> dict:
+        """범위 안 셀의 링크를 {시트 행번호: 첫 URL} 로 읽는다.
+
+        회차 탭 C열(매체+링크)에는 글 주소가 링크로만 들어 있어, 값만 읽으면 주소를 잃는다.
+        실패하면 빈 사전을 돌려주고 부르는 쪽이 링크 없이 진행한다.
+        """
+        key = ("links", sheet_id, a1)
+        if key in self._cache:
+            return self._cache[key]
+        try:
+            if self.backend == "google":
+                result = self._google_hyperlinks(sheet_id, a1)
+            else:
+                result = self._gog_hyperlinks(sheet_id, a1)
+        except Exception as exc:  # noqa: BLE001 - 링크는 있으면 좋은 정보라 실패해도 계속
+            LOG.warning("회차 탭 링크를 읽지 못했습니다(%s): %s", a1, exc)
+            result = {}
+        self._cache[key] = result
+        return result
+
+    def _google_hyperlinks(self, sheet_id: str, a1: str) -> dict:
+        resp = self._google_call(
+            lambda: self._google().spreadsheets().get(
+                spreadsheetId=sheet_id, ranges=[a1], includeGridData=True,
+                fields="sheets(data(startRow,rowData(values(hyperlink,textFormatRuns))))").execute(),
+            "시트 링크 읽기")
+        start_row = _range_start_row(a1)
+        result = {}
+        for sheet in resp.get("sheets", []) or []:
+            for block in sheet.get("data", []) or []:
+                offset = int(block.get("startRow") or start_row - 1)
+                for row_offset, row in enumerate(block.get("rowData", []) or []):
+                    url = _row_link(row.get("values", []) or [])
+                    if url:
+                        result[offset + row_offset + 1] = url
+        return result
+
+    def _gog_hyperlinks(self, sheet_id: str, a1: str) -> dict:
+        payload = self._gog(["sheets", "links", "get", sheet_id, a1])
+        return _parse_gog_links(payload, _range_start_row(a1))
 
     def batch_update(self, sheet_id: str, requests: list) -> dict:
         if not requests:
@@ -172,7 +218,8 @@ class SheetClient:
     def _gog(self, args: list) -> dict:
         """gog CLI 호출. 읽기 전용 명령에는 --readonly를 붙여 토큰 갱신을 허용한다."""
         command = ["gog"]
-        if args and args[0] in ("sheets",) and args[1] in ("metadata", "get", "links"):
+        if args and args[0] in ("sheets",) and len(args) > 1 and args[1] in (
+                "metadata", "get", "links"):
             command.append("--readonly")
         command += args + ["--json"]
         last = ""
@@ -196,8 +243,95 @@ class SheetClient:
         raise SheetsError(f"gog {' '.join(args[:3])} 실패: {last}")
 
 
-# ------------------------------------------------------------------ 탭 다루기
+# ------------------------------------------------------------------ 링크 파싱
+def _range_start_row(a1: str) -> int:
+    """`'12월'!C3:C1000` 에서 3을 읽는다."""
+    match = re.search(r"![A-Za-z]*(\d+)", a1 or "")
+    return int(match.group(1)) if match else 1
 
+
+def _cell_link(cell: dict) -> str:
+    if not isinstance(cell, dict):
+        return ""
+    if cell.get("hyperlink"):
+        return str(cell["hyperlink"]).strip()
+    for run in cell.get("textFormatRuns", []) or []:
+        link = (run.get("format") or {}).get("link") or {}
+        if link.get("uri"):
+            return str(link["uri"]).strip()
+    return ""
+
+
+def _row_link(values: list) -> str:
+    """한 행에서 첫 링크(보통 C열 매체 칸)를 찾는다."""
+    for cell in values:
+        url = _cell_link(cell)
+        if url:
+            return url
+    return ""
+
+
+def _parse_gog_links(payload, start_row: int) -> dict:
+    """gog `sheets links get` 결과를 {행번호: URL} 로 바꾼다.
+
+    gog 출력 모양이 바뀌어도 읽히도록 목록/행 목록/중첩 세 모양을 모두 받는다.
+    """
+    result = {}
+
+    def take(container):
+        link = None
+        if isinstance(container, str):
+            link = container
+        elif isinstance(container, dict):
+            for name in ("url", "uri", "link", "hyperlink", "value"):
+                value = container.get(name)
+                if isinstance(value, str) and value.strip().startswith("http"):
+                    link = value
+                    break
+        if link:
+            return str(link).strip().split()[0]
+        return ""
+
+    def walk(node, row_number):
+        if isinstance(node, list):
+            if node and all(isinstance(item, (dict, str)) for item in node):
+                # 행 단위 목록: 한 항목이 한 행의 링크 목록일 수 있다.
+                if any(isinstance(item, list) for item in node):
+                    for offset, item in enumerate(node):
+                        walk(item, row_number + offset)
+                    return
+            for item in node:
+                link = take(item)
+                if link and row_number not in result:
+                    result[row_number] = link
+                    return
+        elif isinstance(node, dict):
+            link = take(node)
+            if link:
+                result.setdefault(row_number, link)
+
+    # 자주 쓰는 모양: {"values": [[{"url": ...}], ...]} / {"links": [...]}
+    for name in ("values", "links", "rows", "cells", "data", "items"):
+        if isinstance(payload, dict) and name in payload:
+            node = payload[name]
+            if isinstance(node, list):
+                for offset, item in enumerate(node):
+                    if isinstance(item, dict) and "row" in item:
+                        try:
+                            row_number = int(item["row"])
+                        except (TypeError, ValueError):
+                            row_number = start_row + offset
+                        link = take(item)
+                        if link:
+                            result.setdefault(row_number, link)
+                    else:
+                        walk(item, start_row + offset)
+            return result
+    walk(payload, start_row)
+    return result
+
+
+# ------------------------------------------------------------------ 탭 다루기
 def _norm_title(title: str) -> str:
     return "".join(str(title or "").split())
 
@@ -225,18 +359,64 @@ def col_letter(number: int) -> str:
     return result
 
 
-def read_header_dates(client: SheetClient, sheet_id: str, tab_title: str, today) -> list:
-    """2행 날짜 머리글을 (열번호, 날짜) 목록으로 읽는다(D열부터)."""
-    rows = client.values(sheet_id, f"'{tab_title}'!2:2")
-    header = rows[0] if rows else []
-    result = []
-    for idx, value in enumerate(header, start=1):
-        if idx < 4:
+def find_table(rows, today) -> dict | None:
+    """탭 값에서 순위 표의 머리글 행을 찾는다.
+
+    `1번 구조`에서는 탭 맨 위에 글 발행 채널 목록이 있고 그 아래에 순위 표가 있다.
+    그래서 머리글 행을 2행으로 고정하지 않고, '핵심 키워드'(또는 '키워드')로 시작하면서
+    오른쪽에 날짜 칸이 있는 행을 찾는다.
+    """
+    for index, row in enumerate(rows or [], start=1):
+        if not row:
             continue
-        day = parse_date(value, today)
-        if day is not None:
-            result.append((idx, day))
-    return result
+        first = str(row[0]).strip()
+        if first not in ("핵심 키워드", "키워드"):
+            continue
+        dates = []
+        for col, value in enumerate(row, start=1):
+            if col < 4:
+                continue
+            day = parse_date(value, today)
+            if day is not None:
+                dates.append((col, day))
+        if dates:
+            return {"header_row": index, "dates": dates, "last_col": max(col for col, _ in dates)}
+    return None
+
+
+def read_table(client: SheetClient, sheet_id: str, tab_title: str, today) -> dict | None:
+    rows = client.values(sheet_id, f"'{tab_title}'!A1:ZZ60")
+    return find_table(rows, today)
+
+
+def find_channel_block(rows, table_header_row: int | None = None) -> dict | None:
+    """순위 표 머리글 위쪽에 있는 `글 발행 블로그/카페 목록` 블록을 읽는다."""
+    limit = table_header_row or len(rows or []) + 1
+    for index, row in enumerate(rows or [], start=1):
+        if index >= limit:
+            break
+        cells = [str(cell).strip() for cell in (row or [])]
+        joined = " ".join(cells)
+        if "채널 구분" not in joined or ("블로그 ID" not in joined and "카페" not in joined):
+            continue
+        channels = []
+        for data in (rows or [])[index:]:
+            values = [str(cell).strip() for cell in (data or [])]
+            values += [""] * (5 - len(values))
+            if not any(values):
+                break
+            if values[0].startswith(("📊", "📋", "■")):
+                break
+            channels.append({"kind": values[0], "id": values[1], "mode": values[2],
+                             "media": values[3], "brands": values[4]})
+        return {"header_row": index, "header": cells, "channels": channels}
+    return None
+
+
+def read_header_dates(client: SheetClient, sheet_id: str, tab_title: str, today) -> list:
+    """순위 표 머리글의 (열번호, 날짜) 목록. 표를 찾지 못하면 빈 목록."""
+    table = read_table(client, sheet_id, tab_title, today)
+    return table["dates"] if table else []
 
 
 def ensure_cycle_tab(client: SheetClient, sheet_id: str, title: str, dates: list,
@@ -283,21 +463,40 @@ def ensure_cycle_tab(client: SheetClient, sheet_id: str, title: str, dates: list
         raise SheetsError(f"복제 후 '{title}' 탭을 찾지 못했습니다.")
 
     # 날짜 머리글을 새 회차로 채우고, 남는 머리글 칸은 비운다.
-    header_cells = [{"userEnteredValue": {"numberValue": date_serial(day)}} for day in dates]
+    table = read_table(client, sheet_id, title, new_start)
+    header_row = table["header_row"] if table else 2
     last_col = 3 + len(dates)
-    client.batch_update(sheet_id, [_update_row2(new_tab["sheet_id"], header_cells, last_col)])
+    old_last = table["last_col"] if table else last_col
+    requests = [_update_header(table, new_tab["sheet_id"], header_row, dates, last_col)]
+    if old_last > last_col:
+        requests.append({
+            "updateCells": {
+                "range": {
+                    "sheetId": new_tab["sheet_id"],
+                    "startRowIndex": header_row - 1,
+                    "endRowIndex": header_row,
+                    "startColumnIndex": last_col,
+                    "endColumnIndex": old_last,
+                },
+                "rows": [{"values": [{"userEnteredValue": {}}
+                                    for _ in range(old_last - last_col)]}],
+                "fields": "userEnteredValue",
+            }
+        })
+    client.batch_update(sheet_id, requests)
     LOG.info("새 회차 탭 준비 완료: '%s' (%s~%s, %d일)", title,
              date_label(dates[0]), date_label(dates[-1]), len(dates))
     return {"tab": new_tab, "created": True, "meta": meta}
 
 
-def _update_row2(sheet_gid: int, cells: list, last_col: int) -> dict:
+def _update_header(table, sheet_gid: int, header_row: int, dates: list, last_col: int) -> dict:
+    cells = [{"userEnteredValue": {"numberValue": date_serial(day)}} for day in dates]
     return {
         "updateCells": {
             "range": {
                 "sheetId": sheet_gid,
-                "startRowIndex": 1,
-                "endRowIndex": 2,
+                "startRowIndex": header_row - 1,
+                "endRowIndex": header_row,
                 "startColumnIndex": 3,
                 "endColumnIndex": max(last_col, 4),
             },
@@ -307,18 +506,18 @@ def _update_row2(sheet_gid: int, cells: list, last_col: int) -> dict:
     }
 
 
-def read_existing_rows(client: SheetClient, sheet_id: str, tab_title: str, today) -> list:
-    """회차 탭의 지난 순위를 읽어 ExistingRow 목록으로 만든다."""
+def parse_table_rows(values, table, today, links: dict | None = None) -> list:
+    """탭 전체 값에서 순위 표 데이터 행만 ExistingRow 목록으로 뽑는다."""
     from .archive import ExistingRow
 
-    header = read_header_dates(client, sheet_id, tab_title, today)
-    if not header:
+    if not table:
         return []
-    last_col = max(col for col, _ in header)
-    rows = client.values(sheet_id, f"'{tab_title}'!A3:{col_letter(last_col)}1000")
-    col_map = {col: day for col, day in header}
+    start_row = table["header_row"] + 1
+    last_col = table["last_col"]
+    col_map = dict(table["dates"])
+    links = links or {}
     result = []
-    for row in rows:
+    for offset, row in enumerate((values or [])[start_row - 1:], start=start_row):
         cells = list(row) + [""] * max(0, last_col - len(row))
         keyword = str(cells[0]).strip()
         if not keyword:
@@ -330,45 +529,65 @@ def read_existing_rows(client: SheetClient, sheet_id: str, tab_title: str, today
             value = str(cells[col - 1]).strip()
             if value:
                 ranks[day] = value
-        result.append(ExistingRow(keyword, date, media, ranks))
+        result.append(ExistingRow(keyword, date, media, ranks, links.get(offset, "")))
     return result
 
 
+def read_existing_rows(client: SheetClient, sheet_id: str, tab_title: str, today,
+                       links: dict | None = None, table: dict | None = None) -> list:
+    """회차 탭 순위 표의 지난 순위를 ExistingRow 목록으로 만든다.
+
+    표 머리글 행은 고정이 아니라 탭 위쪽에서 찾는다(`1번 구조`의 상단 채널 목록을 건드리지 않는다).
+    """
+    if table is None:
+        values = client.values(sheet_id, f"'{tab_title}'!A1:ZZ1000")
+        table = find_table(values, today)
+    else:
+        values = client.values(sheet_id, f"'{tab_title}'!A1:ZZ1000")
+    return parse_table_rows(values, table, today, links)
+
+
 def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, rows: list,
-               blank_rows: int = 0, dry_run: bool = False) -> None:
-    """A3부터 회차 행 전체를 다시 쓴다(키워드, 발행일, 매체 링크, 날짜별 순위)."""
+               blank_rows: int = 0, dry_run: bool = False, start_row: int = 3,
+               last_col: int | None = None) -> None:
+    """순위 표를 다시 쓴다(키워드, 발행일, 매체 링크, 날짜별 순위).
+
+    start_row는 표의 첫 데이터 행(1부터), 마지막 열은 `3 + 날짜 수`와 기존 표 마지막 열 중 넓은 쪽을 쓴다.
+    """
     total_rows = max(len(rows), blank_rows)
     if total_rows == 0:
         return
+    width = max(3 + len(dates), last_col or 0)
     values = []
     for row in rows:
+        media_cell = {"userEnteredValue": {"stringValue": row.media}}
+        if row.url:
+            media_cell["textFormatRuns"] = [{"startIndex": 0, "format": {"link": {"uri": row.url}}}]
         cells = [
             {"userEnteredValue": {"stringValue": row.keyword}},
-            {"userEnteredValue": {"stringValue": date_label(row.date)}},
-            {
-                "userEnteredValue": {"stringValue": row.media},
-                "textFormatRuns": [{"startIndex": 0, "format": {"link": {"uri": row.url}}}],
-            },
+            {"userEnteredValue": {"stringValue": date_label(row.date) if row.date else ""}},
+            media_cell,
         ]
         for day in dates:
             text = row.ranks.get(day, "")
             cells.append({"userEnteredValue": {"stringValue": text}} if text else {"userEnteredValue": {}})
+        cells.extend({"userEnteredValue": {}} for _ in range(width - len(cells)))
         values.append({"values": cells})
     for _ in range(total_rows - len(rows)):
-        values.append({"values": [{"userEnteredValue": {}} for _ in range(3 + len(dates))]})
+        values.append({"values": [{"userEnteredValue": {}} for _ in range(width)]})
 
     if dry_run:
-        LOG.info("[DRY RUN] %d행 x %d열 시트 쓰기 예정", total_rows, 3 + len(dates))
+        LOG.info("[DRY RUN] %d행 x %d열 시트 쓰기 예정", total_rows, width)
         return
 
     request = {
         "updateCells": {
             "range": {
                 "sheetId": tab_gid,
-                "startRowIndex": 2,
-                "endRowIndex": 2 + total_rows,
+                "startRowIndex": start_row - 1,
+                "endRowIndex": start_row - 1 + total_rows,
                 "startColumnIndex": 0,
-                "endColumnIndex": 3 + len(dates),
+                "endColumnIndex": width,
             },
             "rows": values,
             "fields": "userEnteredValue,textFormatRuns",
@@ -378,10 +597,10 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
         "repeatCell": {
             "range": {
                 "sheetId": tab_gid,
-                "startRowIndex": 2,
+                "startRowIndex": start_row - 1,
                 "endRowIndex": 1000,
                 "startColumnIndex": 0,
-                "endColumnIndex": 3 + len(dates),
+                "endColumnIndex": width,
             },
             "cell": {"userEnteredFormat": {"horizontalAlignment": "CENTER",
                                            "verticalAlignment": "MIDDLE"}},
@@ -389,11 +608,44 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
         }
     }
     client.batch_update(sheet_id, [request, center])
-    LOG.info("시트 기록 완료: %d행 x %d열", total_rows, 3 + len(dates))
+    LOG.info("시트 기록 완료: %d행 x %d열", total_rows, width)
 
 
 def read_archive_values(client: SheetClient, sheet_id: str) -> list:
+    """`모든 글 발행 시트` 값. 탭이 없으면(1번 구조로 옮긴 뒤) 빈 목록."""
+    tab = archive_tab(client.metadata(sheet_id))
+    if tab is None:
+        LOG.info("'모든 글 발행 시트' 탭이 없어 회차 탭 순위 표를 글 목록으로 씁니다.")
+        return []
+    return client.values(sheet_id, f"'{tab['title']}'!A3:D1000")
+
+
+def read_archive_header(client: SheetClient, sheet_id: str) -> list:
     tab = archive_tab(client.metadata(sheet_id))
     if tab is None:
         raise SheetsError("'모든 글 발행 시트' 탭이 없습니다.")
-    return client.values(sheet_id, f"'{tab['title']}'!A3:C1000")
+    rows = client.values(sheet_id, f"'{tab['title']}'!A2:D2")
+    return [str(value).strip() for value in (rows[0] if rows else [])]
+
+
+def media_validation_request(tab_gid: int, last_row: int = 1000) -> dict:
+    """C열 `매체 구분`에 드롭다운(실명 블로그/실명 카페/익명 블로그/익명 카페)을 건다."""
+    return {
+        "setDataValidation": {
+            "range": {
+                "sheetId": tab_gid,
+                "startRowIndex": 2,
+                "endRowIndex": max(last_row, 3),
+                "startColumnIndex": 2,
+                "endColumnIndex": 3,
+            },
+            "rule": {
+                "condition": {
+                    "type": "ONE_OF_LIST",
+                    "values": [{"userEnteredValue": name} for name in MEDIA_CLASSES],
+                },
+                "showCustomUi": True,
+                "strict": False,
+            },
+        }
+    }

@@ -40,7 +40,14 @@
       "key": "ongyeol",
       "name": "365온결치과",
       "sheet_id": "13-pAgJRmKXCsx9ib1KCwuTcRV0_jNKmB7X51OJp2aF0",
-      "renewal_day": 1
+      "renewal_day": 1,
+      "channels": [
+        {"kind": "블로그", "id": "365ongyeol", "mode": "전용", "media": "실명 블로그", "brands": "365온결, 온결치과"},
+        {"kind": "블로그", "id": "drfenfox", "mode": "공용", "media": "익명 블로그", "brands": ""},
+        {"kind": "블로그", "id": "daptimex12", "mode": "공용", "media": "익명 블로그", "brands": ""},
+        {"kind": "카페", "id": "fncad(죽본맘)", "mode": "공용", "media": "", "brands": ""},
+        {"kind": "카페", "id": "cjyeonsu(충주시닷컴)", "mode": "공용", "media": "", "brands": ""}
+      ]
     },
     {
       "key": "riche",
@@ -68,6 +75,7 @@
     "daptimex12": "익명블로그"
   },
   "cafe_names": {
-    "cjyeonsu": "충주시닷컴"
+    "cjyeonsu": "충주시닷컴",
+    "fncad": "죽본맘"
   }
 }

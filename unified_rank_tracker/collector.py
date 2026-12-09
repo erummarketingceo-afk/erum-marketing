@@ -3,8 +3,11 @@
 에시르 트래커와 같은 기준을 쓴다.
 - 결과 카드(`.fds-ugc-ur-desk`) 1개를 순위 1개로 센다.
   카드 안의 반복 링크나 이미지 메타데이터 JSON 주소를 세면 순위가 부풀려진다(2026-12-01 사고).
-- 우리 글은 정규화한 주소(매체, 채널, 글번호)로만 가린다.
-- 한 키워드에 우리 글이 여러 번 나오면 가장 높은 순위 하나만 쓴다.
+- 우리 글은 세 가지로 가린다.
+  1) `모든 글 발행 시트` 전체 링크(정규화한 매체, 채널, 글번호) 풀 매칭
+  2) 업체가 가진 블로그/카페 아이디 매칭
+  3) 업체 고유 브랜드 문구 매칭
+- 한 키워드에 우리 글이 여러 번 나오면 글마다 가장 높은 순위 하나만 쓴다.
 """
 
 import logging
@@ -13,6 +16,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import OrderedDict
+from dataclasses import dataclass
 
 from bs4 import BeautifulSoup
 
@@ -95,8 +100,8 @@ def _fetch_html(url: str) -> str:
             raise BlockedError(f"차단 감지 후 재시도 실패: {url}")
 
 
-def _result_cards(html: str) -> list:
-    """결과 카드마다 첫 글 링크를 Target으로 돌려준다(중첩 카드는 제외)."""
+def _result_entries(html: str) -> list:
+    """결과 카드마다 (첫 글 링크 Target, 카드 글자)를 돌려준다(중첩 카드는 제외)."""
     soup = BeautifulSoup(html, "html.parser")
     cards = soup.select(UNIFIED_CARD_SELECTOR)
     if not cards:
@@ -114,7 +119,7 @@ def _result_cards(html: str) -> list:
         if not nested:
             top_level.append(card)
 
-    targets = []
+    entries = []
     for card in top_level:
         anchors = card.find_all("a", href=True)
         candidates = []
@@ -136,9 +141,14 @@ def _result_cards(html: str) -> list:
         for anchor in ordered:
             target = parse_target(anchor["href"])
             if target.kind in ("blog", "cafe"):
-                targets.append(target)
+                entries.append((target, card.get_text(" ", strip=True)))
                 break
-    return targets
+    return entries
+
+
+def _result_cards(html: str) -> list:
+    """결과 카드마다 첫 글 링크 Target만 돌려준다."""
+    return [target for target, _ in _result_entries(html)]
 
 
 def search_url(keyword: str) -> str:
@@ -157,16 +167,68 @@ def ranks_from_cards(cards, our_targets: dict) -> dict:
     return best
 
 
+def fetch_entries(keyword: str) -> list:
+    """키워드 1회 조회로 카드 목록 (Target, 카드 글자, 순위)을 돌려준다."""
+    html = _fetch_html(search_url(keyword))
+    entries = _result_entries(html)
+    if not entries:
+        raise QueryReadError(f"통합검색 결과 카드를 읽지 못했습니다(응답 {len(html)}자): {keyword}")
+    return [(target, text, rank) for rank, (target, text) in enumerate(entries, start=1)]
+
+
 def ranks_for_keyword(keyword: str, our_targets: dict) -> dict:
     """키워드 1회 조회로 우리 글별 가장 높은 순위를 돌려준다.
 
     `our_targets`는 {키: Target}. 결과에 없는 글은 결과에서 빠진다(미노출).
     """
-    html = _fetch_html(search_url(keyword))
-    cards = _result_cards(html)
-    if not cards:
-        raise QueryReadError(f"통합검색 결과 카드를 읽지 못했습니다(응답 {len(html)}자): {keyword}")
-    return ranks_from_cards(cards, our_targets)
+    entries = fetch_entries(keyword)
+    return ranks_from_cards([target for target, _, _ in entries], our_targets)
+
+
+@dataclass
+class Finding:
+    target: Target
+    rank: int
+    post: object  # archive.Post | None
+    reason: str  # pool | blog | cafe | brand
+
+
+def _brand_hit(text: str, brands) -> bool:
+    flat = re.sub(r"\s+", "", text or "")
+    if not flat:
+        return False
+    for phrase in brands or ():
+        cleaned = re.sub(r"\s+", "", str(phrase or ""))
+        if cleaned and cleaned in flat:
+            return True
+    return False
+
+
+def detect_findings(entries, posts_by_key: dict, blog_ids=(), cafe_ids=(), brands=()) -> "OrderedDict":
+    """검색 결과에서 우리 글을 전부 찾는다.
+
+    글마다 가장 높은 순위만 남기고, 왜 우리 글이라고 판단했는지(reason)를 함께 남긴다.
+    """
+    blog_ids = {str(value).lower() for value in blog_ids or ()}
+    cafe_ids = {str(value).lower() for value in cafe_ids or ()}
+    findings = OrderedDict()
+    for target, text, rank in entries:
+        key = target.key
+        if key in findings:
+            continue
+        post = posts_by_key.get(key)
+        if post is not None:
+            reason = "pool"
+        elif target.kind == "blog" and target.owner in blog_ids:
+            reason = "blog"
+        elif target.kind == "cafe" and target.owner in cafe_ids:
+            reason = "cafe"
+        elif target.kind in ("blog", "cafe") and _brand_hit(text, brands):
+            reason = "brand"
+        else:
+            continue
+        findings[key] = Finding(target, rank, post, reason)
+    return findings
 
 
 def rank_label(rank) -> str:
