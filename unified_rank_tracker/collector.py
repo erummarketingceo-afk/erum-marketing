@@ -191,6 +191,7 @@ class Finding:
     rank: int
     post: object  # archive.Post | None
     reason: str  # pool | blog | cafe | brand
+    text: str = ""  # 검색 결과 카드 글자(제목·스니펫). 혼합 채널 실명/익명 판별에 쓴다.
 
 
 def _brand_hit(text: str, brands) -> bool:
@@ -254,7 +255,7 @@ def detect_findings(entries, posts_by_key: dict, blog_ids=(), cafe_ids=(), brand
             reason = "nospeaker"
         else:
             continue
-        findings[key] = Finding(target, rank, post, reason)
+        findings[key] = Finding(target, rank, post, reason, text)
     return findings
 
 

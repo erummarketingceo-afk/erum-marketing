@@ -273,6 +273,90 @@ class FlowTest(unittest.TestCase):
 
 
 
+class HistoryFlowTest(unittest.TestCase):
+    """마스터 `수집 이력` 으로 지운 행 재추가를 막는 흐름."""
+
+    CONFIG = {
+        "clients": [{"key": "ongyeol", "name": "365온결치과", "sheet_id": "s",
+                     "renewal_day": 1,
+                     "channels": [
+                         {"kind": "블로그", "id": "365ongyeol", "mode": "전용",
+                          "media": "실명 블로그", "brands": "365온결"},
+                         {"kind": "카페", "id": "fncad(죽본맘)", "mode": "공용",
+                          "media": "", "brands": ""},
+                     ]}],
+        "blog_types": {"365ongyeol": "실명블로그"},
+        "cafe_names": {"fncad": "죽본맘"},
+    }
+
+    def sheet(self):
+        data = [tab_row("망포임플란트", "12/02", "실명 블로그 / 365ongyeol")]
+        return FakeSheets(data, links={DATA_ROW: "https://blog.naver.com/365ongyeol/1"})
+
+    def run_with(self, fake, history, entries=(), **overrides):
+        captured = {}
+
+        def fake_discover(channels, known, dates, keywords, config, **kwargs):
+            captured["known"] = set(known)
+            return []
+
+        with mock.patch.object(tracker_main, "load_master", return_value=[]), \
+                mock.patch.object(tracker_main, "read_history", return_value=history), \
+                mock.patch.object(tracker_main, "discover_posts", side_effect=fake_discover), \
+                mock.patch.object(tracker_main, "record_history") as recorder, \
+                mock.patch.object(tracker_main, "fetch_entries", return_value=list(entries)):
+            summary = tracker_main.run_client(self.CONFIG["clients"][0], self.CONFIG, DAY,
+                                              fake, args(no_master=False,
+                                                         max_new_posts=20, **overrides))
+        return summary, captured, recorder
+
+    def test_history_urls_are_treated_as_already_seen(self):
+        history = {"ongyeol": {"https://blog.naver.com/365ongyeol/777": "2026-12-01"}}
+        fake = self.sheet()
+        _, captured, recorder = self.run_with(fake, history)
+        # 시트에는 없지만 수집 이력에 남은 글은 새 글 수집에서 건너뛴다.
+        self.assertIn(("blog", "365ongyeol", "777"), captured["known"])
+        self.assertIn(("blog", "365ongyeol", "1"), captured["known"])
+        # 실행이 끝나면 지금 시트에 있는 글 URL 을 다시 이력에 남긴다.
+        recorder.assert_called_once()
+        self.assertIn("https://blog.naver.com/365ongyeol/1", list(recorder.call_args.args[3]))
+
+    def test_deleted_post_found_in_search_is_not_added_again(self):
+        history = {"ongyeol": {"https://blog.naver.com/365ongyeol/888": "2026-12-01"}}
+        fake = self.sheet()
+        entries = [(parse_target("https://blog.naver.com/365ongyeol/888"), "온결 글", 2),
+                   (parse_target("https://blog.naver.com/365ongyeol/999"), "온결 새 글", 3)]
+        summary, _, _ = self.run_with(fake, history, entries=entries)
+        _, rows = fake.written()
+        self.assertEqual(summary["added"], 1)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([row[2] for row in rows], ["실명 블로그 / 365ongyeol"] * 2)
+
+    def test_skip_collect_does_not_write_history(self):
+        fake = self.sheet()
+        _, _, recorder = self.run_with(fake, {}, skip_collect=True)
+        recorder.assert_not_called()
+
+    def test_seed_history_writes_without_collecting(self):
+        fake = self.sheet()
+        captured = {}
+
+        def fake_discover(*args, **kwargs):
+            captured["called"] = True
+            return []
+
+        with mock.patch.object(tracker_main, "load_master", return_value=[]), \
+                mock.patch.object(tracker_main, "read_history", return_value={}), \
+                mock.patch.object(tracker_main, "discover_posts", side_effect=fake_discover), \
+                mock.patch.object(tracker_main, "record_history") as recorder, \
+                mock.patch.object(tracker_main, "fetch_entries",
+                                  side_effect=AssertionError("조회하면 안 됨")):
+            tracker_main.run_client(self.CONFIG["clients"][0], self.CONFIG, DAY, fake,
+                                    args(no_master=False, seed_history=True))
+        self.assertNotIn("called", captured)
+        recorder.assert_called_once()
+
+
 class WriteTableRetryTest(unittest.TestCase):
     """회차 탭을 새로 만든 직후 그리드 아이디가 어긋나도 한 번 다시 써서 끝낸다."""
 

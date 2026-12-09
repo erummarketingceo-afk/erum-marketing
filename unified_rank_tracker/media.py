@@ -6,6 +6,8 @@
 
 매체 표기는 `모든 글 발행 시트`의 C열 `매체 구분`(드롭다운 4종)을 가장 먼저 믿고,
 비어 있으면 clients.json의 blog_types/cafe_types로 채운다.
+마스터 시트가 `실명/익명 혼합`인 채널은 고정 구분 대신 글의 화자로 실명/익명을 정한다
+(`speakers.py`, `media_label(..., auto=)`).
 카페는 `카페 / fncad(죽본맘)`처럼 아이디 뒤 괄호에 카페 이름을 붙인다.
 """
 
@@ -34,6 +36,9 @@ SHORT_HOSTS = ("naver.me",)
 # `모든 글 발행 시트` C열 드롭다운 값. 이 네 가지 밖의 값은 매체 구분으로 쓰지 않는다.
 MEDIA_CLASSES = ("실명 블로그", "실명 카페", "익명 블로그", "익명 카페")
 _CLASS_LOOKUP = {re.sub(r"\s+", "", name): name for name in MEDIA_CLASSES}
+
+# 마스터 시트 매체 구분 `실명/익명 혼합`. 글마다 구분이 달라 채널 기본값으로 쓸 수 없다.
+MIXED_MARKERS = ("혼합",)
 
 
 @dataclass(frozen=True)
@@ -197,9 +202,64 @@ def declared_class(target: Target, config: dict) -> str:
     return ""
 
 
-def media_label(target: Target, config: dict, declared=None) -> str:
-    """매체 칸 표기. C열 `매체 구분`(declared)을 가장 먼저 쓰고, 없으면 설정에서 채운다."""
+def is_mixed_media(value) -> bool:
+    """매체 구분 칸이 `실명/익명 혼합`(또는 그와 비슷한 표기)인지."""
+    text = str(value or "")
+    return any(marker in text for marker in MIXED_MARKERS)
+
+
+def mixed_owners(config: dict | None, kind: str) -> set:
+    key = "mixed_cafe_ids" if kind == "cafe" else "mixed_blog_ids"
+    return {str(value).lower() for value in (config or {}).get(key) or ()}
+
+
+def is_mixed_channel(kind: str, owner: str, config: dict | None) -> bool:
+    """그 채널(블로그 아이디/카페 아이디)이 `실명/익명 혼합`인지."""
+    return str(owner or "").lower() in mixed_owners(config, kind)
+
+
+def is_mixed(target: Target, config: dict | None) -> bool:
+    return is_mixed_channel(getattr(target, "kind", ""), getattr(target, "owner", ""), config)
+
+
+def mark_mixed(config: dict, kind: str, owner: str) -> dict:
+    """`실명/익명 혼합` 채널을 설정에 적고, 그 채널에 박혀 있던 고정 구분은 지운다.
+
+    마스터 시트가 혼합이라고 하면 clients.json 의 `blog_types`/`cafe_types` 보다 우선한다.
+    그래야 글마다 화자를 보고 구분을 정할 수 있다.
+    """
+    owner = str(owner or "").lower()
+    if not owner:
+        return config
+    key = "mixed_cafe_ids" if kind == "cafe" else "mixed_blog_ids"
+    owners = list(config.get(key) or [])
+    if owner not in owners:
+        owners.append(owner)
+    config[key] = owners
+    types_key = "cafe_types" if kind == "cafe" else "blog_types"
+    types = dict(config.get(types_key) or {})
+    types.pop(owner, None)
+    config[types_key] = types
+    return config
+
+
+def class_label(kind: str, speaker: str) -> str:
+    """`실명` + `blog` → `실명 블로그`. 구분이 없으면 빈 문자열."""
+    if not speaker:
+        return ""
+    return f"{speaker} {'카페' if kind == 'cafe' else '블로그'}"
+
+
+def media_label(target: Target, config: dict, declared=None, auto=None) -> str:
+    """매체 칸 표기.
+
+    우선순위: C열 `매체 구분`(declared) → clients.json·마스터 고정 구분 →
+    `실명/익명 혼합` 채널이면 글자로 판별한 구분(`auto`: `실명`/`익명`) → `블로그`/`카페` 기본값.
+    `auto` 는 혼합 채널에서만 쓰인다.
+    """
     kind_class = normalize_class(declared) or declared_class(target, config)
+    if not kind_class and auto and is_mixed(target, config):
+        kind_class = normalize_class(class_label(target.kind, auto))
     channel = channel_label(target, config)
     if kind_class:
         return f"{kind_class} / {channel}"

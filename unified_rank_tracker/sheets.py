@@ -166,6 +166,42 @@ class SheetClient:
         payload = self._gog(["sheets", "links", "get", sheet_id, a1])
         return _parse_gog_links(payload, _range_start_row(a1))
 
+    # ------------------------------------------------------------- 값 쓰기(탭 아이디 불필요)
+    def update_values(self, sheet_id: str, a1: str, rows: list,
+                      input_mode: str = "RAW") -> dict:
+        """범위에 값을 쓴다(서식·링크 없이 값만). 탭 아이디가 없어도 된다.
+
+        `수집 이력` 같은 단순 기록 탭에 쓴다. 회차 탭 순위 표는 `write_rows` 를 쓴다.
+        """
+        if not rows:
+            return {}
+        self.clear_cache()
+        if self.backend == "google":
+            return self._google_call(
+                lambda: self._google().spreadsheets().values().update(
+                    spreadsheetId=sheet_id, range=a1, valueInputOption=input_mode,
+                    body={"values": rows}).execute(),
+                "시트 값 쓰기")
+        return self._gog(["sheets", "update", sheet_id, a1,
+                          f"--values-json={json.dumps(rows, ensure_ascii=False)}",
+                          "--input", input_mode])
+
+    def append_values(self, sheet_id: str, a1: str, rows: list,
+                      input_mode: str = "RAW") -> dict:
+        """표 끝에 행을 덧붙인다(값만). 탭 아이디가 없어도 된다."""
+        if not rows:
+            return {}
+        self.clear_cache()
+        if self.backend == "google":
+            return self._google_call(
+                lambda: self._google().spreadsheets().values().append(
+                    spreadsheetId=sheet_id, range=a1, valueInputOption=input_mode,
+                    insertDataOption="OVERWRITE", body={"values": rows}).execute(),
+                "시트 행 덧붙이기")
+        return self._gog(["sheets", "append", sheet_id, a1,
+                          f"--values-json={json.dumps(rows, ensure_ascii=False)}",
+                          "--input", input_mode])
+
     def batch_update(self, sheet_id: str, requests: list) -> dict:
         if not requests:
             return {}

@@ -6,6 +6,9 @@
   화자/브랜드 키워드를 찾아 업체를 가른다. `화자 없음` 은 다른 업체 화자가 없고
   핵심 키워드가 맞을 때만 그 업체 글로 본다.
 - 새 글의 핵심 키워드는 제목에서 뽑는다. 이미 쓰는 키워드가 제목에 있으면 그 키워드를 쓴다.
+- `실명/익명 혼합` 채널은 글마다 구분이 다르므로, 제목과 본문의 화자를 보고
+  `실명 블로그`/`익명 블로그`(카페는 `실명 카페`/`익명 카페`)를 정한다.
+  글자를 읽지 못했으면 `블로그`/`카페` 기본 표기를 쓴다.
 """
 
 import html
@@ -23,7 +26,8 @@ from bs4 import BeautifulSoup
 
 from .archive import Post
 from .cycle import parse_date
-from .media import Target, media_label
+from .media import Target, is_mixed_channel, media_label
+from .speakers import speaker_class, speaker_reason
 
 LOG = logging.getLogger(__name__)
 
@@ -239,15 +243,20 @@ def classify(entry, is_exclusive: bool, brands, other_brands, no_speaker, core_k
 
 def discover_posts(channels, known_keys, dates, known_keywords, config,
                    brands=(), other_brands=(), no_speaker=False, core_keywords=(),
-                   max_per_channel: int = 10, max_body: int = 30,
+                   speakers=None, max_per_channel: int = 10, max_body: int = 30,
                    max_new: int = 20, list_count: int = 20, fetcher=None,
                    body_fetcher=None) -> list:
     """채널들의 최근 글 중 시트에 없는 우리 글을 Post 목록으로 돌려준다.
 
     `channels` 는 master.Channel 목록(전용 + 공용). 블로그만 본다(카페는 목록 API가 없다).
+    `speakers` 는 그 업체의 `{"real": [...], "anon": [...]}` 화자 키워드로, 혼합 채널 글의
+    실명/익명을 정하는 데 쓴다(없으면 config 안의 `speakers`).
     """
     if not dates:
         return []
+    speakers = speakers or (config or {}).get("speakers") or {}
+    real = speakers.get("real") or ()
+    anon = speakers.get("anon") or ()
     start, end = dates[0], dates[-1]
     fetcher = fetcher or cached_blog_entries
     known = set(known_keys or ())
@@ -257,6 +266,7 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
         if channel.kind != "blog":
             continue
         entries = fetcher(channel.owner, count=list_count)
+        mixed = is_mixed_channel(channel.kind, channel.owner, config)
         usable = []
         for entry in entries:
             if entry.date is None or not (start <= entry.date <= end):
@@ -271,12 +281,15 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
                 LOG.info("새 글 %d건을 채워 더 찾지 않습니다.", max_new)
                 return found
             # 전용 채널은 채널만으로 우리 글이고, 공용 채널만 본문을 읽어 화자를 본다.
-            want_body = channel.is_shared and bodies < max_body
+            # 혼합 채널은 전용이라도 실명/익명을 정하려고 본문을 본다.
+            want_body = (channel.is_shared or mixed) and bodies < max_body
             ours, reason, body = classify(
                 entry, is_exclusive=not channel.is_shared, brands=brands,
                 other_brands=other_brands, no_speaker=no_speaker,
                 core_keywords=core_keywords, fetch_body=want_body,
                 body_fetcher=body_fetcher)
+            if ours and mixed and not body and bodies < max_body:
+                body = (body_fetcher or cached_post_text)(entry.blog_id, entry.log_no)
             if body:
                 bodies += 1
             if not ours:
@@ -284,8 +297,13 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
                 continue
             keyword = derive_keyword(entry.title, known_keywords)
             target = entry.target
+            speaker = ""
+            if mixed:
+                speaker = speaker_class(" ".join(part for part in (entry.title, body) if part),
+                                        real=real, anon=anon)
+                reason += f", {speaker_reason(entry.title + ' ' + body, real, anon)}"
             found.append(Post(entry.date, keyword, target,
-                              media_label(target, config), 0))
+                              media_label(target, config, auto=speaker), 0))
             known.add(target.key)
             added += 1
             LOG.info("[새 글] %s %s %s → 키워드 '%s' (%s)",

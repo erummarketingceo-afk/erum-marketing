@@ -5,14 +5,15 @@
 - `공용` 채널은 여러 업체가 함께 쓰므로, 본문(또는 카드 글자)의 화자/브랜드 키워드로 업체를 가른다.
   그래서 전용 채널 아이디(`blog_ids`/`cafe_ids`)와 공용 채널 아이디(`shared_*`)를 나눠 돌려준다.
 - 매체 구분은 `실명 블로그`, `익명 블로그`, `실명 카페`, `익명 카페`, `실명/익명 혼합`을 받는다.
-  `실명/익명 혼합` 은 글마다 구분을 알 수 없으므로 기본값(`블로그`/`카페`)으로 쓴다.
+  `실명/익명 혼합` 은 글마다 구분이 다르므로 고정 구분을 쓰지 않고, 글의 화자를 보고
+  `speakers.py` 가 실명/익명을 정하게 한다(글자를 못 읽으면 `블로그`/`카페` 기본값).
 """
 
 import copy
 import logging
 import re
 
-from .media import MEDIA_CLASSES, normalize_class
+from .media import MEDIA_CLASSES, is_mixed_media, mark_mixed, normalize_class
 
 LOG = logging.getLogger(__name__)
 
@@ -67,9 +68,10 @@ def channel_config(channels, base_config: dict, brands=None, other_brands=None,
                    no_speaker: bool = False, core_keywords=None) -> dict:
     """채널 목록을 media_label 이 쓰는 설정과 판별 기준으로 바꾼다."""
     config = copy.deepcopy(base_config or {})
-    blog_types = dict(config.get("blog_types") or {})
-    cafe_types = dict(config.get("cafe_types") or {})
-    cafe_names = dict(config.get("cafe_names") or {})
+    config["blog_types"] = dict(config.get("blog_types") or {})
+    config["cafe_types"] = dict(config.get("cafe_types") or {})
+    config["cafe_names"] = dict(config.get("cafe_names") or {})
+    cafe_names = config["cafe_names"]
     blog_ids = set()
     cafe_ids = set()
     shared_blog_ids = set()
@@ -92,22 +94,22 @@ def channel_config(channels, base_config: dict, brands=None, other_brands=None,
             (shared_cafe_ids if shared else cafe_ids).add(owner)
             if cafe_name:
                 cafe_names[owner] = cafe_name
-            if single:
-                cafe_types[owner] = single
         else:
             (shared_blog_ids if shared else blog_ids).add(owner)
-            if single:
-                blog_types[owner] = single
+        if is_mixed_media(channel.get("media")):
+            # 글마다 화자를 보고 실명/익명을 정한다. 고정 구분은 지운다.
+            mark_mixed(config, "cafe" if is_cafe else "blog", owner)
+        elif single:
+            types_key = "cafe_types" if is_cafe else "blog_types"
+            config[types_key][owner] = single
         for phrase in brand_phrases(channel.get("brands")):
             if is_placeholder(phrase) or is_no_speaker(phrase):
                 continue
             if phrase not in own_brands:
                 own_brands.append(phrase)
 
-    config["blog_types"] = blog_types
-    config["cafe_types"] = cafe_types
-    config["cafe_names"] = cafe_names
-    unknown = [name for name in list(blog_types.values()) + list(cafe_types.values())
+    unknown = [name for name in list(config["blog_types"].values())
+               + list(config["cafe_types"].values())
                if normalize_class(name) not in MEDIA_CLASSES]
     if unknown:
         LOG.warning("알 수 없는 매체 구분 표기: %s", ", ".join(sorted(set(map(str, unknown)))))

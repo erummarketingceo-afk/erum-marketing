@@ -21,7 +21,7 @@ import re
 import urllib.parse
 from dataclasses import dataclass, field
 
-from .media import MEDIA_CLASSES, normalize_class
+from .media import MEDIA_CLASSES, is_mixed_media, mark_mixed, normalize_class
 
 LOG = logging.getLogger(__name__)
 
@@ -212,28 +212,31 @@ def own_and_shared(channels, client_key: str):
 
 
 def media_config(channels, base_config=None) -> dict:
-    """채널 목록의 매체 구분·카페 이름을 media_label 이 쓰는 설정으로 만든다."""
+    """채널 목록의 매체 구분·카페 이름을 media_label 이 쓰는 설정으로 만든다.
+
+    `실명/익명 혼합` 채널은 `mixed_blog_ids`/`mixed_cafe_ids` 에 적고,
+    clients.json 에 박혀 있던 고정 구분은 지운다(글마다 화자로 다시 정한다).
+    """
     config = copy.deepcopy(base_config or {})
-    blog_types = dict(config.get("blog_types") or {})
-    cafe_types = dict(config.get("cafe_types") or {})
-    cafe_names = dict(config.get("cafe_names") or {})
+    config["blog_types"] = dict(config.get("blog_types") or {})
+    config["cafe_types"] = dict(config.get("cafe_types") or {})
+    config["cafe_names"] = dict(config.get("cafe_names") or {})
     for channel in channels or []:
+        if channel.kind == "cafe" and channel.name:
+            config["cafe_names"][channel.owner] = channel.name
+        if is_mixed_media(channel.media):
+            mark_mixed(config, channel.kind, channel.owner)
+            continue
         media = normalize_class(channel.media)
-        if channel.kind == "cafe":
-            if channel.name:
-                cafe_names[channel.owner] = channel.name
-            if media:
-                cafe_types[channel.owner] = media
-        elif media:
-            blog_types[channel.owner] = media
+        if not media:
+            continue
+        types_key = "cafe_types" if channel.kind == "cafe" else "blog_types"
+        config[types_key][channel.owner] = media
     unknown = [channel.media for channel in channels or []
                if channel.media and not normalize_class(channel.media)
-               and "혼합" not in channel.media]
+               and not is_mixed_media(channel.media)]
     if unknown:
         LOG.warning("마스터 시트에서 알 수 없는 매체 구분: %s", ", ".join(sorted(set(unknown))))
-    config["blog_types"] = blog_types
-    config["cafe_types"] = cafe_types
-    config["cafe_names"] = cafe_names
     return config
 
 

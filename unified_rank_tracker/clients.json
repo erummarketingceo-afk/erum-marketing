@@ -7,6 +7,10 @@
     {
       "key": "songharim",
       "name": "송하림 세무사",
+      "speakers": {
+        "real": ["송하림"],
+        "anon": []
+      },
       "sheet_id": "1otGtJ-yVRsfu-Vshl7qzmAHU2TXudOx0YywAi2bmTpk",
       "renewal_day": 5,
       "brands": ["송하림"],
@@ -15,6 +19,10 @@
     {
       "key": "ibian",
       "name": "이비안한의원",
+      "speakers": {
+        "real": ["이비안", "민예은"],
+        "anon": ["유쾌한 한의사"]
+      },
       "sheet_id": "1D-tgqSpAolZQHQhPewbksy8rad6jy_A9Hp_5DYR2DsA",
       "renewal_day": 5,
       "brands": ["이비안", "유쾌한 한의사", "민예은"],
@@ -23,6 +31,10 @@
     {
       "key": "raonnuri",
       "name": "라온누리치과",
+      "speakers": {
+        "real": ["라온누리"],
+        "anon": ["정직한 의사"]
+      },
       "sheet_id": "1GHEC5r4h-S0hnLp3alfijh4EEFWvbGGffK5nh_8ue_c",
       "renewal_day": 5,
       "brands": ["라온누리", "정직한 의사"],
@@ -32,6 +44,10 @@
     {
       "key": "shinederma",
       "name": "샤인더마의원",
+      "speakers": {
+        "real": ["샤인더마", "전도영", "박지현"],
+        "anon": []
+      },
       "sheet_id": "1_V6CdwFGGi5ZjWkCIMhgh9GJmzOUvpgq7op-RDjd0IU",
       "renewal_day": 10,
       "brands": ["샤인더마", "전도영", "박지현"]
@@ -39,6 +55,10 @@
     {
       "key": "aechir",
       "name": "에시르의원",
+      "speakers": {
+        "real": ["에시르"],
+        "anon": []
+      },
       "sheet_id": "1mrjYldweItDYlRnPO9pavMZ4FIr2U8N6mQiOdgm-S0c",
       "renewal_day": 15,
       "brands": ["에시르"]
@@ -46,6 +66,10 @@
     {
       "key": "lunia",
       "name": "루니아의원 경산점",
+      "speakers": {
+        "real": ["루니아", "강원장"],
+        "anon": []
+      },
       "sheet_id": "1wiz1o0HmJVYRtL1t5gZlRa-Rk5YBKuSmbba_JOR9LAk",
       "renewal_day": 15,
       "brands": ["루니아", "강원장"]
@@ -53,22 +77,60 @@
     {
       "key": "ongyeol",
       "name": "365온결치과",
+      "speakers": {
+        "real": ["365온결", "온결치과", "배상원", "배원장", "꼼꼼한 배원장"],
+        "anon": []
+      },
       "sheet_id": "13-pAgJRmKXCsx9ib1KCwuTcRV0_jNKmB7X51OJp2aF0",
       "renewal_day": 1,
       "brands": ["365온결", "온결치과", "꼼꼼한 배원장"],
       "channel_ids": ["365ongyeol", "drfenfox"],
       "core_keywords": ["망포", "망포동", "망포역", "영통", "수원", "온결"],
       "channels": [
-        {"kind": "블로그", "id": "365ongyeol", "mode": "전용", "media": "실명 블로그", "brands": "365온결, 온결치과"},
-        {"kind": "블로그", "id": "drfenfox", "mode": "전용", "media": "익명 블로그", "brands": "꼼꼼한 배원장, 화자 없음"},
-        {"kind": "카페", "id": "fncad(죽본맘)", "mode": "공용", "media": "", "brands": ""},
-        {"kind": "카페", "id": "cjyeonsu(충주시닷컴)", "mode": "공용", "media": "", "brands": ""},
-        {"kind": "카페", "id": "remonterrace(레몬테라스)", "mode": "공용", "media": "", "brands": ""}
+        {
+          "kind": "블로그",
+          "id": "365ongyeol",
+          "mode": "전용",
+          "media": "실명 블로그",
+          "brands": "365온결, 온결치과"
+        },
+        {
+          "kind": "블로그",
+          "id": "drfenfox",
+          "mode": "전용",
+          "media": "익명 블로그",
+          "brands": "꼼꼼한 배원장, 화자 없음"
+        },
+        {
+          "kind": "카페",
+          "id": "fncad(죽본맘)",
+          "mode": "공용",
+          "media": "",
+          "brands": ""
+        },
+        {
+          "kind": "카페",
+          "id": "cjyeonsu(충주시닷컴)",
+          "mode": "공용",
+          "media": "",
+          "brands": ""
+        },
+        {
+          "kind": "카페",
+          "id": "remonterrace(레몬테라스)",
+          "mode": "공용",
+          "media": "",
+          "brands": ""
+        }
       ]
     },
     {
       "key": "riche",
       "name": "리체안한의원",
+      "speakers": {
+        "real": ["리체안", "상원장"],
+        "anon": []
+      },
       "sheet_id": "1kc8CgZDalSl1Fi8WFJm6HCYdwqN3xzyuEyDu1_rhMSY",
       "renewal_day": 1,
       "brands": ["리체안", "상원장"],

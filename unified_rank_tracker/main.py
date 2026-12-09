@@ -48,8 +48,11 @@ from .cycle import (
     tab_title,
 )
 from .discover import discover_posts
+from .history import post_urls as history_urls
+from .history import read_history, record as record_history, seen_keys
 from .master import MASTER_SHEET_ID, MASTER_TAB, channels_from_declared, read_channels
-from .media import media_label, normalize_class, parse_target, same_media
+from .media import is_mixed, media_label, normalize_class, parse_target, same_media
+from .speakers import speaker_class, speaker_phrases
 from .sheets import (
     SheetClient,
     SheetsError,
@@ -134,9 +137,30 @@ def merge_posts(preferred, extra) -> list:
     return result
 
 
-def add_new_posts(posts, dates, channel_info, effective, args) -> list:
-    """채널의 새 글 중 우리 글로 판별된 것을 찾아 글 목록에 더한다."""
-    if args.skip_collect:
+def mixed_media(target, config: dict, speakers: dict, text: str = "", current: str = "") -> str:
+    """`실명/익명 혼합` 채널 글의 매체 표기를 글자(스니펫/제목)로 정한다.
+
+    이미 구분이 적혀 있으면 그대로 두고, 비어 있을 때만 화자를 보고 채운다.
+    혼합 채널이 아니거나 글자를 읽지 못했으면 들어온 표기(current)를 그대로 돌려준다.
+    """
+    if not is_mixed(target, config):
+        return current
+    if normalize_class(str(current or "").split("/")[0].strip()):
+        return current
+    speaker = speaker_class(text, (speakers or {}).get("real") or (),
+                            (speakers or {}).get("anon") or ())
+    if not speaker:
+        return current
+    return media_label(target, config, auto=speaker)
+
+
+def add_new_posts(posts, dates, channel_info, effective, args, extra_known=()) -> list:
+    """채널의 새 글 중 우리 글로 판별된 것을 찾아 글 목록에 더한다.
+
+    `extra_known` 에는 `수집 이력`에 남은 글 키를 넘긴다. 사용자가 시트에서 지운 행이라도
+    이력에 남아 있으면 새 글로 다시 넣지 않는다.
+    """
+    if args.skip_collect or getattr(args, "seed_history", False):
         return []
     limit = getattr(args, "max_new_posts", None)
     if limit is None:
@@ -144,6 +168,7 @@ def add_new_posts(posts, dates, channel_info, effective, args) -> list:
     if limit <= 0:
         return []
     known = {post.target.key for post in posts}
+    known.update(extra_known or ())
     keywords = []
     for post in posts:
         if post.keyword and post.keyword not in keywords:
@@ -157,6 +182,7 @@ def add_new_posts(posts, dates, channel_info, effective, args) -> list:
         other_brands=channel_info.get("other_brands") or (),
         no_speaker=channel_info.get("no_speaker", False),
         core_keywords=channel_info.get("core_keywords") or (),
+        speakers=channel_info.get("speakers") or {},
         max_new=limit)
     if found:
         LOG.info("새 글 %d건을 찾아 순위 표에 넣습니다: %s", len(found),
@@ -231,6 +257,10 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         channel_info = channel_config(declared_channels, config)
         channel_info["channels"] = channels_from_declared(declared_channels)
     effective = channel_info["config"]
+    channel_info["speakers"] = speaker_phrases(client)
+    if not channel_info["speakers"]["real"] and (effective.get("mixed_blog_ids")
+                                                   or effective.get("mixed_cafe_ids")):
+        LOG.warning("[%s] 실명 화자 키워드가 없어 혼합 채널 글을 모두 익명으로 적습니다.", name)
     if not master_channels and declared_channels:
         LOG.info("[%s] 채널 목록 %d개(블로그 %d / 카페 %d), 브랜드 문구 %d개",
                  name, len(declared_channels), len(channel_info["blog_ids"]),
@@ -244,8 +274,20 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         LOG.info("[%s] 발행 글 %d건(발행 시트 %d건, 회차 탭 %d건)", name, len(posts),
                  len(archive_posts), len(rank_posts))
 
+    # 수집 이력: 한 번이라도 시트에 들어갔던 글. 사용자가 지운 행은 여기 남아 다시 들어오지 않는다.
+    master_id = (config.get("master") or {}).get("sheet_id") or MASTER_SHEET_ID
+    remembered = set()
+    if getattr(args, "no_master", False):
+        history = {}
+    else:
+        history = read_history(sheets, master_id)
+        remembered = seen_keys(history, client["key"])
+    deleted = remembered - {post.target.key for post in posts}
+    if deleted:
+        LOG.info("[%s] 예전에 지운 행 %d건은 다시 넣지 않습니다.", name, len(deleted))
+
     rows = build_rows(posts, existing, dates, config=effective)
-    new_posts = add_new_posts(posts, dates, channel_info, effective, args)
+    new_posts = add_new_posts(posts, dates, channel_info, effective, args, extra_known=remembered)
     if new_posts:
         posts = merge_posts(posts, new_posts)
         rows = build_rows(posts, existing, dates, config=effective)
@@ -257,6 +299,21 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     start_row = header_row + 1
     write_common = dict(blank_rows=blank_rows, dry_run=args.dry_run,
                         start_row=start_row, last_col=table["last_col"])
+    remember_history = (not args.skip_collect
+                        or bool(getattr(args, "seed_history", False))) and not getattr(
+                            args, "no_master", False)
+
+    def remember(rows_written):
+        """시트에 남은 글 URL 을 마스터 `수집 이력` 에 기록한다(지운 행 재추가 방지).
+
+        `--dry-run` 과 `--skip-collect` 에서는 이력을 쓰지 않는다.
+        """
+        if args.dry_run or not remember_history or not rows_written:
+            return
+        try:
+            record_history(sheets, master_id, client["key"], history_urls(rows_written), day)
+        except Exception as exc:  # noqa: BLE001 - 이력이 없어도 트래커는 돌아야 한다
+            LOG.warning("[%s] 수집 이력을 남기지 못했습니다: %s", name, exc)
 
     if not rows:
         LOG.info("[%s] 이번 회차에 옮길 글이 없습니다. 시트만 정리하고 끝냅니다.", name)
@@ -268,11 +325,14 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                   name, tab_title_actual, day.isoformat())
         summary["errors"].append(f"오늘 날짜 열 없음({day.isoformat()})")
         write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
+        remember(rows)
         return summary
 
-    if args.skip_collect:
-        LOG.info("[%s] 수집 생략(--skip-collect). 글 목록만 정리합니다.", name)
+    if args.skip_collect or getattr(args, "seed_history", False):
+        LOG.info("[%s] 수집 생략(%s). 글 목록만 정리합니다.", name,
+                 "--skip-collect" if args.skip_collect else "--seed-history")
         write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
+        remember(rows)
         return summary
 
     # 검색 결과 판별에 쓸 글 풀: 이번 회차 밖의 글도 포함한다.
@@ -307,11 +367,14 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                 core_keywords=channel_info["core_keywords"])
             # 1) 이 키워드 묶음의 행마다 오늘 순위를 적는다.
             ours_indexes = set(ours.values())
+            speakers = channel_info.get("speakers") or {}
             for idx in indexes:
                 target = rows[idx].target
                 finding = findings.get(target.key) if target is not None else None
                 if finding is not None:
                     rows[idx].ranks[day] = rank_label(finding.rank)
+                    rows[idx].media = mixed_media(target, effective, speakers,
+                                                  finding.text, rows[idx].media) or rows[idx].media
                     summary["ranked"] += 1
                 elif idx in ours_indexes:
                     rows[idx].ranks[day] = "미노출"
@@ -322,8 +385,18 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             for key, finding in findings.items():
                 if key in ours:
                     continue
+                if key in deleted:
+                    # 사용자가 시트에서 지운 행은 검색 결과에 다시 보여도 넣지 않는다.
+                    LOG.info("[%s] %s → 지운 행이라 다시 넣지 않음: %s",
+                             name, keyword, finding.target.url)
+                    continue
                 post = finding.post
-                media = post.media if post is not None else media_label(finding.target, effective)
+                media = post.media if post is not None else media_label(
+                    finding.target, effective, auto=speaker_class(
+                        finding.text, speakers.get("real") or (),
+                        speakers.get("anon") or ()))
+                media = mixed_media(finding.target, effective, speakers,
+                                    finding.text, media) or media
                 when = post.date if post is not None else day
                 claimed = None
                 for idx in unclaimed:
@@ -381,6 +454,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             time.sleep(wait)
 
     write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
+    remember(rows)
     LOG.info("[%s] 완료: 행 %d(새 행 %d) / 노출 %d / 미노출 %d / 오류 %d",
              name, len(rows), summary["added"], summary["ranked"], summary["미노출"], summary["오류"])
     return summary
@@ -401,6 +475,8 @@ def main(argv=None) -> int:
                         help="한 업체 실행에서 새로 찾아 넣을 최대 글 수(기본 20)")
     parser.add_argument("--no-master", action="store_true",
                         help="마스터 시트를 읽지 않고 시트 상단 채널 목록만 쓴다")
+    parser.add_argument("--seed-history", action="store_true",
+                        help="순위 조회 없이 지금 시트에 있는 글을 마스터 `수집 이력`에 기록만 한다")
     parser.add_argument("--workflow", default="unified-rank-tracker.yml")
     parser.add_argument("--summary-out", default=None)
     args = parser.parse_args(argv)
