@@ -1,0 +1,68 @@
+name: 8개 업체 통합 네이버 상위노출 트래커
+
+on:
+  schedule:
+    # 3시간 간격으로 하루 8회. GitHub 크론은 정각에 몰리면 수 시간 밀리므로 15분에 걸어 둔다.
+    # UTC 00:15 = KST 09:15, 03:15 = 12:15, 06:15 = 15:15, 09:15 = 18:15,
+    # 12:15 = 21:15, 15:15 = 00:15, 18:15 = 03:15, 21:15 = 06:15.
+    - cron: '15 0,3,6,9,12,15,18,21 * * *'
+  workflow_dispatch:
+    inputs:
+      client:
+        description: '업체 키 (all, songharim, ibian, raonnuri, shinederma, aechir, lunia, ongyeol, riche)'
+        required: false
+        default: 'all'
+      date:
+        description: '기준일 YYYY-MM-DD (비우면 오늘 KST)'
+        required: false
+        default: ''
+      limit:
+        description: '업체별 최대 키워드 수 (비우면 전체)'
+        required: false
+        default: ''
+      dry_run:
+        description: '시트에 쓰지 않고 로그로만 확인'
+        type: boolean
+        default: false
+      skip_collect:
+        description: '순위 조회 없이 발행 글 목록만 정리'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unified-rank-tracker
+  cancel-in-progress: false
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 의존성 설치
+        run: python -m pip install -r unified_rank_tracker/requirements.txt
+
+      - name: 순위 수집 및 시트 기록
+        shell: bash
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          CLIENT: ${{ inputs.client }}
+          BASE_DATE: ${{ inputs.date }}
+          LIMIT: ${{ inputs.limit }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          SKIP_COLLECT: ${{ inputs.skip_collect }}
+        run: |
+          extra=(--client "${CLIENT:-all}")
+          if [[ -n "${BASE_DATE// /}" ]]; then extra+=(--date "$BASE_DATE"); fi
+          if [[ -n "${LIMIT// /}" ]]; then extra+=(--limit "$LIMIT"); fi
+          if [[ "$DRY_RUN" == "true" ]]; then extra+=(--dry-run); fi
+          if [[ "$SKIP_COLLECT" == "true" ]]; then extra+=(--skip-collect); fi
+          python -u -m unified_rank_tracker.main "${extra[@]}"
