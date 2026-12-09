@@ -16,12 +16,17 @@ import urllib.request
 
 from bs4 import BeautifulSoup
 
-from .media import MOBILE_UA, Target, parse_target, same_target
+from .media import Target, parse_target, same_target
 
 LOG = logging.getLogger(__name__)
 
+# 통합검색은 PC 화면(데스크톱 UA)으로 받아야 결과 카드(.fds-ugc-ur-desk)가 내려온다.
+# 모바일 UA로 부르면 302로 모바일 검색으로 넘어가 카드가 하나도 없다.
 HEADERS = {
-    "User-Agent": MOBILE_UA,
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
     "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
 }
 
