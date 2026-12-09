@@ -356,38 +356,62 @@ def baseline_blog(blog_id: str, state: dict) -> int:
 # ---------------------------------------------------------------- 보고문
 
 
+def comment_lines(comments: list[dict]) -> list[str]:
+    """글 하나에 달린 새 댓글을 번호를 붙인 줄 목록으로 만든다.
+
+    번호는 한 글 안에서 달린 순서대로 1부터 매기고, 공개 댓글은
+    '댓글 N: “내용”', 비밀 댓글은 '비밀 댓글 N입니다.'로 적는다.
+    각 댓글 사이에 빈 줄을 넣어 텔레그램에서 한 덩어리로 붙어 보이지 않게 하고,
+    비밀 댓글은 본문을 읽지 않고 안내 문구만 적는다.
+    """
+    lines: list[str] = []
+    no = 0
+    for c in comments or []:
+        no += 1
+        if c.get("secret"):
+            entry = f"비밀 댓글 {no}입니다."
+        else:
+            text = clean_comment_text(c.get("contents")) or "(내용 없음)"
+            entry = f"댓글 {no}: “{text}”"
+        if lines:
+            lines.append("")
+        lines.append(entry)
+    return lines
+
+
 def build_message(findings: list[dict], failures: list[dict], now: datetime) -> str:
     lines: list[str] = []
 
     if findings:
         lines.append(f"{now.month}월 {now.day}일 새 댓글 알림")
-        lines.append("")
         current_vendor = None
         for f in findings:
             if f["vendor"] != current_vendor:
-                if current_vendor is not None:
-                    lines.append("")
+                # 업체와 업체 사이는 빈 줄 두 줄로 확실히 띄운다(첫 업체 앞은 한 줄).
+                lines.extend(["", ""] if current_vendor is not None else [""])
                 lines.append(f"ㅁ{f['vendor']}")
+                # 업체명 아래 한 줄 띄운 뒤 첫 글 주소를 적는다.
+                lines.append("")
                 current_vendor = f["vendor"]
+            else:
+                # 한 업체 안에서 글과 글 사이도 빈 줄 두 줄로 구분한다.
+                lines.extend(["", ""])
             lines.append(post_url(f["blog_id"], f["log_no"]))
-            secret_noted = False
-            for c in f["comments"]:
-                if c["secret"]:
-                    if not secret_noted:
-                        lines.append("비밀 댓글입니다.")
-                        secret_noted = True
-                else:
-                    text = clean_comment_text(c["contents"]) or "(내용 없음)"
-                    lines.append(f"댓글: “{text}”")
+            entries = comment_lines(f["comments"])
+            if entries:
+                lines.append("")
+                lines.extend(entries)
 
     if failures:
         if lines:
-            lines.append("")
+            lines.extend(["", ""])
         lines.append("❗ 확인 실패")
         for f in failures:
+            lines.append("")
             where = f.get("url") or f["blog_id"]
-            lines.append(f"{f['vendor']} / {where}")
-            lines.append(f"  {f['reason']}")
+            lines.append(f"ㅁ{f['vendor']}")
+            lines.append(where)
+            lines.append(f"이유: {f['reason']}")
 
     if not lines:
         return ""
