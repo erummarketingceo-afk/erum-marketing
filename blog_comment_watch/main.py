@@ -538,11 +538,14 @@ def main(argv: list[str] | None = None) -> int:
             save_json(state_path, state)
         return 0
 
-    if args.dry_run or args.no_send:
-        LOG.info("발송 생략(dry-run/no-send): state만 저장")
+    if args.dry_run:
+        LOG.info("dry-run: state 저장/발송 없음")
+        return 0
+
+    if args.no_send:
+        LOG.info("no-send: 발송 없이 state만 저장(오늘 보고 표시는 하지 않음)")
         state["version"] = 1
         state["last_run_at"] = now.isoformat(timespec="seconds")
-        state["last_report_date"] = now.strftime("%Y-%m-%d")
         save_json(state_path, state)
         return 0
 
