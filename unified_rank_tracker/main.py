@@ -55,6 +55,7 @@ from .sheets import (
     SheetsError,
     ensure_cycle_tab,
     find_channel_block,
+    find_tab,
     find_table,
     parse_table_rows,
     read_archive_values,
@@ -163,6 +164,28 @@ def add_new_posts(posts, dates, channel_info, effective, args) -> list:
     return found
 
 
+def write_table(sheets: SheetClient, sheet_id: str, tab_title: str, dates: list, rows: list,
+                **kwargs) -> None:
+    """순위 표를 쓴다.
+
+    회차 탭을 새로 만든 직후처럼 그리드 아이디가 어긋나면(No grid with id),
+    탭 정보를 다시 읽어 한 번만 다시 쓴다. 1월처럼 새 탭을 만드는 실행을 지킨다.
+    """
+    meta = sheets.metadata(sheet_id)
+    tab = find_tab(meta, tab_title)
+    if tab is None:
+        raise SheetsError(f"'{tab_title}' 탭을 찾지 못했습니다.")
+    try:
+        write_rows(sheets, sheet_id, tab["sheet_id"], dates, rows, **kwargs)
+    except Exception as exc:  # noqa: BLE001 - 그리드 아이디 불일치만 다시 시도한다
+        if "No grid with id" not in str(exc):
+            raise
+        LOG.warning("탭 '%s' 그리드 아이디가 어긋나 다시 읽고 씁니다: %s", tab_title, exc)
+        sheets.clear_cache()
+        fresh = find_tab(sheets.metadata(sheet_id), tab_title) or tab
+        write_rows(sheets, sheet_id, fresh["sheet_id"], dates, rows, **kwargs)
+
+
 def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args) -> dict:
     name = client["name"]
     sheet_id = client["sheet_id"]
@@ -237,19 +260,19 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
 
     if not rows:
         LOG.info("[%s] 이번 회차에 옮길 글이 없습니다. 시트만 정리하고 끝냅니다.", name)
-        write_rows(sheets, sheet_id, tab["sheet_id"], dates, [], **write_common)
+        write_table(sheets, sheet_id, tab_title_actual, dates, [], **write_common)
         return summary
 
     if today_col is None:
         LOG.error("[%s] '%s' 탭에 오늘(%s) 날짜 열이 없습니다. 순위는 적지 않고 글 목록만 정리합니다.",
                   name, tab_title_actual, day.isoformat())
         summary["errors"].append(f"오늘 날짜 열 없음({day.isoformat()})")
-        write_rows(sheets, sheet_id, tab["sheet_id"], dates, rows, **write_common)
+        write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
         return summary
 
     if args.skip_collect:
         LOG.info("[%s] 수집 생략(--skip-collect). 글 목록만 정리합니다.", name)
-        write_rows(sheets, sheet_id, tab["sheet_id"], dates, rows, **write_common)
+        write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
         return summary
 
     # 검색 결과 판별에 쓸 글 풀: 이번 회차 밖의 글도 포함한다.
@@ -357,7 +380,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             wait = max(0.0, random.uniform(args.delay_min, args.delay_max) - elapsed)
             time.sleep(wait)
 
-    write_rows(sheets, sheet_id, tab["sheet_id"], dates, rows, **write_common)
+    write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
     LOG.info("[%s] 완료: 행 %d(새 행 %d) / 노출 %d / 미노출 %d / 오류 %d",
              name, len(rows), summary["added"], summary["ranked"], summary["미노출"], summary["오류"])
     return summary
