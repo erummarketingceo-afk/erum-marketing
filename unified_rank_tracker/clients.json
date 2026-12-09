@@ -1,0 +1,73 @@
+{
+  "clients": [
+    {
+      "key": "songharim",
+      "name": "송하림 세무사",
+      "sheet_id": "1otGtJ-yVRsfu-Vshl7qzmAHU2TXudOx0YywAi2bmTpk",
+      "renewal_day": 5
+    },
+    {
+      "key": "ibian",
+      "name": "이비안한의원",
+      "sheet_id": "1D-tgqSpAolZQHQhPewbksy8rad6jy_A9Hp_5DYR2DsA",
+      "renewal_day": 5
+    },
+    {
+      "key": "raonnuri",
+      "name": "라온누리치과",
+      "sheet_id": "1GHEC5r4h-S0hnLp3alfijh4EEFWvbGGffK5nh_8ue_c",
+      "renewal_day": 5
+    },
+    {
+      "key": "shinederma",
+      "name": "샤인더마의원",
+      "sheet_id": "1_V6CdwFGGi5ZjWkCIMhgh9GJmzOUvpgq7op-RDjd0IU",
+      "renewal_day": 10
+    },
+    {
+      "key": "aechir",
+      "name": "에시르의원",
+      "sheet_id": "1mrjYldweItDYlRnPO9pavMZ4FIr2U8N6mQiOdgm-S0c",
+      "renewal_day": 15
+    },
+    {
+      "key": "lunia",
+      "name": "루니아의원 경산점",
+      "sheet_id": "1wiz1o0HmJVYRtL1t5gZlRa-Rk5YBKuSmbba_JOR9LAk",
+      "renewal_day": 15
+    },
+    {
+      "key": "ongyeol",
+      "name": "365온결치과",
+      "sheet_id": "13-pAgJRmKXCsx9ib1KCwuTcRV0_jNKmB7X51OJp2aF0",
+      "renewal_day": 1
+    },
+    {
+      "key": "riche",
+      "name": "리체안한의원",
+      "sheet_id": "1kc8CgZDalSl1Fi8WFJm6HCYdwqN3xzyuEyDu1_rhMSY",
+      "renewal_day": 1
+    }
+  ],
+  "blog_types": {
+    "ulsanaechir": "실명블로그",
+    "365ongyeol": "실명블로그",
+    "shinederma11": "실명블로그",
+    "shinederma12": "실명블로그",
+    "365laonnuri": "실명블로그",
+    "nailchampion": "실명블로그",
+    "risfy1977": "실명블로그",
+    "ekdowna735": "실명블로그",
+    "hanisa_jysang": "실명블로그",
+    "hrhrhrhrhr09": "실명블로그",
+    "scoreii59": "실명블로그",
+    "drfenfox": "익명블로그",
+    "777maim": "익명블로그",
+    "saqina654": "익명블로그",
+    "yulya_minayeva_94": "익명블로그",
+    "daptimex12": "익명블로그"
+  },
+  "cafe_names": {
+    "cjyeonsu": "충주시닷컴"
+  }
+}

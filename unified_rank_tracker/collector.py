@@ -1,0 +1,168 @@
+"""네이버 통합검색 1페이지에서 우리 글의 노출 순위를 찾는다.
+
+에시르 트래커와 같은 기준을 쓴다.
+- 결과 카드(`.fds-ugc-ur-desk`) 1개를 순위 1개로 센다.
+  카드 안의 반복 링크나 이미지 메타데이터 JSON 주소를 세면 순위가 부풀려진다(2026-12-01 사고).
+- 우리 글은 정규화한 주소(매체, 채널, 글번호)로만 가린다.
+- 한 키워드에 우리 글이 여러 번 나오면 가장 높은 순위 하나만 쓴다.
+"""
+
+import logging
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from bs4 import BeautifulSoup
+
+from .media import MOBILE_UA, Target, parse_target, same_target
+
+LOG = logging.getLogger(__name__)
+
+HEADERS = {
+    "User-Agent": MOBILE_UA,
+    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
+}
+
+UNIFIED_CARD_SELECTOR = ".fds-ugc-ur-desk"
+BLOCK_RETRY_WAITS = (60.0, 90.0)
+BLOCK_TEXT_MARKERS = ("자동화된 요청", "접속이 일시적으로 제한")
+NETWORK_RETRY_WAITS = (10.0, 20.0)
+
+POST_HREF_RE = re.compile(r"https?://(?:m\.)?(?:blog|cafe)\.naver\.com/")
+
+
+class BlockedError(RuntimeError):
+    """네이버가 자동 요청을 막았다(403/429/차단 문구)."""
+
+
+class QueryReadError(RuntimeError):
+    """검색 결과를 읽지 못했다(구조 변경/빈 응답). 미노출로 적으면 오탐이 된다."""
+
+
+def _block_marker(text: str):
+    for marker in BLOCK_TEXT_MARKERS:
+        if marker in text:
+            return marker
+    return None
+
+
+def _fetch_html(url: str) -> str:
+    attempts = len(BLOCK_RETRY_WAITS) + 1
+    net_attempts = len(NETWORK_RETRY_WAITS) + 1
+    net_try = 0
+    while True:
+        net_try += 1
+        for attempt in range(1, attempts + 1):
+            request = urllib.request.Request(url, headers=HEADERS)
+            try:
+                with urllib.request.urlopen(request, timeout=25) as resp:
+                    text = resp.read().decode("utf-8", "ignore")
+            except urllib.error.HTTPError as exc:
+                if exc.code not in (403, 429):
+                    raise QueryReadError(f"HTTP {exc.code}: {url}") from exc
+                if attempt >= attempts:
+                    raise BlockedError(f"HTTP {exc.code} 차단: {url}") from exc
+                wait = BLOCK_RETRY_WAITS[attempt - 1]
+                LOG.warning("HTTP %s 차단(%d/%d) - %.0f초 뒤 재시도: %s",
+                            exc.code, attempt, attempts, wait, url)
+                time.sleep(wait)
+                continue
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+                if net_try >= net_attempts:
+                    raise QueryReadError(f"연결 실패: {exc}") from exc
+                wait = NETWORK_RETRY_WAITS[net_try - 1]
+                LOG.warning("연결 실패(%d/%d) - %.0f초 뒤 재시도: %s", net_try, net_attempts, wait, exc)
+                time.sleep(wait)
+                break
+
+            marker = _block_marker(text)
+            if marker is None:
+                return text
+            if attempt >= attempts:
+                raise BlockedError(f"차단 문구 감지({marker}): {url}")
+            wait = BLOCK_RETRY_WAITS[attempt - 1]
+            LOG.warning("차단 문구(%s)(%d/%d) - %.0f초 뒤 재시도: %s",
+                        marker, attempt, attempts, wait, url)
+            time.sleep(wait)
+        else:
+            raise BlockedError(f"차단 감지 후 재시도 실패: {url}")
+
+
+def _result_cards(html: str) -> list:
+    """결과 카드마다 첫 글 링크를 Target으로 돌려준다(중첩 카드는 제외)."""
+    soup = BeautifulSoup(html, "html.parser")
+    cards = soup.select(UNIFIED_CARD_SELECTOR)
+    if not cards:
+        return []
+    card_ids = {id(card) for card in cards}
+    top_level = []
+    for card in cards:
+        parent = card.parent
+        nested = False
+        while parent is not None:
+            if id(parent) in card_ids:
+                nested = True
+                break
+            parent = parent.parent
+        if not nested:
+            top_level.append(card)
+
+    targets = []
+    for card in top_level:
+        anchors = card.find_all("a", href=True)
+        candidates = []
+        for anchor in anchors:
+            if not POST_HREF_RE.match(anchor["href"]):
+                continue
+            # 카드 안에 또 다른 카드(인기글 묶음)가 있으면 그 안의 링크는 이 카드의 대표 글이 아니다.
+            parent = anchor.parent
+            inside_nested = False
+            while parent is not None and parent is not card:
+                if id(parent) in card_ids:
+                    inside_nested = True
+                    break
+                parent = parent.parent
+            candidates.append((inside_nested, anchor))
+        chosen = next((anchor for nested, anchor in candidates if not nested), None)
+        if chosen is None and candidates:
+            chosen = candidates[0][1]
+        if chosen is None:
+            continue
+        target = parse_target(chosen["href"])
+        if target.kind in ("blog", "cafe"):
+            targets.append(target)
+    return targets
+
+
+def search_url(keyword: str) -> str:
+    return "https://search.naver.com/search.naver?query=" + urllib.parse.quote(keyword)
+
+
+def ranks_from_cards(cards, our_targets: dict) -> dict:
+    """카드 순서(=순위)와 우리 글을 맞춰 본다. 우리 글은 가장 높은 순위 하나만 남긴다."""
+    best = {}
+    for rank, card_target in enumerate(cards, start=1):
+        for key, our in our_targets.items():
+            if key in best:
+                continue
+            if same_target(card_target, our):
+                best[key] = rank
+    return best
+
+
+def ranks_for_keyword(keyword: str, our_targets: dict) -> dict:
+    """키워드 1회 조회로 우리 글별 가장 높은 순위를 돌려준다.
+
+    `our_targets`는 {키: Target}. 결과에 없는 글은 결과에서 빠진다(미노출).
+    """
+    html = _fetch_html(search_url(keyword))
+    cards = _result_cards(html)
+    if not cards:
+        raise QueryReadError(f"통합검색 결과 카드를 읽지 못했습니다(응답 {len(html)}자): {keyword}")
+    return ranks_from_cards(cards, our_targets)
+
+
+def rank_label(rank) -> str:
+    return f"{rank}위" if rank else "미노출"
