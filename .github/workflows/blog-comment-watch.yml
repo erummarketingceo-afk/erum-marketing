@@ -1,0 +1,108 @@
+name: 네이버 블로그 새 댓글 텔레그램 보고
+
+# 하루 한 번(한국시간 21시) 업체 블로그 24곳의 새 댓글을 모아 '이룸 댓글 공유방'으로 보고한다.
+# 방에서 봇을 태그해 블로그를 추가/삭제하면 목록을 고쳐 커밋하고, 그 목록으로 바로 댓글 확인을 이어간다.
+
+on:
+  schedule:
+    # GitHub 크론은 정각에 밀리는 일이 잦아 세 번 걸어 두고, 이미 오늘 보고했으면 뒤 실행은 건너뛴다.
+    - cron: '0 12 * * *'   # KST 21:00
+    - cron: '27 12 * * *'  # KST 21:27 (1차가 밀렸을 때)
+    - cron: '3 13 * * *'   # KST 22:03 (2차까지 밀렸을 때)
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: '기준 기록만 다시 만들기(기존 댓글은 보고하지 않음)'
+        type: boolean
+        default: false
+      dry_run:
+        description: '텔레그램 발송 없이 로그로만 확인'
+        type: boolean
+        default: false
+      commands_only:
+        description: '텔레그램 목록 명령만 처리하고 댓글 확인은 건너뛰기'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: blog-comment-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TELEGRAM_BOT_USERNAME: erum_blog_comment_bot
+
+    steps:
+      - name: 저장소 받기
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 파이썬 준비
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 방에 온 목록 명령 처리 (추가/삭제/목록)
+        run: python -u blog_comment_watch/main.py --apply-commands
+
+      - name: 목록 변경 커밋
+        run: |
+          set -euo pipefail
+          if [[ -z "$(git status --porcelain blog_comment_watch/targets.json blog_comment_watch/state.json)" ]]; then
+            echo "바뀐 목록 없음"
+            exit 0
+          fi
+          git config user.name "이룸 댓글봇"
+          git config user.email "erum-blog-bot@users.noreply.github.com"
+          git add blog_comment_watch/targets.json blog_comment_watch/state.json
+          git commit -m "블로그 댓글 알림: 목록/기준 기록 갱신(텔레그램 명령)"
+          git push
+
+      - name: 오늘 보고를 이미 했는지 확인
+        id: today
+        run: |
+          set -euo pipefail
+          already=false
+          if [[ "${{ inputs.baseline }}" != "true" && "${{ inputs.commands_only }}" != "true" ]]; then
+            today=$(TZ=Asia/Seoul date +%F)
+            last=$(python3 -c "import json,sys;print(json.load(open('blog_comment_watch/state.json')).get('last_report_date',''))")
+            echo "오늘(KST) ${today} / 마지막 보고 ${last:-없음}"
+            if [[ "$last" == "$today" ]]; then
+              already=true
+            fi
+          fi
+          echo "already=${already}" >> "$GITHUB_OUTPUT"
+
+      - name: 댓글 확인 및 텔레그램 보고
+        if: steps.today.outputs.already != 'true'
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          BASELINE: ${{ inputs.baseline }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$DRY_RUN" == "true" ]]; then args+=(--dry-run); fi
+          if [[ "$BASELINE" == "true" ]]; then args+=(--baseline); fi
+          python -u blog_comment_watch/main.py "${args[@]}"
+
+      - name: 댓글 기록(state) 커밋
+        run: |
+          set -euo pipefail
+          if [[ -z "$(git status --porcelain blog_comment_watch/state.json)" ]]; then
+            echo "바뀐 기록 없음"
+            exit 0
+          fi
+          git config user.name "이룸 댓글봇"
+          git config user.email "erum-blog-bot@users.noreply.github.com"
+          git add blog_comment_watch/state.json
+          git commit -m "블로그 댓글 알림: 댓글 확인 기록 $(TZ=Asia/Seoul date +%F)"
+          git push
