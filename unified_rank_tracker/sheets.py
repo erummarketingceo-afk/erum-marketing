@@ -560,6 +560,8 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
     """순위 표를 다시 쓴다(키워드, 발행일, 매체 링크, 날짜별 순위).
 
     start_row는 표의 첫 데이터 행(1부터), 마지막 열은 `3 + 날짜 수`와 기존 표 마지막 열 중 넓은 쪽을 쓴다.
+    행이 늘면(새 글 자동 추가) 기존 표 아래에 행을 **끼워 넣어** 그 아래 다른 표를 덮어쓰지 않는다.
+    끼워 넣은 행은 위 행 서식을 이어받아 1~5위 초록색/미노출 회색 조건부 서식 범위에 그대로 든다.
     """
     total_rows = max(len(rows), blank_rows)
     if total_rows == 0:
@@ -584,10 +586,20 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
         values.append({"values": [{"userEnteredValue": {}} for _ in range(width)]})
 
     if dry_run:
-        LOG.info("[DRY RUN] %d행 x %d열 시트 쓰기 예정", total_rows, width)
+        LOG.info("[DRY RUN] %d행 x %d열 시트 쓰기 예정(늘어난 행 %d)",
+                 total_rows, width, max(0, total_rows - blank_rows))
         return
 
-    request = {
+    requests = []
+    grow = total_rows - blank_rows
+    if grow > 0:
+        # 표 아래에 다른 표가 있어도 밀어내지 않도록 빈 행을 끼워 넣고 그 자리에 쓴다.
+        at = start_row - 1 + max(0, blank_rows)
+        requests.append({"insertDimension": {
+            "range": {"sheetId": tab_gid, "dimension": "ROWS",
+                      "startIndex": at, "endIndex": at + grow},
+            "inheritFromBefore": True}})
+    requests.append({
         "updateCells": {
             "range": {
                 "sheetId": tab_gid,
@@ -599,7 +611,7 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
             "rows": values,
             "fields": "userEnteredValue,textFormatRuns",
         }
-    }
+    })
     center = {
         "repeatCell": {
             "range": {
@@ -614,8 +626,8 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
             "fields": "userEnteredFormat(horizontalAlignment,verticalAlignment)",
         }
     }
-    client.batch_update(sheet_id, [request, center])
-    LOG.info("시트 기록 완료: %d행 x %d열", total_rows, width)
+    client.batch_update(sheet_id, requests + [center])
+    LOG.info("시트 기록 완료: %d행 x %d열(늘어난 행 %d)", total_rows, width, max(0, grow))
 
 
 def read_archive_values(client: SheetClient, sheet_id: str) -> list:

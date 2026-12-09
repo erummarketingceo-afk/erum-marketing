@@ -178,9 +178,20 @@ class ChannelConfigTest(unittest.TestCase):
         config = info["config"]
         self.assertEqual(config["blog_types"]["drfenfox"], "익명 블로그")
         self.assertEqual(config["cafe_names"]["fncad"], "죽본맘")
-        self.assertEqual(info["blog_ids"], {"365ongyeol", "drfenfox", "daptimex12"})
-        self.assertEqual(info["cafe_ids"], {"fncad", "cjyeonsu"})
+        # 전용은 아이디만으로 우리 글, 공용은 화자/브랜드로 가른다.
+        self.assertEqual(info["blog_ids"], {"365ongyeol"})
+        self.assertEqual(info["shared_blog_ids"], {"drfenfox", "daptimex12"})
+        self.assertEqual(info["cafe_ids"], set())
+        self.assertEqual(info["shared_cafe_ids"], {"fncad", "cjyeonsu"})
         self.assertEqual(info["brands"], ["365온결", "온결치과"])
+
+    def test_no_speaker_marker_is_read(self):
+        channels = [{"kind": "블로그", "id": "drfenfox", "mode": "전용",
+                     "media": "익명 블로그", "brands": "꼼꼼한 배원장, 화자 없음"}]
+        info = channel_config(channels, {}, core_keywords=["망포"])
+        self.assertTrue(info["no_speaker"])
+        self.assertEqual(info["brands"], ["꼼꼼한 배원장"])
+        self.assertEqual(info["core_keywords"], ["망포"])
 
     def test_mixed_channel_keeps_base_class(self):
         channels = [{"kind": "블로그", "id": "365ongyeol", "mode": "전용",
@@ -193,7 +204,7 @@ class ChannelConfigTest(unittest.TestCase):
                      "media": "실명/익명 혼합", "brands": ""}]
         info = channel_config(channels, {})
         self.assertNotIn("newblog", info["config"]["blog_types"])
-        self.assertIn("newblog", info["blog_ids"])
+        self.assertIn("newblog", info["shared_blog_ids"])
 
 
 if __name__ == "__main__":

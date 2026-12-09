@@ -32,7 +32,7 @@ class ArchiveReadTest(unittest.TestCase):
         posts = read_archive_posts(values, TODAY, config=CONFIG)
         self.assertEqual([p.media for p in posts],
                          ["실명 블로그 / 365ongyeol", "익명 블로그 / drfenfox",
-                          "카페 / fncad(죽본맘)"])
+                          "카페 / 죽본맘"])
 
     def test_read_posts_with_old_layout_still_works(self):
         """C열이 링크이던 옛 시트도 읽는다(이관 전 시트 보호)."""

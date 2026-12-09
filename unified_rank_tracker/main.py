@@ -33,7 +33,7 @@ from .archive import (
     norm_keyword,
     read_archive_posts,
 )
-from .channels import channel_config
+from .channels import channel_config, master_channel_config
 from .collector import (
     BlockedError,
     QueryReadError,
@@ -47,6 +47,8 @@ from .cycle import (
     cycle_start,
     tab_title,
 )
+from .discover import discover_posts
+from .master import MASTER_SHEET_ID, MASTER_TAB, channels_from_declared, read_channels
 from .media import media_label, normalize_class, parse_target, same_media
 from .sheets import (
     SheetClient,
@@ -70,6 +72,20 @@ MAX_CONSECUTIVE_BLOCKS = 3
 def load_config(path: Path = CONFIG_PATH) -> dict:
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def load_master(sheets: SheetClient, config: dict, args=None) -> list:
+    """마스터 시트의 블로그/카페 목록. 읽지 못하면 빈 목록(시트 블록으로 대체)."""
+    if getattr(args, "no_master", False):
+        return []
+    settings = config.get("master") or {}
+    sheet_id = settings.get("sheet_id") or MASTER_SHEET_ID
+    tab = settings.get("tab") or MASTER_TAB
+    try:
+        return read_channels(sheets, sheet_id, tab, clients=config.get("clients"))
+    except Exception as exc:  # noqa: BLE001 - 마스터가 없어도 트래커는 돌아야 한다
+        LOG.warning("마스터 시트 '%s' 를 읽지 못해 시트 채널 목록으로 대체합니다: %s", tab, exc)
+        return []
 
 
 def pick_clients(config: dict, selector: str) -> list:
@@ -117,6 +133,36 @@ def merge_posts(preferred, extra) -> list:
     return result
 
 
+def add_new_posts(posts, dates, channel_info, effective, args) -> list:
+    """채널의 새 글 중 우리 글로 판별된 것을 찾아 글 목록에 더한다."""
+    if args.skip_collect:
+        return []
+    limit = getattr(args, "max_new_posts", None)
+    if limit is None:
+        limit = 20
+    if limit <= 0:
+        return []
+    known = {post.target.key for post in posts}
+    keywords = []
+    for post in posts:
+        if post.keyword and post.keyword not in keywords:
+            keywords.append(post.keyword)
+    channels = channel_info.get("channels") or []
+    if not channels:
+        return []
+    found = discover_posts(
+        channels, known, dates, keywords, effective,
+        brands=channel_info.get("brands") or (),
+        other_brands=channel_info.get("other_brands") or (),
+        no_speaker=channel_info.get("no_speaker", False),
+        core_keywords=channel_info.get("core_keywords") or (),
+        max_new=limit)
+    if found:
+        LOG.info("새 글 %d건을 찾아 순위 표에 넣습니다: %s", len(found),
+                 "; ".join(f"{post.target.owner}/{post.target.post}" for post in found[:8]))
+    return found
+
+
 def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args) -> dict:
     name = client["name"]
     sheet_id = client["sheet_id"]
@@ -148,9 +194,21 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
 
     block = find_channel_block(values, header_row)
     declared_channels = (block["channels"] if block else None) or client.get("channels") or []
-    channel_info = channel_config(declared_channels, config)
+    master_channels = load_master(sheets, config, args)
+    if master_channels:
+        channel_info = master_channel_config(master_channels, client, config)
+        LOG.info("[%s] 마스터 시트 기준 채널 %d개(전용 %d / 공용 %d), 우리 화자 %d개, 다른 업체 화자 %d개%s",
+                 name, len(channel_info["blog_ids"]) + len(channel_info["cafe_ids"])
+                 + len(channel_info["shared_blog_ids"]) + len(channel_info["shared_cafe_ids"]),
+                 len(channel_info["blog_ids"]) + len(channel_info["cafe_ids"]),
+                 len(channel_info["shared_blog_ids"]) + len(channel_info["shared_cafe_ids"]),
+                 len(channel_info["brands"]), len(channel_info["other_brands"]),
+                 " (화자 없음 인식)" if channel_info["no_speaker"] else "")
+    else:
+        channel_info = channel_config(declared_channels, config)
+        channel_info["channels"] = channels_from_declared(declared_channels)
     effective = channel_info["config"]
-    if declared_channels:
+    if not master_channels and declared_channels:
         LOG.info("[%s] 채널 목록 %d개(블로그 %d / 카페 %d), 브랜드 문구 %d개",
                  name, len(declared_channels), len(channel_info["blog_ids"]),
                  len(channel_info["cafe_ids"]), len(channel_info["brands"]))
@@ -163,10 +221,15 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         LOG.info("[%s] 발행 글 %d건(발행 시트 %d건, 회차 탭 %d건)", name, len(posts),
                  len(archive_posts), len(rank_posts))
 
-    rows = build_rows(posts, existing, dates)
+    rows = build_rows(posts, existing, dates, config=effective)
+    new_posts = add_new_posts(posts, dates, channel_info, effective, args)
+    if new_posts:
+        posts = merge_posts(posts, new_posts)
+        rows = build_rows(posts, existing, dates, config=effective)
     summary = {"client": name, "sheet_id": sheet_id, "tab": tab_title_actual,
                "cycle": f"{start.isoformat()}~{end.isoformat()}", "created": ensured["created"],
                "header_row": header_row, "rows": len(rows), "added": 0,
+               "detected": len(new_posts),
                "ranked": 0, "미노출": 0, "오류": 0, "errors": []}
     start_row = header_row + 1
     write_common = dict(blank_rows=blank_rows, dry_run=args.dry_run,
@@ -191,7 +254,6 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
 
     # 검색 결과 판별에 쓸 글 풀: 이번 회차 밖의 글도 포함한다.
     pool = {post.target.key: post for post in posts}
-
     group_keys = OrderedDict()
     for row in rows:
         group_keys.setdefault(norm_keyword(row.keyword), row.keyword)
@@ -212,8 +274,14 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         started = time.monotonic()
         try:
             entries = fetch_entries(keyword)
-            findings = detect_findings(entries, pool, channel_info["blog_ids"],
-                                       channel_info["cafe_ids"], channel_info["brands"])
+            findings = detect_findings(
+                entries, pool, channel_info["blog_ids"], channel_info["cafe_ids"],
+                channel_info["brands"],
+                shared_blog_ids=channel_info["shared_blog_ids"],
+                shared_cafe_ids=channel_info["shared_cafe_ids"],
+                other_brands=channel_info["other_brands"],
+                no_speaker=channel_info["no_speaker"],
+                core_keywords=channel_info["core_keywords"])
             # 1) 이 키워드 묶음의 행마다 오늘 순위를 적는다.
             ours_indexes = set(ours.values())
             for idx in indexes:
@@ -236,7 +304,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                 when = post.date if post is not None else day
                 claimed = None
                 for idx in unclaimed:
-                    if rows[idx].date == when and same_media(rows[idx].media, media):
+                    if rows[idx].date == when and same_media(rows[idx].media, media, effective):
                         claimed = idx
                         break
                 if claimed is not None:
@@ -306,6 +374,10 @@ def main(argv=None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-collect", action="store_true", help="순위 조회 없이 글 목록만 정리")
     parser.add_argument("--force", action="store_true", help="오늘 이미 성공한 실행이 있어도 진행")
+    parser.add_argument("--max-new-posts", type=int, default=20,
+                        help="한 업체 실행에서 새로 찾아 넣을 최대 글 수(기본 20)")
+    parser.add_argument("--no-master", action="store_true",
+                        help="마스터 시트를 읽지 않고 시트 상단 채널 목록만 쓴다")
     parser.add_argument("--workflow", default="unified-rank-tracker.yml")
     parser.add_argument("--summary-out", default=None)
     args = parser.parse_args(argv)
@@ -332,8 +404,9 @@ def main(argv=None) -> int:
         if item.get("error"):
             LOG.info("%s: 실패 - %s", item["client"], item["error"])
         else:
-            LOG.info("%s: 탭 '%s' 행 %d(새 행 %d) / 노출 %d / 미노출 %d / 오류 %d%s",
+            LOG.info("%s: 탭 '%s' 행 %d(새 행 %d, 새 글 %d) / 노출 %d / 미노출 %d / 오류 %d%s",
                      item["client"], item["tab"], item["rows"], item.get("added", 0),
+                     item.get("detected", 0),
                      item["ranked"], item["미노출"], item["오류"],
                      " (새 탭)" if item["created"] else "")
 

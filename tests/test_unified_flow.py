@@ -10,7 +10,8 @@ from unified_rank_tracker.media import parse_target
 
 CHANNELS = [
     ["블로그", "365ongyeol", "전용", "실명 블로그", "365온결, 온결치과"],
-    ["블로그", "drfenfox", "공용", "익명 블로그", ""],
+    ["블로그", "drfenfox", "전용", "익명 블로그", "꼼꼼한 배원장, 화자 없음"],
+    ["블로그", "daptimex12", "공용", "익명 블로그", ""],
     ["카페", "fncad(죽본맘)", "공용", "", ""],
     ["카페", "cjyeonsu(충주시닷컴)", "공용", "", ""],
 ]
@@ -73,7 +74,7 @@ class FakeSheets:
 
 def args(**overrides):
     base = dict(dry_run=False, skip_collect=False, limit=None,
-                delay_min=0.0, delay_max=0.0)
+                delay_min=0.0, delay_max=0.0, no_master=True, max_new_posts=0)
     base.update(overrides)
     return argparse.Namespace(**base)
 
@@ -103,7 +104,7 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(rows[0][0], "망포 임폴란트")
         self.assertEqual(rows[0][3 + DATALABELS.index("12/09")], "2위")
         # 매체 표기는 상단 채널 블록의 카페 이름을 그대로 쓴다.
-        self.assertEqual(rows[0][2], "카페 / fncad(죽본맘)")
+        self.assertEqual(rows[0][2], "카페 / 죽본맘")
 
     def test_other_keyword_post_is_added_as_row_under_keyword(self):
         data = [
@@ -126,7 +127,7 @@ class FlowTest(unittest.TestCase):
         _, rows = fake.written()
         self.assertEqual([row[0] for row in rows],
                          ["망포 임폴란트", "망포 임폴란트", "수원임플란트"])
-        self.assertEqual(rows[0][2], "카페 / fncad(죽본맘)")
+        self.assertEqual(rows[0][2], "카페 / 죽본맘")
         self.assertEqual(rows[0][3 + DATALABELS.index("12/09")], "3위")
         # 다른 키워드로 발행한 우리 글은 새 행으로 붙고, 순위가 그 행에 들어간다.
         self.assertEqual(rows[1][2], "익명 블로그 / drfenfox")
@@ -227,6 +228,48 @@ class FlowTest(unittest.TestCase):
                                               args(skip_collect=True))
         self.assertEqual(summary["rows"], 1)
         self.assertEqual(summary["ranked"], 0)
+
+    def test_shared_channel_post_is_ours_only_with_speaker(self):
+        data = [tab_row("망포 임폴란트", "12/03", "카페 / 죽본맘")]
+        fake = FakeSheets(data, links={DATA_ROW: "https://cafe.naver.com/fncad/1"})
+        ours = parse_target("https://blog.naver.com/daptimex12/501")
+        rival = parse_target("https://blog.naver.com/daptimex12/502")
+
+        def entries(keyword):
+            return [(ours, "꼼꼼한 배원장의 임플란트 안내", 1),
+                    (rival, "샤인더마 리프팅 후기", 2),
+                    (parse_target("https://blog.naver.com/365ongyeol/9"), "온결 글", 3)]
+
+        with mock.patch.object(tracker_main, "fetch_entries", side_effect=entries):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake, args())
+        _, rows = fake.written()
+        medias = [row[2] for row in rows]
+        # 공용 블로그 글이라도 우리 화자가 있으면 넣고, 다른 업체 화자면 넣지 않는다.
+        self.assertIn("익명 블로그 / daptimex12", medias)
+        self.assertNotIn("카페 / 죽본맘", medias[1:])
+        self.assertEqual(summary["added"], 2)
+
+    def test_new_post_from_blog_list_is_inserted_as_row(self):
+        from unified_rank_tracker.archive import Post
+
+        data = [tab_row("망포 임폴란트", "12/03", "카페 / 죽본맘", {"12/09": "미노출"})]
+        fake = FakeSheets(data, links={DATA_ROW: "https://cafe.naver.com/fncad/1"})
+        new_post = Post(date(2026, 12, 8), "망포역임플란트 보증 기간",
+                        parse_target("https://blog.naver.com/365ongyeol/224504484585"),
+                        "실명 블로그 / 365ongyeol", 0)
+        with mock.patch.object(tracker_main, "discover_posts", return_value=[new_post]), \
+                mock.patch.object(tracker_main, "fetch_entries", return_value=[]):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake,
+                                              args(max_new_posts=20))
+        self.assertEqual(summary["detected"], 1)
+        self.assertEqual(summary["rows"], 2)
+        # 표가 한 줄 늘면 기존 표 아래에 행을 끼워 넣고 그 자리에 쓴다(아래 표 덮어쓰기 방지).
+        self.assertIn("insertDimension", fake.requests[0])
+        insert = fake.requests[0]["insertDimension"]["range"]
+        self.assertEqual((insert["startIndex"], insert["endIndex"]),(DATA_ROW, DATA_ROW + 1))
+        _, rows = fake.written()
+        self.assertEqual([row[0] for row in rows], ["망포 임폴란트", "망포역임플란트 보증 기간"])
+        self.assertEqual(rows[1][2], "실명 블로그 / 365ongyeol")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,270 @@
+"""업체 채널의 새 글을 찾아 회차 탭에 넣을 글 목록으로 만든다.
+
+- 블로그는 네이버 글 목록 API(`PostTitleListAsync.naver`)로 최근 글을 본다(카페는 목록 API가 없어 넘긴다).
+- 이미 시트에 있는 글(같은 매체·채널·글번호)은 본문을 다시 읽지 않고 건너뛴다.
+- `전용` 채널 글은 그 업체 글로 본다. `공용` 채널 글은 제목 → (필요하면) 본문에서
+  화자/브랜드 키워드를 찾아 업체를 가른다. `화자 없음` 은 다른 업체 화자가 없고
+  핵심 키워드가 맞을 때만 그 업체 글로 본다.
+- 새 글의 핵심 키워드는 제목에서 뽑는다. 이미 쓰는 키워드가 제목에 있으면 그 키워드를 쓴다.
+"""
+
+import html
+import logging
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from datetime import date
+
+from bs4 import BeautifulSoup
+
+from .archive import Post
+from .cycle import parse_date
+from .media import Target, media_label
+
+LOG = logging.getLogger(__name__)
+
+BLOG_LIST_URL = "https://blog.naver.com/PostTitleListAsync.naver"
+MOBILE_POST_URL = "https://m.blog.naver.com/{blog_id}/{log_no}"
+
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Linux; Android 13; SM-G991N) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+    ),
+    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
+}
+
+DATE_RE = re.compile(r"(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.")
+BRACKET_RE = re.compile(r"[\[\(（【][^\]\)）】]{0,40}[\]\)）】]")
+EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
+SPLIT_RE = re.compile(r"[,，/|·?？!！\.。:：]")
+SPACE_RE = re.compile(r"\s+")
+
+LIST_RETRY_WAITS = (5.0, 15.0)
+POST_TEXT_LIMIT = 20000
+KEYWORD_LIMIT = 30
+
+
+@dataclass
+class BlogEntry:
+    blog_id: str
+    log_no: str
+    title: str
+    date: object  # date | None
+    url: str
+
+    @property
+    def target(self) -> Target:
+        return Target("blog", self.blog_id.lower(), str(self.log_no),
+                      f"https://blog.naver.com/{self.blog_id}/{self.log_no}")
+
+
+def _get(url: str, timeout: int = 20, waits=LIST_RETRY_WAITS) -> str:
+    last = None
+    for wait in (0.0,) + tuple(waits):
+        if wait:
+            time.sleep(wait)
+        try:
+            request = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(request, timeout=timeout) as resp:
+                return resp.read().decode("utf-8", "ignore")
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            last = exc
+            LOG.warning("네이버 글 목록 연결 실패(%s): %s", url, exc)
+    raise RuntimeError(f"네이버 글 목록을 읽지 못했습니다: {last}")
+
+
+def decode_title(raw) -> str:
+    """글 목록 API 제목은 URL 인코딩(`+`, `%XX`)으로 온다."""
+    text = html.unescape(str(raw or "")).strip()
+    if "%" in text or "+" in text:
+        text = urllib.parse.unquote_plus(text)
+    return html.unescape(text).strip()
+
+
+def parse_add_date(value):
+    text = str(value or "").strip()
+    match = DATE_RE.search(text)
+    if match:
+        try:
+            return date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+        except ValueError:
+            return None
+    return parse_date(text)
+
+
+def list_blog_entries(blog_id: str, count: int = 20, page: int = 1) -> list:
+    """블로그 최근 글 목록. 실패하면 빈 목록(다음 업체로 넘어간다)."""
+    query = urllib.parse.urlencode({
+        "blogId": blog_id, "countPerPage": count, "currentPage": page,
+        "_": int(time.time() * 1000),
+    })
+    try:
+        text = _get(f"{BLOG_LIST_URL}?{query}")
+    except RuntimeError as exc:
+        LOG.warning("%s 글 목록 실패: %s", blog_id, exc)
+        return []
+    text = text.replace("\\'", "'")
+    try:
+        import json
+        payload = json.loads(text)
+    except ValueError:
+        LOG.warning("%s 글 목록 응답을 해석하지 못했습니다(응답 %d자)", blog_id, len(text))
+        return []
+    if payload.get("resultCode") != "S":
+        LOG.warning("%s 글 목록 응답 이상: %s", blog_id,
+                    payload.get("resultMessage") or payload.get("resultCode"))
+        return []
+    entries = []
+    for item in payload.get("postList") or []:
+        log_no = str(item.get("logNo") or "").strip()
+        if not log_no:
+            continue
+        entries.append(BlogEntry(blog_id=blog_id, log_no=log_no,
+                                 title=decode_title(item.get("title")),
+                                 date=parse_add_date(item.get("addDate")),
+                                 url=f"https://blog.naver.com/{blog_id}/{log_no}"))
+    return entries
+
+
+def post_text(blog_id: str, log_no: str) -> str:
+    """글 본문 글자. 화자/브랜드 키워드를 찾는 데만 쓴다."""
+    try:
+        text = _get(MOBILE_POST_URL.format(blog_id=blog_id, log_no=log_no), waits=())
+    except RuntimeError as exc:
+        LOG.warning("%s/%s 본문을 읽지 못했습니다: %s", blog_id, log_no, exc)
+        return ""
+    soup = BeautifulSoup(text, "html.parser")
+    node = (soup.select_one(".se-main-container") or soup.select_one("#postViewArea")
+            or soup.select_one(".post-view") or soup.select_one("#content"))
+    body = node.get_text(" ", strip=True) if node is not None else soup.get_text(" ", strip=True)
+    return body[:POST_TEXT_LIMIT]
+
+
+def clean_title(title) -> str:
+    text = decode_title(title)
+    text = BRACKET_RE.sub(" ", text)
+    text = EMOJI_RE.sub(" ", text)
+    return SPACE_RE.sub(" ", text).strip()
+
+
+def derive_keyword(title, known_keywords=()) -> str:
+    """제목에서 핵심 키워드를 뽑는다.
+
+    1) 이미 쓰는 키워드가 제목에 들어 있으면 그중 가장 긴 것
+    2) 없으면 제목 앞 구절(쉼표·물음표·파이프 앞) 30자
+    """
+    text = clean_title(title)
+    flat = SPACE_RE.sub("", text)
+    best = ""
+    for keyword in known_keywords or ():
+        norm = SPACE_RE.sub("", str(keyword or ""))
+        if len(norm) < 2 or norm not in flat:
+            continue
+        if len(norm) > len(SPACE_RE.sub("", best)):
+            best = str(keyword).strip()
+    if best:
+        return best
+    head = SPLIT_RE.split(text)[0].strip()
+    head = SPACE_RE.sub(" ", head)
+    if len(head) > KEYWORD_LIMIT:
+        head = head[:KEYWORD_LIMIT].strip()
+    return head or text[:KEYWORD_LIMIT]
+
+
+def _flat(text) -> str:
+    return SPACE_RE.sub("", str(text or ""))
+
+
+def _hits(text_flat: str, phrases) -> list:
+    return [phrase for phrase in phrases or ()
+            if len(_flat(phrase)) >= 2 and _flat(phrase) in text_flat]
+
+
+def classify(entry, is_exclusive: bool, brands, other_brands, no_speaker, core_keywords,
+             fetch_body=True, body_fetcher=None):
+    """이 글이 그 업체 글인지 가른다. 돌려주는 값: (우리 글인가, 판단 이유, 본문)"""
+    own = _hits(_flat(entry.title), brands)
+    if own:
+        return True, f"제목 화자({own[0]})", ""
+    if is_exclusive:
+        return True, "전용 채널", ""
+    others = _hits(_flat(entry.title), other_brands)
+    if others:
+        return False, f"다른 업체 화자({others[0]})", ""
+    body = (body_fetcher or post_text)(entry.blog_id, entry.log_no) if fetch_body else ""
+    if body:
+        body_flat = _flat(body)
+        own = _hits(body_flat, brands)
+        if own:
+            return True, f"본문 화자({own[0]})", body
+        others = _hits(body_flat, other_brands)
+        if others:
+            return False, f"다른 업체 화자({others[0]})", body
+        if no_speaker and _hits(body_flat, core_keywords):
+            return True, "화자 없음(핵심 키워드)", body
+        return False, "화자 없음·키워드 불일치", body
+    if no_speaker and _hits(_flat(entry.title), core_keywords):
+        return True, "화자 없음(제목 키워드)", body
+    return False, "판별 근거 없음", body
+
+
+def discover_posts(channels, known_keys, dates, known_keywords, config,
+                   brands=(), other_brands=(), no_speaker=False, core_keywords=(),
+                   max_per_channel: int = 10, max_body: int = 30,
+                   max_new: int = 20, list_count: int = 20, fetcher=None,
+                   body_fetcher=None) -> list:
+    """채널들의 최근 글 중 시트에 없는 우리 글을 Post 목록으로 돌려준다.
+
+    `channels` 는 master.Channel 목록(전용 + 공용). 블로그만 본다(카페는 목록 API가 없다).
+    """
+    if not dates:
+        return []
+    start, end = dates[0], dates[-1]
+    fetcher = fetcher or list_blog_entries
+    known = set(known_keys or ())
+    found = []
+    bodies = 0
+    for channel in channels:
+        if channel.kind != "blog":
+            continue
+        entries = fetcher(channel.owner, count=list_count)
+        usable = []
+        for entry in entries:
+            if entry.date is None or not (start <= entry.date <= end):
+                continue
+            if entry.target.key in known:
+                continue
+            usable.append(entry)
+        usable = usable[:max_per_channel]
+        added = 0
+        for entry in usable:
+            if len(found) >= max_new:
+                LOG.info("새 글 %d건을 채워 더 찾지 않습니다.", max_new)
+                return found
+            # 전용 채널은 채널만으로 우리 글이고, 공용 채널만 본문을 읽어 화자를 본다.
+            want_body = channel.is_shared and bodies < max_body
+            ours, reason, body = classify(
+                entry, is_exclusive=not channel.is_shared, brands=brands,
+                other_brands=other_brands, no_speaker=no_speaker,
+                core_keywords=core_keywords, fetch_body=want_body,
+                body_fetcher=body_fetcher)
+            if body:
+                bodies += 1
+            if not ours:
+                LOG.info("[새 글] %s 건너뜀(%s): %s", channel.channel_id(), reason, entry.title[:40])
+                continue
+            keyword = derive_keyword(entry.title, known_keywords)
+            target = entry.target
+            found.append(Post(entry.date, keyword, target,
+                              media_label(target, config), 0))
+            known.add(target.key)
+            added += 1
+            LOG.info("[새 글] %s %s %s → 키워드 '%s' (%s)",
+                     channel.channel_id(), entry.date.isoformat(), entry.log_no, keyword, reason)
+        if added:
+            LOG.info("%s 새 글 %d건 추가", channel.channel_id(), added)
+    return found

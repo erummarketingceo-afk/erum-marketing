@@ -56,13 +56,17 @@ class MediaTest(unittest.TestCase):
         self.assertEqual(media_label(parse_target("https://blog.naver.com/newblog/1"), CONFIG),
                          "블로그 / newblog")
 
-    def test_cafe_label_puts_name_in_parentheses(self):
+    def test_cafe_label_uses_korean_cafe_name(self):
+        # C열은 `실명 카페 / 죽본맘`처럼 슬래시 뒤에 카페 한글 이름을 쓴다(아이디 아님).
         self.assertEqual(media_label(parse_target("https://cafe.naver.com/cjyeonsu/1"), CONFIG),
-                         "카페 / cjyeonsu(충주시닷컴)")
+                         "카페 / 충주시닷컴")
         self.assertEqual(media_label(parse_target("https://cafe.naver.com/fncad/1"), CONFIG),
-                         "카페 / fncad(죽본맘)")
+                         "카페 / 죽본맘")
         self.assertEqual(media_label(parse_target("https://cafe.naver.com/rapiesta/1"), CONFIG),
                          "카페 / rapiesta")
+        self.assertEqual(media_label(parse_target("https://cafe.naver.com/fncad/1"), CONFIG,
+                                     "익명 카페"),
+                         "익명 카페 / 죽본맘")
 
     def test_declared_class_is_read_first(self):
         target = parse_target("https://blog.naver.com/365ongyeol/1")
@@ -83,7 +87,7 @@ class MediaTest(unittest.TestCase):
 
     def test_channel_label_for_cafe_with_paren_id(self):
         self.assertEqual(channel_label(parse_target("https://cafe.naver.com/fncad/1"), CONFIG),
-                         "fncad(죽본맘)")
+                         "죽본맘")
 
     def test_media_keys_tolerate_label_changes(self):
         self.assertTrue(same_media("실명블로그 / 365ongyeol", "실명 블로그 / 365ongyeol"))
@@ -91,6 +95,14 @@ class MediaTest(unittest.TestCase):
         self.assertTrue(same_media("카페 / 충주시닷컴", "카페 / cjyeonsu(충주시닷컴)"))
         self.assertFalse(same_media("실명 블로그 / 365ongyeol", "익명 블로그 / drfenfox"))
         self.assertTrue({"fncad", "죽본맘"} <= media_keys("카페 / fncad(죽본맘)"))
+
+    def test_same_media_maps_cafe_id_and_name(self):
+        """`카페 / fncad` → `카페 / 죽본맘` 로 표기가 바뀌어도 같은 채널로 본다."""
+        self.assertTrue(same_media("카페 / fncad", "카페 / 죽본맘", CONFIG))
+        self.assertTrue(same_media("카페 / fncad(죽본맘)", "카페 / 죽본맘", CONFIG))
+        self.assertTrue(same_media("카페 / 충주시닷컴", "카페 / cjyeonsu", CONFIG))
+        self.assertFalse(same_media("카페 / 죽본맘", "카페 / 충주시닷컴", CONFIG))
+        self.assertTrue({"카페/죽본맘", "fncad", "죽본맘"} <= media_keys("카페 / 죽본맘", CONFIG))
 
     def test_unknown_link_is_other(self):
         self.assertEqual(parse_target("https://example.com/x").kind, "other")

@@ -114,15 +114,15 @@ def group_posts(posts) -> "OrderedDict[str, list]":
     return groups
 
 
-def _pick_match(candidates, post):
+def _pick_match(candidates, post, config=None):
     """기존 행 후보에서 이 글의 지난 순위를 이어받을 행의 위치를 고른다."""
     # 1) 매체 표기가 같고 발행일도 같은 행
     for idx, (_, candidate) in enumerate(candidates):
-        if same_media(candidate.media, post.media) and candidate.date == post.date:
+        if same_media(candidate.media, post.media, config) and candidate.date == post.date:
             return idx
     # 2) 매체 표기가 같은 행(표기 규칙이 바뀌어도 여기서 이어진다)
     for idx, (_, candidate) in enumerate(candidates):
-        if same_media(candidate.media, post.media):
+        if same_media(candidate.media, post.media, config):
             return idx
     # 3) 발행일이 같은 행이 하나뿐이면 매체 표기가 달라도 이어받는다
     same_date = [idx for idx, (_, candidate) in enumerate(candidates) if candidate.date == post.date]
@@ -135,7 +135,7 @@ def has_rank(row) -> bool:
     return any(str(value).strip() for value in (row.ranks or {}).values())
 
 
-def build_rows(posts, existing_rows, dates, carry_over: bool = True) -> list:
+def build_rows(posts, existing_rows, dates, carry_over: bool = True, config=None) -> list:
     """회차 글 목록을 정렬된 행으로 만들고, 기존 순위를 짝지어 살린다."""
     allowed = set(dates)
     groups = group_posts([p for p in posts if p.date in allowed])
@@ -151,7 +151,7 @@ def build_rows(posts, existing_rows, dates, carry_over: bool = True) -> list:
         representative = items[0].keyword
         for post in items:
             candidates = pool.get(norm_keyword(post.keyword)) or []
-            position = _pick_match(candidates, post)
+            position = _pick_match(candidates, post, config)
             match = None
             if position is not None:
                 order, match = candidates.pop(position)

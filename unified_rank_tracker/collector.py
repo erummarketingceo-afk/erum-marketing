@@ -199,23 +199,44 @@ def _brand_hit(text: str, brands) -> bool:
         return False
     for phrase in brands or ():
         cleaned = re.sub(r"\s+", "", str(phrase or ""))
-        if cleaned and cleaned in flat:
+        if len(cleaned) >= 2 and cleaned in flat:
             return True
     return False
 
 
-def detect_findings(entries, posts_by_key: dict, blog_ids=(), cafe_ids=(), brands=()) -> "OrderedDict":
+def _brand_phrase(text: str, brands):
+    """글자에 걸린 첫 화자/브랜드 문구(없으면 빈 문자열)."""
+    flat = re.sub(r"\s+", "", text or "")
+    for phrase in brands or ():
+        cleaned = re.sub(r"\s+", "", str(phrase or ""))
+        if len(cleaned) >= 2 and cleaned in flat:
+            return str(phrase)
+    return ""
+
+
+def detect_findings(entries, posts_by_key: dict, blog_ids=(), cafe_ids=(), brands=(),
+                    shared_blog_ids=(), shared_cafe_ids=(), other_brands=(),
+                    no_speaker: bool = False, core_keywords=()) -> "OrderedDict":
     """검색 결과에서 우리 글을 전부 찾는다.
+
+    - `blog_ids`/`cafe_ids`: 그 업체 전용 채널. 아이디만 맞으면 우리 글.
+    - `shared_blog_ids`/`shared_cafe_ids`: 여러 업체가 쓰는 공용 채널. 카드 글자에
+      그 업체 화자/브랜드가 있을 때만 우리 글(다른 업체 화자가 보이면 남의 글).
+    - `화자 없음`: 다른 업체 화자가 없고 핵심 키워드가 맞으면 우리 글.
 
     글마다 가장 높은 순위만 남기고, 왜 우리 글이라고 판단했는지(reason)를 함께 남긴다.
     """
     blog_ids = {str(value).lower() for value in blog_ids or ()}
     cafe_ids = {str(value).lower() for value in cafe_ids or ()}
+    shared_blog = {str(value).lower() for value in shared_blog_ids or ()}
+    shared_cafe = {str(value).lower() for value in shared_cafe_ids or ()}
     findings = OrderedDict()
     for target, text, rank in entries:
         key = target.key
         if key in findings:
             continue
+        shared = ((target.kind == "blog" and target.owner in shared_blog)
+                  or (target.kind == "cafe" and target.owner in shared_cafe))
         post = posts_by_key.get(key)
         if post is not None:
             reason = "pool"
@@ -223,8 +244,14 @@ def detect_findings(entries, posts_by_key: dict, blog_ids=(), cafe_ids=(), brand
             reason = "blog"
         elif target.kind == "cafe" and target.owner in cafe_ids:
             reason = "cafe"
-        elif target.kind in ("blog", "cafe") and _brand_hit(text, brands):
+        elif target.kind not in ("blog", "cafe"):
+            continue
+        elif _brand_hit(text, brands):
             reason = "brand"
+        elif _brand_hit(text, other_brands):
+            continue  # 공용 채널에 다른 업체 화자로 올린 글
+        elif shared and no_speaker and _brand_hit(text, core_keywords):
+            reason = "nospeaker"
         else:
             continue
         findings[key] = Finding(target, rank, post, reason)

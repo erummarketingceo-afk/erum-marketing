@@ -126,10 +126,11 @@ def format_requests(sheet_gid: int, positions: dict, width: int) -> list:
                                "cell": {"userEnteredFormat": cell_format},
                                "fields": ",".join(fields)}}
 
-    requests.append(merge(1, 5))
+    # 고정 열(0~2)과 고정되지 않은 열을 넘나들며 병합할 수 없어 제목은 A~C에서만 병합한다.
+    requests.append(merge(1, 3))
     requests.append(style(1, 5, TITLE_BG, 11))
     requests.append(style(2, 5, HEADER_BG, border=True))
-    requests.append(merge(positions["rank_title_row"], min(width, 8)))
+    requests.append(merge(positions["rank_title_row"], 3))
     requests.append(style(positions["rank_title_row"], min(width, 8), TITLE_BG, 11))
     requests.append(style(header_row, width, HEADER_BG, border=True))
 

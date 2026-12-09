@@ -166,7 +166,8 @@ class WriteRowsTest(unittest.TestCase):
         fake = FakeSheets()
         rows = [Row("오산치과", date(2026, 12, 1), "카페 / fncad(죽본맘)", "", {})]
         write_rows(fake, "s", 11, [date(2026, 12, 1)], rows, start_row=10)
-        cell = fake.requests[0]["updateCells"]["rows"][0]["values"][2]
+        request = next(r["updateCells"] for r in fake.requests if "updateCells" in r)
+        cell = request["rows"][0]["values"][2]
         self.assertNotIn("textFormatRuns", cell)
 
 

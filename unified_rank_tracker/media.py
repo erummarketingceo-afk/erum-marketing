@@ -174,10 +174,14 @@ def normalize_class(value) -> str:
 
 
 def channel_label(target: Target, config: dict) -> str:
-    """매체 칸에서 구분 뒤에 붙는 채널 표기. 카페는 `fncad(죽본맘)`처럼 이름을 괄호로 붙인다."""
+    """매체 칸에서 구분 뒤에 붙는 채널 표기.
+
+    블로그는 아이디, 카페는 한글 카페 이름(`죽본맘`, `충주시닷컴`)을 쓴다.
+    카페 이름을 모르면 아이디를 그대로 쓴다.
+    """
     if target.kind == "cafe":
         name = (config.get("cafe_names") or {}).get(target.owner)
-        return f"{target.owner}({name})" if name else target.owner
+        return name or target.owner
     if target.kind == "blog":
         return target.owner
     host = urllib.parse.urlparse(target.url).netloc or target.owner
@@ -206,10 +210,25 @@ def media_label(target: Target, config: dict, declared=None) -> str:
     return f"기타 / {channel}" if channel else "기타"
 
 
-def media_keys(label: str) -> set:
+def _cafe_aliases(value: str, config) -> set:
+    """카페 아이디와 한글 이름을 서로 바꿔 볼 수 있게 별칭을 만든다.
+
+    표기 규칙이 `카페 / fncad` → `카페 / 죽본맘` 으로 바뀌어도 지난 순위를 이어받도록
+    아이디와 이름을 같은 키로 본다.
+    """
+    names = (config or {}).get("cafe_names") or {}
+    wanted = re.sub(r"\s+", "", str(value or "")).lower()
+    for owner, name in names.items():
+        pair = {str(owner).lower(), re.sub(r"\s+", "", str(name or "")).lower()}
+        if wanted in pair:
+            return pair
+    return set()
+
+
+def media_keys(label: str, config: dict | None = None) -> set:
     """매체 표기를 비교용 키 집합으로 바꾼다.
 
-    표기 규칙이 바뀌어도(실명블로그/실명 블로그, 카페 이름 괄호 추가) 지난 순위를
+    표기 규칙이 바뀌어도(실명블로그/실명 블로그, 카페 이름 괄호 추가·한글 이름만) 지난 순위를
     이어받도록, 띄어쓰기를 지운 원문과 구분/채널/카페 이름을 모두 넣는다.
     """
     text = re.sub(r"\s+", "", str(label or ""))
@@ -225,8 +244,10 @@ def media_keys(label: str) -> set:
             keys.update({kind + "/" + owner, kind + "/" + name, owner, name})
         else:
             keys.add(channel)
+            for alias in _cafe_aliases(channel, config):
+                keys.update({kind + "/" + alias, alias})
     return keys
 
 
-def same_media(left: str, right: str) -> bool:
-    return bool(media_keys(left) & media_keys(right))
+def same_media(left: str, right: str, config: dict | None = None) -> bool:
+    return bool(media_keys(left, config) & media_keys(right, config))
