@@ -130,14 +130,14 @@ def _result_cards(html: str) -> list:
                     break
                 parent = parent.parent
             candidates.append((inside_nested, anchor))
-        chosen = next((anchor for nested, anchor in candidates if not nested), None)
-        if chosen is None and candidates:
-            chosen = candidates[0][1]
-        if chosen is None:
-            continue
-        target = parse_target(chosen["href"])
-        if target.kind in ("blog", "cafe"):
-            targets.append(target)
+        # 블로그 홈(프로필) 링크가 먼저 나오므로, 글 주소가 되는 링크를 찾을 때까지 본다.
+        ordered = [anchor for nested, anchor in candidates if not nested]
+        ordered += [anchor for nested, anchor in candidates if nested]
+        for anchor in ordered:
+            target = parse_target(anchor["href"])
+            if target.kind in ("blog", "cafe"):
+                targets.append(target)
+                break
     return targets
 
 

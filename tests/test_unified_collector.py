@@ -46,6 +46,17 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(ranks["blog"], 3)
         self.assertNotIn("missing", ranks)
 
+    def test_profile_link_before_post_link_is_skipped(self):
+        html = """
+        <div class="fds-ugc-ur-desk">
+          <a href="https://blog.naver.com/ourblog">블로그 홈</a>
+          <a href="https://blog.naver.com/ourblog/224500000001">우리 글</a>
+        </div>
+        """
+        cards = _result_cards(html)
+        self.assertEqual([(c.kind, c.owner, c.post) for c in cards],
+                         [("blog", "ourblog", "224500000001")])
+
     def test_highest_rank_wins_when_post_appears_twice(self):
         cards = [
             parse_target("https://blog.naver.com/365ongyeol/1"),
