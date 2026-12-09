@@ -1,0 +1,220 @@
+"""네이버 블로그 글 목록과 댓글을 공개 엔드포인트로 읽는 모듈."""
+
+from __future__ import annotations
+
+import json
+import logging
+import random
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+LOG = logging.getLogger(__name__)
+
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
+}
+
+BLOG_NO_RE = re.compile(r"blogNo\s*=\s*'?(\d+)'?")
+JSONP_RE = re.compile(r"^[^(]*\((.*)\)\s*;?\s*$", re.S)
+
+
+class ScoutError(RuntimeError):
+    """블로그 조회 실패. '새 댓글 없음'과 구분해 보고하기 위해 따로 만든다."""
+
+
+def _sleep(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def _http_get(url: str, referer: str | None = None, retries: int = 3) -> str:
+    last_error: Exception | None = None
+    for attempt in range(retries):
+        req = urllib.request.Request(url, headers=HEADERS)
+        if referer:
+            req.add_header("Referer", referer)
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                raw = resp.read()
+                charset = resp.headers.get_content_charset() or "utf-8"
+                return raw.decode(charset, errors="replace")
+        except urllib.error.HTTPError as exc:
+            last_error = exc
+            if exc.code in (429, 500, 502, 503, 504) and attempt < retries - 1:
+                wait = 4 * (attempt + 1) + random.random()
+                LOG.warning("HTTP %s %s -> %.0f초 뒤 재시도", exc.code, url, wait)
+                _sleep(wait)
+                continue
+            raise ScoutError(f"HTTP {exc.code}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_error = exc
+            if attempt < retries - 1:
+                wait = 4 * (attempt + 1) + random.random()
+                LOG.warning("접속 실패 %s (%s) -> %.0f초 뒤 재시도", url, exc, wait)
+                _sleep(wait)
+                continue
+            raise ScoutError(f"접속 실패: {exc}") from exc
+    raise ScoutError(f"접속 실패: {last_error}")
+
+
+def _strip_jsonp(text: str) -> str:
+    text = text.strip()
+    if text.startswith("{"):
+        return text
+    m = JSONP_RE.match(text)
+    if not m:
+        raise ScoutError("JSONP 형식이 아님")
+    return m.group(1)
+
+
+def get_blog_no(blog_id: str) -> str:
+    """블로그 아이디로 blogNo(숫자)를 구한다."""
+    url = (
+        "https://blog.naver.com/PostList.naver"
+        f"?blogId={urllib.parse.quote(blog_id)}&widgetTypeCall=true"
+    )
+    html = _http_get(url)
+    m = BLOG_NO_RE.search(html)
+    if not m:
+        if "존재하지 않는" in html or "블ログ" in html:
+            raise ScoutError("블로그 없음/비공개")
+        raise ScoutError("blogNo를 찾지 못함")
+    return m.group(1)
+
+
+def get_posts(blog_id: str, count_per_page: int = 30, page: int = 1) -> dict:
+    """최근 글 목록. commentCount, addDate 포함."""
+    url = (
+        "https://blog.naver.com/PostTitleListAsync.naver"
+        f"?blogId={urllib.parse.quote(blog_id)}"
+        f"&countPerPage={count_per_page}&currentPage={page}"
+        f"&_={int(time.time() * 1000)}"
+    )
+    text = _http_get(url)
+    # 네이버 응답의 pagingHtml 안에 \' (잘못된 이스케이프)가 섞여 와 그대로는 JSON 이 아니다.
+    text = text.replace("\\'", "'")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ScoutError(f"글 목록 응답 해석 실패({len(text)}자): {text[:120]!r}") from exc
+    if data.get("resultCode") != "S":
+        raise ScoutError(f"글 목록 응답 이상: {data.get('resultMessage') or data.get('resultCode')}")
+    return {
+        "blog_no": (data.get("blog") or {}).get("blogNo", ""),
+        "total_count": int(data.get("totalCount") or 0),
+        "posts": data.get("postList") or [],
+    }
+
+
+def _comment_url(blog_no: str, log_no: str, page: int, page_size: int = 50) -> str:
+    object_id = f"{blog_no}_201_{log_no}"
+    query = urllib.parse.urlencode(
+        {
+            "ticket": "blog",
+            "templateId": "default",
+            "pool": "blogid",
+            "lang": "ko",
+            "country": "KR",
+            "objectId": object_id,
+            "pageSize": page_size,
+            "indexSize": 10,
+            "page": page,
+            "sort": "NEW",
+            "_callback": "cb",
+            "_": int(time.time() * 1000),
+        }
+    )
+    return f"https://apis.naver.com/commentBox/cbox/web_naver_list_jsonp.json?{query}"
+
+
+def get_comments_page(blog_id: str, blog_no: str, log_no: str, page: int = 1) -> dict:
+    """댓글 한 페이지. 최신 댓글이 앞에 온다."""
+    url = _comment_url(blog_no, log_no, page)
+    referer = f"https://blog.naver.com/{blog_id}/{log_no}"
+    text = _http_get(url, referer=referer)
+    try:
+        data = json.loads(_strip_jsonp(text))
+    except json.JSONDecodeError as exc:
+        raise ScoutError("댓글 응답 해석 실패") from exc
+    if not data.get("success"):
+        raise ScoutError(f"댓글 응답 오류: {data.get('message') or data.get('code')}")
+    result = data.get("result") or {}
+    model = result.get("pageModel") or {}
+    return {
+        "comments": result.get("commentList") or [],
+        "total_pages": int(model.get("totalPages") or 1),
+    }
+
+
+def get_new_comments(
+    blog_id: str,
+    blog_no: str,
+    log_no: str,
+    last_comment_no: int | None,
+    max_pages: int = 6,
+) -> list[dict]:
+    """기준 댓글 번호 이후에 달린 댓글을 최신순으로 모은다.
+
+    last_comment_no 가 None 이면 (처음 보는 글) 최신 댓글 한 개만 확인한다.
+    """
+    collected: list[dict] = []
+    for page in range(1, max_pages + 1):
+        page_data = get_comments_page(blog_id, blog_no, log_no, page)
+        comments = page_data["comments"]
+        if not comments:
+            break
+
+        reached_old = False
+        for c in comments:
+            try:
+                no = int(c.get("commentNo") or 0)
+            except (TypeError, ValueError):
+                continue
+            if last_comment_no is None:
+                reached_old = True  # 처음 보는 글: 번호만 기록하고 보고하지 않는다
+                break
+            if no <= last_comment_no:
+                reached_old = True
+                break
+            collected.append(
+                {
+                    "comment_no": no,
+                    "secret": bool(c.get("secret")),
+                    "contents": c.get("contents") or "",
+                    "reply_level": int(c.get("replyLevel") or 1),
+                    "reg_time": c.get("regTime") or "",
+                    "deleted": bool(c.get("deleted")),
+                    "visible": c.get("visible", True),
+                }
+            )
+        if reached_old:
+            break
+        if page >= page_data["total_pages"]:
+            break
+    return collected
+
+
+def ordered_comments(comments: list[dict]) -> list[dict]:
+    """오래된 것부터 보이도록 뒤집는다(최신순으로 받았으므로)."""
+    return list(reversed(comments))
+
+
+def top_comment_no(blog_id: str, blog_no: str, log_no: str) -> int | None:
+    """글의 가장 최신 댓글 번호(기준 기록용)."""
+    page_data = get_comments_page(blog_id, blog_no, log_no, 1)
+    best: int | None = None
+    for c in page_data["comments"]:
+        try:
+            no = int(c.get("commentNo") or 0)
+        except (TypeError, ValueError):
+            continue
+        if best is None or no > best:
+            best = no
+    return best
