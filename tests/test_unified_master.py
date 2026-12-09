@@ -142,6 +142,24 @@ class AttributeTest(unittest.TestCase):
         attribute(channels, [{"key": "aechir", "name": "에시르의원", "brands": ["에시르"]}])
         self.assertEqual(channels[0].client, "aechir")
 
+    def test_confirmed_channel_ids_are_used(self):
+        """화자만으로 업체를 알 수 없어 경욱 님이 알려 준 5개 채널 매핑."""
+        import json
+        from pathlib import Path
+
+        config = json.loads((Path(__file__).resolve().parents[1]
+                             / "unified_rank_tracker" / "clients.json").read_text(encoding="utf-8"))
+        by_key = {client["key"]: client for client in config["clients"]}
+        expected = {"nailchampion": "ibian", "777maim": "ibian",
+                    "yulya_minayeva_94": "ibian", "saqina654": "raonnuri",
+                    "hanisa_jysang": "riche"}
+        for owner, key in expected.items():
+            self.assertIn(owner, by_key[key]["channel_ids"], f"{owner} → {key}")
+        channels = [Channel(owner=owner, kind="blog", mode="전용", brands=[])
+                    for owner in expected]
+        attribute(channels, config["clients"])
+        self.assertEqual({channel.owner: channel.client for channel in channels}, expected)
+
 
 if __name__ == "__main__":
     unittest.main()

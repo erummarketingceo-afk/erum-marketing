@@ -17,14 +17,16 @@
       "name": "이비안한의원",
       "sheet_id": "1D-tgqSpAolZQHQhPewbksy8rad6jy_A9Hp_5DYR2DsA",
       "renewal_day": 5,
-      "brands": ["이비안"]
+      "brands": ["이비안", "유쾌한 한의사", "민예은"],
+      "channel_ids": ["nailchampion", "777maim", "yulya_minayeva_94"]
     },
     {
       "key": "raonnuri",
       "name": "라온누리치과",
       "sheet_id": "1GHEC5r4h-S0hnLp3alfijh4EEFWvbGGffK5nh_8ue_c",
       "renewal_day": 5,
-      "brands": ["라온누리"],
+      "brands": ["라온누리", "정직한 의사"],
+      "channel_ids": ["saqina654"],
       "core_keywords": ["치과", "임플란트"]
     },
     {
@@ -69,7 +71,8 @@
       "name": "리체안한의원",
       "sheet_id": "1kc8CgZDalSl1Fi8WFJm6HCYdwqN3xzyuEyDu1_rhMSY",
       "renewal_day": 1,
-      "brands": ["리체안"]
+      "brands": ["리체안", "상원장"],
+      "channel_ids": ["hanisa_jysang"]
     }
   ],
   "blog_types": {
