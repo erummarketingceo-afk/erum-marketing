@@ -213,11 +213,11 @@ def main(argv=None) -> int:
     for client in clients:
         try:
             summaries.append(run_client(client, config, day, sheets, args))
-        except SheetsError as exc:
+        except Exception as exc:  # noqa: BLE001 - 한 업체가 실패해도 나머지는 계속 돈다
             failures += 1
-            LOG.error("[%s] 시트 작업 실패: %s", client["name"], exc)
+            LOG.exception("[%s] 작업 실패: %s", client["name"], exc)
             summaries.append({"client": client["name"], "sheet_id": client["sheet_id"],
-                              "error": str(exc)})
+                              "error": f"{type(exc).__name__}: {exc}"})
 
     LOG.info("=" * 70)
     for item in summaries:

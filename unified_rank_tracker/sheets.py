@@ -63,13 +63,39 @@ class SheetClient:
         return "gog"
 
     # ------------------------------------------------------------- 공통
+    def _google_call(self, fn, what: str):
+        """구글 API 호출. 끊김/5xx는 잠깐 쉬고 다시 보낸다(BrokenPipe 등)."""
+        waits = (0.0, 5.0, 15.0, 30.0)
+        last = None
+        for wait in waits:
+            if wait:
+                time.sleep(wait)
+            try:
+                return fn()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError,
+                    TimeoutError, OSError) as exc:
+                last = exc
+                LOG.warning("%s 호출이 끊겨 다시 시도합니다: %s", what, exc)
+            except Exception as exc:  # noqa: BLE001 - 5xx만 재시도하고 나머지는 올린다
+                status = getattr(getattr(exc, "resp", None), "status", None)
+                try:
+                    status = int(status)
+                except (TypeError, ValueError):
+                    status = None
+                if status is None or status < 500:
+                    raise
+                last = exc
+                LOG.warning("%s 서버 오류(%s). 다시 시도합니다: %s", what, status, exc)
+        raise SheetsError(f"{what} 실패(재시도 후): {last}")
     def metadata(self, sheet_id: str) -> dict:
         key = ("meta", sheet_id)
         if key in self._cache:
             return self._cache[key]
         if self.backend == "google":
-            result = _norm_metadata(self._google().spreadsheets().get(
-                spreadsheetId=sheet_id, fields="properties,sheets.properties").execute())
+            result = _norm_metadata(self._google_call(
+                lambda: self._google().spreadsheets().get(
+                    spreadsheetId=sheet_id, fields="properties,sheets.properties").execute(),
+                "시트 정보"))
         else:
             result = _norm_metadata(self._gog(["sheets", "metadata", sheet_id]))
         self._cache[key] = result
@@ -80,8 +106,10 @@ class SheetClient:
         if key in self._cache:
             return self._cache[key]
         if self.backend == "google":
-            resp = self._google().spreadsheets().values().get(
-                spreadsheetId=sheet_id, range=a1, valueRenderOption=render).execute()
+            resp = self._google_call(
+                lambda: self._google().spreadsheets().values().get(
+                    spreadsheetId=sheet_id, range=a1, valueRenderOption=render).execute(),
+                "시트 읽기")
             result = resp.get("values", [])
         else:
             args = ["sheets", "get", sheet_id, a1]
@@ -97,8 +125,10 @@ class SheetClient:
             return {}
         self.clear_cache()  # 쓰기 뒤에는 다시 읽어야 한다(탭 복제 등).
         if self.backend == "google":
-            return self._google().spreadsheets().batchUpdate(
-                spreadsheetId=sheet_id, body={"requests": requests}).execute()
+            return self._google_call(
+                lambda: self._google().spreadsheets().batchUpdate(
+                    spreadsheetId=sheet_id, body={"requests": requests}).execute(),
+                "시트 쓰기")
         # gog는 작업공간 기준 상대 경로만 받으므로 작업공간 안에 임시 파일을 만든다.
         root = os.environ.get("WORKSPACE_ROOT") or "/workspace"
         folder = os.path.join(root, "tmp") if os.path.isdir(os.path.join(root, "tmp")) else root
