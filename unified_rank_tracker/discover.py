@@ -15,6 +15,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import copy
 from dataclasses import dataclass
 from datetime import date
 
@@ -46,6 +47,10 @@ SPACE_RE = re.compile(r"\s+")
 LIST_RETRY_WAITS = (5.0, 15.0)
 POST_TEXT_LIMIT = 20000
 KEYWORD_LIMIT = 30
+
+# 8개 업체를 한 번에 돌 때 공용 블로그를 업체마다 다시 읽지 않도록 실행 안에서만 캐시한다.
+_LIST_CACHE = {}
+_BODY_CACHE = {}
 
 
 @dataclass
@@ -144,6 +149,26 @@ def post_text(blog_id: str, log_no: str) -> str:
     return body[:POST_TEXT_LIMIT]
 
 
+def cached_blog_entries(blog_id: str, count: int = 20, page: int = 1) -> list:
+    """같은 실행에서 같은 블로그를 여러 업체가 봐도 네이버는 한 번만 부른다."""
+    key = (str(blog_id).lower(), count, page)
+    if key not in _LIST_CACHE:
+        _LIST_CACHE[key] = list_blog_entries(blog_id, count, page)
+    return copy.deepcopy(_LIST_CACHE[key])
+
+
+def cached_post_text(blog_id: str, log_no: str) -> str:
+    key = (str(blog_id).lower(), str(log_no))
+    if key not in _BODY_CACHE:
+        _BODY_CACHE[key] = post_text(blog_id, log_no)
+    return _BODY_CACHE[key]
+
+
+def clear_cache() -> None:
+    _LIST_CACHE.clear()
+    _BODY_CACHE.clear()
+
+
 def clean_title(title) -> str:
     text = decode_title(title)
     text = BRACKET_RE.sub(" ", text)
@@ -195,7 +220,7 @@ def classify(entry, is_exclusive: bool, brands, other_brands, no_speaker, core_k
     others = _hits(_flat(entry.title), other_brands)
     if others:
         return False, f"다른 업체 화자({others[0]})", ""
-    body = (body_fetcher or post_text)(entry.blog_id, entry.log_no) if fetch_body else ""
+    body = (body_fetcher or cached_post_text)(entry.blog_id, entry.log_no) if fetch_body else ""
     if body:
         body_flat = _flat(body)
         own = _hits(body_flat, brands)
@@ -224,7 +249,7 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
     if not dates:
         return []
     start, end = dates[0], dates[-1]
-    fetcher = fetcher or list_blog_entries
+    fetcher = fetcher or cached_blog_entries
     known = set(known_keys or ())
     found = []
     bodies = 0

@@ -140,6 +140,28 @@ class DiscoverTest(unittest.TestCase):
         posts = discover_posts(channels, set(), DATES, [], CONFIG, fetcher=self.fake_fetcher({}))
         self.assertEqual(posts, [])
 
+    def test_shared_blog_is_listed_once_for_many_clients(self):
+        from unittest import mock
+
+        from unified_rank_tracker import discover
+
+        discover.clear_cache()
+        calls = []
+
+        def fake_list(blog_id, count=20, page=1):
+            calls.append(blog_id)
+            return [BlogEntry(blog_id=blog_id, log_no="1", title="망포 임플란트",
+                              date=date(2026, 12, 5),
+                              url=f"https://blog.naver.com/{blog_id}/1")]
+
+        channel = Channel(owner="daptimex12", kind="blog", mode="공용")
+        with mock.patch.object(discover, "list_blog_entries", side_effect=fake_list):
+            for _ in range(3):
+                discover.discover_posts([channel], set(), DATES, [], CONFIG,
+                                        no_speaker=False)
+        self.assertEqual(calls, ["daptimex12"])
+        discover.clear_cache()
+
     def test_max_new_limits_rows(self):
         table = {"365ongyeol": [
             {"log": n, "title": f"망포 {n}", "date": date(2026, 12, 1)} for n in range(1, 8)
