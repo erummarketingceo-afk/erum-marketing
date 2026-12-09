@@ -218,6 +218,9 @@ class SheetClient:
     def _gog(self, args: list) -> dict:
         """gog CLI 호출. 읽기 전용 명령에는 --readonly를 붙여 토큰 갱신을 허용한다."""
         command = ["gog"]
+        account = os.getenv("GOG_ACCOUNT")
+        if account:
+            command += ["--account", account]
         if args and args[0] in ("sheets",) and len(args) > 1 and args[1] in (
                 "metadata", "get", "links"):
             command.append("--readonly")
@@ -340,6 +343,10 @@ def find_tab(meta: dict, title: str):
     wanted = _norm_title(title)
     for tab in meta["sheets"]:
         if _norm_title(tab["title"]) == wanted:
+            return tab
+    for tab in meta["sheets"]:
+        stripped = re.sub(r"^\d{2,4}년", "", _norm_title(tab["title"]))
+        if stripped == wanted:
             return tab
     return None
 
