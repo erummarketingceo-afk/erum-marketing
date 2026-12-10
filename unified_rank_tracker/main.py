@@ -436,6 +436,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         LOG.error("[%s] '%s' 탭에 오늘(%s) 날짜 열이 없습니다. 순위는 적지 않고 글 목록만 정리합니다.",
                   name, tab_title_actual, day.isoformat())
         summary["errors"].append(f"오늘 날짜 열 없음({day.isoformat()})")
+        summary["rows"] = len(rows)
         write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
         remember(rows)
         return summary
@@ -443,6 +444,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     if args.skip_collect or getattr(args, "seed_history", False):
         LOG.info("[%s] 수집 생략(%s). 글 목록만 정리합니다.", name,
                  "--skip-collect" if args.skip_collect else "--seed-history")
+        summary["rows"] = len(rows)
         write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
         remember(rows)
         return summary
@@ -564,6 +566,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             wait = max(0.0, random.uniform(args.delay_min, args.delay_max) - elapsed)
             time.sleep(wait)
 
+    # 새로 붙은 행까지 반영한 최종 행 수를 남긴다(텔레그램 요약이 실제보다 적게 적히던 문제).
+    summary["rows"] = len(rows)
     write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
     remember(rows)
     LOG.info("[%s] 완료: 행 %d(새 행 %d) / 노출 %d / 미노출 %d / 오류 %d",

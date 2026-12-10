@@ -153,6 +153,8 @@ class FlowTest(unittest.TestCase):
         # 마스터 시트에 없는 외부 블로그(studychamber)는 시트에 새 행으로 넣지 않는다.
         self.assertEqual(summary["added"], 2)
         _, rows = fake.written()
+        # 텔레그램 요약의 행 수는 실제로 쓴 행 수와 같아야 한다(검색에서 붙은 새 행 포함).
+        self.assertEqual(summary["rows"], len(rows))
         medias = [row[2] for row in rows]
         self.assertIn("익명 블로그 / drfenfox", medias)
         self.assertIn("익명 블로그 / daptimex12", medias)
