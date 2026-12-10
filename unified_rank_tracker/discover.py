@@ -206,6 +206,44 @@ def cached_post_text(blog_id: str, log_no: str) -> str:
     return _BODY_CACHE[key]
 
 
+def post_title(blog_id: str, log_no: str) -> str:
+    """블로그 글 제목. 목록에 없는 옛 글의 키워드를 다시 정할 때만 쓴다."""
+    key = ("title", str(blog_id).lower(), str(log_no))
+    if key in _BODY_CACHE:
+        return _BODY_CACHE[key]
+    title = ""
+    try:
+        text = _get(MOBILE_POST_URL.format(blog_id=blog_id, log_no=log_no), waits=())
+    except RuntimeError as exc:
+        LOG.warning("%s/%s 제목을 읽지 못했습니다: %s", blog_id, log_no, exc)
+        _BODY_CACHE[key] = ""
+        return ""
+    soup = BeautifulSoup(text, "html.parser")
+    node = soup.find("meta", attrs={"property": "og:title"})
+    if node is not None:
+        title = str(node.get("content") or "")
+    if not title and soup.title is not None:
+        title = soup.title.get_text(" ", strip=True)
+    _BODY_CACHE[key] = title.strip()
+    return _BODY_CACHE[key]
+
+
+def cached_title(target) -> str:
+    """글 주소의 제목. 블로그는 최근 글 목록을 먼저 보고, 없으면 글 화면을 읽는다."""
+    if target is None:
+        return ""
+    if getattr(target, "kind", "") == "blog":
+        for entry in cached_blog_entries(target.owner, count=30):
+            if str(entry.log_no) == str(target.post):
+                return entry.title
+        return post_title(target.owner, target.post)
+    if getattr(target, "kind", "") == "cafe":
+        from . import cafe
+        data = cafe.article(target.owner, target.post) or {}
+        return str(data.get("subject") or "")
+    return ""
+
+
 def clear_cache() -> None:
     _LIST_CACHE.clear()
     _BODY_CACHE.clear()
@@ -278,6 +316,8 @@ def keyword_from_words(trimmed, lexicon) -> str:
 
     - 한 낱말 안에 업체 낱말이 둘 이상 붙어 있으면 나눈다(`상속세세무사` → `상속세 세무사`).
     - 마지막 업체 낱말 뒤에 붙은 군살은 뗀다(`돌발성난청 초기 놓치고 2년` → `돌발성난청 초기`).
+    - 다만 낱말 목록에 없는 말 때문에 한 낱말로 잘리지는 않는다
+      (`상속세 수임료만 고려하면` → `상속세`, 2026-12-10 지적 → `상속세 수임료`).
     - 앞쪽의 수식어는 그대로 둔다(`비거주자 양도소득세`).
     """
     words = [word for word in SPACE_RE.split(str(trimmed or "").strip()) if word]
@@ -297,28 +337,46 @@ def keyword_from_words(trimmed, lexicon) -> str:
                 last_term = len(built)
     if not last_term:
         return " ".join(built)
-    return " ".join(built[:last_term])
+    # 업체 낱말 뒤에서 끊되, 그러고 한 낱말만 남으면 뒤 낱말 하나를 더 붙여 두 낱말로 둔다.
+    keep = max(last_term, min(2, len(built)))
+    return " ".join(part for part in built[:keep] if part)
 
 
-def derive_keyword(title, known_keywords=(), lexicon=()) -> str:
+def derive_keyword(title, known_keywords=(), lexicon=(), target_keywords=()) -> str:
     """제목에서 핵심 키워드를 뽑는다.
 
-    1) 이미 쓰는 키워드가 제목에 들어 있으면 그중 가장 긴 것
-    2) 쉼표·물음표·파이프 앞 머리에서 문장 꼬리를 떼고(trim_sentence),
+    1) 노션 `키워드 기획안` 의 공식 타겟 키워드(`target_keywords`)가 제목에 들어 있으면
+       그중 가장 긴 것(2026-12-10 지시: 기획안이 키워드 추출 1순위)
+    2) 이미 쓰는 키워드가 제목에 들어 있으면 그중 가장 긴 것.
+       한 낱말짜리 키워드(`상속세`)는 두 낱말 이상 키워드가 걸릴 때 양보한다.
+    3) 쉼표·물음표·파이프 앞 머리에서 문장 꼬리를 떼고(trim_sentence),
        업체 낱말 목록이 있으면 검색어만 남긴 뒤(keyword_from_words) 30자 안이면 그것
-    3) 30자를 넘으면 단어 경계에서 자른 것
+    4) 30자를 넘으면 단어 경계에서 자른 것
     """
     text = clean_title(title)
     flat = SPACE_RE.sub("", text)
-    best = ""
-    for keyword in known_keywords or ():
-        norm = SPACE_RE.sub("", str(keyword or ""))
-        if len(norm) < 2 or norm not in flat:
-            continue
-        if len(norm) > len(SPACE_RE.sub("", best)):
-            best = str(keyword).strip()
+
+    def longest(candidates, require_space=None):
+        best = ""
+        for keyword in candidates or ():
+            norm = SPACE_RE.sub("", str(keyword or ""))
+            if len(norm) < 2 or norm not in flat:
+                continue
+            if require_space is True and " " not in str(keyword).strip():
+                continue
+            if require_space is False and " " in str(keyword).strip():
+                continue
+            if len(norm) > len(SPACE_RE.sub("", best)):
+                best = str(keyword).strip()
+        return best
+
+    planned = longest(target_keywords)
+    if planned:
+        return planned
+    best = longest(known_keywords, require_space=True)
     if best:
         return best
+    single = longest(known_keywords, require_space=False)
     head = SPLIT_RE.split(text)[0].strip()
     head = SPACE_RE.sub(" ", head)
     trimmed = keyword_from_words(trim_sentence(head), lexicon)
@@ -328,7 +386,9 @@ def derive_keyword(title, known_keywords=(), lexicon=()) -> str:
         if " " in cut and trimmed[KEYWORD_LIMIT:KEYWORD_LIMIT + 1] != " ":
             cut = cut[:cut.rfind(" ")]
         trimmed = cut.strip()
-    return trimmed or text[:KEYWORD_LIMIT]
+    if single and len(trimmed.split()) <= 1:
+        return single
+    return trimmed or single or text[:KEYWORD_LIMIT]
 
 
 def _flat(text) -> str:
@@ -401,7 +461,8 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
                    brands=(), other_brands=(), no_speaker=False, core_keywords=(),
                    speakers=None, max_per_channel: int = 10, max_body: int = 30,
                    max_new: int = 20, list_count: int = 20, fetcher=None,
-                   body_fetcher=None, lexicon=(), lookback_days: int = 0) -> list:
+                   body_fetcher=None, lexicon=(), lookback_days: int = 0,
+                   target_keywords=()) -> list:
     """채널들의 최근 글 중 시트에 없는 우리 글을 Post 목록으로 돌려준다.
 
     `channels` 는 master.Channel 목록(전용 + 공용). 블로그만 본다(카페는 목록 API가 없다).
@@ -454,7 +515,7 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
             if not ours:
                 LOG.info("[새 글] %s 건너뜀(%s): %s", channel.channel_id(), reason, entry.title[:40])
                 continue
-            keyword = derive_keyword(entry.title, known_keywords, lexicon)
+            keyword = derive_keyword(entry.title, known_keywords, lexicon, target_keywords)
             target = entry.target
             speaker = ""
             if mixed:
@@ -473,7 +534,8 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
 
 
 def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: int = 20,
-                        fetcher=None, title_keywords=(), lexicon=(), lookback_days: int = 0) -> list:
+                        fetcher=None, title_keywords=(), lexicon=(), lookback_days: int = 0,
+                        target_keywords=()) -> list:
     """제휴 카페 게시판의 새 글을 이번 회차 범위에서 찾는다.
 
     카페는 글 목록 API 가 없어 블로그처럼 훑지 못했는데, 제휴 게시판은 비로그인으로도
@@ -537,7 +599,7 @@ def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: i
                 LOG.info("[카페 일상글] %s %s 건너뜀(제목에 업체 키워드 없음): %s",
                          owner, entry.article_id, str(entry.title or "")[:40])
                 continue
-            keyword = derive_keyword(entry.title, known_keywords, lexicon)
+            keyword = derive_keyword(entry.title, known_keywords, lexicon, target_keywords)
             found.append(Post(entry.date, keyword, target, media_label(target, config), 0))
             known.add(target.key)
             added += 1

@@ -48,7 +48,8 @@ from .cycle import (
     tab_title,
 )
 from . import cafe, notify
-from .discover import derive_keyword, discover_cafe_posts, discover_posts, is_sentence
+from .discover import (cached_title, derive_keyword, discover_cafe_posts, discover_posts,
+                       is_sentence)
 from .history import post_urls as history_urls
 from .history import read_history, record as record_history, seen_keys
 from .layout import normalize_cycle_tab
@@ -132,28 +133,45 @@ def posts_from_rows(rows, config=None) -> list:
     return posts
 
 
-def clean_keywords(rows, lexicon) -> int:
-    """시트에 남은 문장형 핵심 키워드를 검색어로 고친다.
+def clean_keywords(rows, lexicon, target_keywords=(), title_reader=None) -> int:
+    """시트에 남은 잘못된 핵심 키워드를 다시 정한다.
 
-    예전 추출기는 쉼표·물음표가 없는 제목을 통째로 키워드로 적었다
-    (`상속세세무사한테 맡겨도 1억 세금폭탄 부과됩니다`). 업체 낱말 목록이 있으면
-    그런 행을 제목에서 다시 뽑아 `상속세 세무사` 처럼 고친다. 행을 읽자마자 고쳐야
-    글 목록과 기존 행의 키워드가 같은 말이 되어 지난 순위도 그대로 이어진다.
+    - `상속세세무사한테 맡겨도 1억 세금폭탄 부과됩니다` 처럼 문장 통째로 들어간 키워드는
+      제목에서 다시 뽑아 `상속세 세무사` 처럼 고친다.
+    - `상속세`, `재개발`, `세무조사` 처럼 낱말 하나짜리 키워드도 그 글의 제목을 읽어
+      `상속세 수임료`, `재개발 입주권 세금` 처럼 더 자세한 키워드로 고친다(2026-12-10 지시).
+      제목을 못 읽었거나 다시 뽑아도 한 낱말이면 그대로 둔다.
+    - `target_keywords`(노션 기획안)를 먼저 맞춰 보므로 기획안에 있는 검색어로 정리된다.
+
+    행을 읽자마자 고쳐야 글 목록과 기존 행의 키워드가 같은 말이 되어 지난 순위도 그대로 이어진다.
     """
-    if not lexicon:
+    if not lexicon and not target_keywords and title_reader is None:
         return 0
     fixed = 0
     for row in rows or ():
         keyword = str(getattr(row, "keyword", "") or "")
-        # 한 낱말이거나 두 낱말짜리 짧은 키워드는 사람이 고른 말일 수 있어 건드리지 않는다.
-        if not keyword or not (is_sentence(keyword) or len(keyword.split()) > 2
-                               or len(keyword) > 20):
+        # 한 낱말이거나 두 낱말짜리 짧은 말은 사람이 고른 키워드일 수 있어 건드리지 않는다.
+        as_sentence = bool(keyword) and (is_sentence(keyword) or len(keyword.split()) > 2
+                                        or len(keyword) > 20)
+        single_word = bool(keyword) and " " not in keyword
+        if not keyword or not (as_sentence or single_word):
             continue
-        new = derive_keyword(keyword, [], lexicon)
-        if new and new != keyword:
-            LOG.info("[키워드 정리] '%s' → '%s'", keyword, new)
-            row.keyword = new
-            fixed += 1
+        source = keyword
+        if single_word and title_reader is not None:
+            title = title_reader(getattr(row, "target", None)) or ""
+            if title:
+                source = title
+        new = derive_keyword(source, [], lexicon, target_keywords)
+        if not new or new == keyword:
+            continue
+        if single_word and source == keyword:
+            continue  # 제목을 못 읽었으면 낱말 하나짜리 그대로 둔다
+        if single_word and " " not in new:
+            continue  # 다시 뽑아도 한 낱말이면 건드리지 않는다
+        LOG.info("[키워드 정리] '%s' → '%s'%s", keyword, new,
+                 " (제목에서)" if source != keyword else "")
+        row.keyword = new
+        fixed += 1
     return fixed
 
 
@@ -278,7 +296,8 @@ def cafe_business_keywords(channel_info: dict) -> list:
 
 
 def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
-                  cafe_boards=(), lexicon=(), lookback_days: int = 0) -> list:
+                  cafe_boards=(), lexicon=(), lookback_days: int = 0,
+                  target_keywords=()) -> list:
     """채널의 새 글 중 우리 글로 판별된 것을 찾아 글 목록에 더한다.
 
     `extra_known` 에는 `수집 이력`에 남은 글 키를 넘긴다. 사용자가 시트에서 지운 행이라도
@@ -311,7 +330,8 @@ def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
         no_speaker=channel_info.get("no_speaker", False),
         core_keywords=channel_info.get("core_keywords") or (),
         speakers=channel_info.get("speakers") or {},
-        max_new=limit, lexicon=lexicon, lookback_days=lookback_days)
+        max_new=limit, lexicon=lexicon, lookback_days=lookback_days,
+        target_keywords=target_keywords)
     # 제휴 카페 게시판(ArticleListV2)은 블로그 목록 API 가 없는 카페 글을 직접 모은다.
     # 제목이 업체 글인지 볼 때는 시트 기존 키워드에 더해 핵심 키워드·브랜드·화자를 함께 쓴다.
     # 카페 게시판은 블로그에서 찾은 글 수와 상관없이 `limit` 만큼 따로 담는다. 블로그 글이
@@ -322,7 +342,7 @@ def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
             cafe_boards, known | {post.target.key for post in found},
             dates, keywords, effective, max_new=limit,
             title_keywords=cafe_title_keywords, lexicon=lexicon,
-            lookback_days=lookback_days)
+            lookback_days=lookback_days, target_keywords=target_keywords)
         found.extend(cafe_found)
     if found:
         LOG.info("새 글 %d건을 찾아 순위 표에 넣습니다: %s", len(found),
@@ -403,7 +423,11 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
 
     links = sheets.hyperlinks(sheet_id, f"'{tab_title_actual}'!C{header_row + 1}:C1000")
     existing_all = parse_table_rows(values, table, day, links)
-    cleaned = clean_keywords(existing_all, lexicon)
+    target_keywords = client.get("target_keywords") or []
+    # 낱말 하나짜리 키워드는 그 글의 제목을 읽어 더 자세한 키워드로 정리한다(테스트에서는 끈다).
+    title_reader = None if getattr(args, "no_titles", False) else cached_title
+    cleaned = clean_keywords(existing_all, lexicon, target_keywords=target_keywords,
+                             title_reader=title_reader)
     existing = [] if ensured["created"] else existing_all
     blank_rows = len(existing_all)
 
@@ -425,6 +449,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     effective = channel_info["config"]
     # 업체별 새 글 수 상한(clients.json `max_new_posts`). 없으면 기본값을 쓴다.
     channel_info["max_new_posts"] = client.get("max_new_posts")
+    channel_info["target_keywords"] = target_keywords
     new_post_limit = getattr(args, "max_new_posts", None) \
         or client.get("max_new_posts") or DEFAULT_MAX_NEW_POSTS
     LOG.info("[%s] 한 실행에 새로 넣을 글 수 상한: %s", name, new_post_limit)
@@ -469,7 +494,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     rows = build_rows(posts, existing, dates, config=effective, lookback_days=lookback)
     new_posts = add_new_posts(posts, dates, channel_info, effective, args, extra_known=remembered,
                               cafe_boards=cafe_boards, lexicon=lexicon,
-                              lookback_days=lookback)
+                              lookback_days=lookback, target_keywords=target_keywords)
     if new_posts:
         posts = merge_posts(posts, new_posts)
         rows = build_rows(posts, existing, dates, config=effective, lookback_days=lookback)

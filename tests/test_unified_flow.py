@@ -76,7 +76,7 @@ class FakeSheets:
 def args(**overrides):
     base = dict(dry_run=False, skip_collect=False, limit=None,
                 delay_min=0.0, delay_max=0.0, no_master=True, max_new_posts=0,
-                only_errors=False)
+                only_errors=False, no_titles=True)
     base.update(overrides)
     return argparse.Namespace(**base)
 

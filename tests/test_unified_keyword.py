@@ -98,5 +98,62 @@ class CleanKeywordsTest(unittest.TestCase):
         self.assertEqual(clean_keywords(rows, []), 0)
 
 
+class TargetKeywordTest(unittest.TestCase):
+    """노션 기획안 타겟 키워드가 제목에 있으면 그것이 1순위다(2026-12-10 지시)."""
+
+    TARGETS = ["상속세 세무사", "상속세 세무사 수수료", "상속세 수임료", "상속세 세무조사",
+               "재개발 입주권 세금"]
+
+    def test_planned_keyword_wins_over_known_single_word(self):
+        self.assertEqual(
+            derive_keyword("상속세 세무사 수수료, 어느 정도가 적당한가요", ["상속세"], TAX,
+                           self.TARGETS),
+            "상속세 세무사 수수료")
+
+    def test_longest_planned_keyword_wins(self):
+        self.assertEqual(
+            derive_keyword("상속세 세무사 수수료와 비용, 어떻게 다를까", [], TAX, self.TARGETS),
+            "상속세 세무사 수수료")
+
+    def test_planned_keyword_ignores_spacing(self):
+        self.assertEqual(derive_keyword("재개발입주권세금, 미리 알아두세요", [], TAX, self.TARGETS),
+                         "재개발 입주권 세금")
+
+    def test_single_word_known_keyword_does_not_cut_the_title(self):
+        # 낱말 목록에 `수임료`가 없어도 `상속세` 한 낱말로 잘리지 않는다.
+        self.assertEqual(derive_keyword("상속세 수임료만 고려하면 절세할 수 있을까요", [], TAX),
+                         "상속세 수임료")
+
+    def test_multi_word_known_keyword_beats_single_word(self):
+        self.assertEqual(derive_keyword("상속세 세무조사 대비는 어떻게", ["상속세"], TAX),
+                         "상속세 세무조사")
+
+
+class CleanSingleWordTest(unittest.TestCase):
+    """시트에 남은 낱말 하나짜리 키워드를 원글 제목으로 다시 정리한다."""
+
+    def test_single_word_keyword_is_rewritten_from_title(self):
+        from unified_rank_tracker.archive import ExistingRow
+        from unified_rank_tracker.main import clean_keywords
+
+        rows = [ExistingRow("상속세", date(2026, 11, 23), "실명 카페 / 죽본맘", {}),
+                ExistingRow("저가양수도", date(2026, 12, 2), "실명 카페 / 죽본맘", {})]
+        titles = iter(["상속세 수임료만 고려하면 절세할 수 있을까요",
+                       "저가양수도, 계약 전 확인할 것"])
+        fixed = clean_keywords(rows, [], ["상속세 수임료", "저가양수도"],
+                               title_reader=lambda target: next(titles))
+        self.assertEqual(fixed, 1)
+        self.assertEqual([row.keyword for row in rows], ["상속세 수임료", "저가양수도"])
+
+    def test_without_title_the_single_word_stays(self):
+        from unified_rank_tracker.archive import ExistingRow
+        from unified_rank_tracker.main import clean_keywords
+
+        rows = [ExistingRow("세무조사", date(2026, 11, 15), "실명 카페 / 죽본맘", {})]
+        self.assertEqual(clean_keywords(rows, [], ["세무조사 대응"],
+                                        title_reader=lambda target: ""), 0)
+        self.assertEqual(rows[0].keyword, "세무조사")
+
+
 if __name__ == "__main__":
     unittest.main()
