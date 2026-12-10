@@ -75,6 +75,11 @@ CONFIG_PATH = Path(__file__).with_name("clients.json")
 # 연속으로 이만큼 막히면 남은 키워드는 조회하지 않고 `오류`로 적는다(차단 악화 방지).
 MAX_CONSECUTIVE_BLOCKS = 3
 
+# 한 업체 실행에서 새로 찾아 넣을 글 수의 기본값. 회차(한 달) 안에 올린 글을 한 번에
+# 다 담도록 넉넉히 두고, 업체별로 `clients.json` 의 `max_new_posts` 로 바꿀 수 있다
+# (`--max-new-posts` 가 있으면 그 값이 가장 먼저다).
+DEFAULT_MAX_NEW_POSTS = 50
+
 
 def load_config(path: Path = CONFIG_PATH) -> dict:
     with open(path, encoding="utf-8") as handle:
@@ -283,7 +288,11 @@ def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
         return []
     limit = getattr(args, "max_new_posts", None)
     if limit is None:
-        limit = 20
+        limit = channel_info.get("max_new_posts")
+    if limit is None:
+        limit = DEFAULT_MAX_NEW_POSTS
+    else:
+        limit = int(limit)
     if limit <= 0:
         return []
     known = {post.target.key for post in posts}
@@ -305,11 +314,13 @@ def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
         max_new=limit, lexicon=lexicon, lookback_days=lookback_days)
     # 제휴 카페 게시판(ArticleListV2)은 블로그 목록 API 가 없는 카페 글을 직접 모은다.
     # 제목이 업체 글인지 볼 때는 시트 기존 키워드에 더해 핵심 키워드·브랜드·화자를 함께 쓴다.
-    if cafe_boards and len(found) < limit:
+    # 카페 게시판은 블로그에서 찾은 글 수와 상관없이 `limit` 만큼 따로 담는다. 블로그 글이
+    # 예산을 다 쓰면 제휴 게시판 글이 밀려 회차 안의 글이 한 실행에서 다 들어가지 못했다.
+    if cafe_boards:
         cafe_title_keywords = cafe_business_keywords(channel_info)
         cafe_found = discover_cafe_posts(
             cafe_boards, known | {post.target.key for post in found},
-            dates, keywords, effective, max_new=limit - len(found),
+            dates, keywords, effective, max_new=limit,
             title_keywords=cafe_title_keywords, lexicon=lexicon,
             lookback_days=lookback_days)
         found.extend(cafe_found)
@@ -393,6 +404,11 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         channel_info = channel_config(declared_channels, config)
         channel_info["channels"] = channels_from_declared(declared_channels)
     effective = channel_info["config"]
+    # 업체별 새 글 수 상한(clients.json `max_new_posts`). 없으면 기본값을 쓴다.
+    channel_info["max_new_posts"] = client.get("max_new_posts")
+    new_post_limit = getattr(args, "max_new_posts", None) \
+        or client.get("max_new_posts") or DEFAULT_MAX_NEW_POSTS
+    LOG.info("[%s] 한 실행에 새로 넣을 글 수 상한: %s", name, new_post_limit)
     if lookback:
         LOG.info("[%s] 회차 시작일 %d일 전에 올린 글까지 발행 글에 넣습니다.", name, lookback)
     cafe_boards = client.get("cafe_boards") or []
@@ -626,8 +642,9 @@ def main(argv=None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-collect", action="store_true", help="순위 조회 없이 글 목록만 정리")
     parser.add_argument("--force", action="store_true", help="오늘 이미 성공한 실행이 있어도 진행")
-    parser.add_argument("--max-new-posts", type=int, default=20,
-                        help="한 업체 실행에서 새로 찾아 넣을 최대 글 수(기본 20)")
+    parser.add_argument("--max-new-posts", type=int, default=None,
+                        help="한 업체 실행에서 새로 찾아 넣을 최대 글 수"
+                             f"(기본 {DEFAULT_MAX_NEW_POSTS}, clients.json 의 max_new_posts 로 업체별 지정)")
     parser.add_argument("--no-master", action="store_true",
                         help="마스터 시트를 읽지 않고 시트 상단 채널 목록만 쓴다")
     parser.add_argument("--seed-history", action="store_true",

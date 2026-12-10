@@ -365,6 +365,37 @@ class CafeContractTest(unittest.TestCase):
         self.assertEqual(boards["fncad"]["menu_id"], "569")
         self.assertEqual(boards["fncad"]["media"], "익명 카페")
 
+    def test_ibian_clients_json_has_boards(self):
+        path = Path(__file__).resolve().parent.parent / "unified_rank_tracker" / "clients.json"
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+        ibian = next(client for client in data["clients"] if client["key"] == "ibian")
+        boards = {board["owner"]: board for board in ibian["cafe_boards"]}
+        self.assertEqual(boards["fncad"]["club_id"], "25103732")
+        self.assertEqual(boards["fncad"]["menu_id"], "521")
+        self.assertEqual(boards["fncad"]["media"], "익명 카페")
+        # 제목에 "한의원" 없이 질환명만 있는 글도 업체 글로 보도록 핵심 키워드를 둔다.
+        for word in ("이비안", "한의원", "돌발성난청", "안면마비", "메니에르", "매선"):
+            self.assertIn(word, ibian["core_keywords"])
+        for word in ("메니에르", "매선", "어지럼증", "고주파"):
+            self.assertIn(word, ibian["keyword_lexicon"])
+
+    def test_songharim_clients_json_has_boards(self):
+        path = Path(__file__).resolve().parent.parent / "unified_rank_tracker" / "clients.json"
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+        songharim = next(client for client in data["clients"] if client["key"] == "songharim")
+        boards = {board["owner"]: board for board in songharim["cafe_boards"]}
+        self.assertEqual(boards["fncad"]["club_id"], "25103732")
+        self.assertEqual(boards["fncad"]["menu_id"], "518")
+        self.assertEqual(boards["fncad"]["media"], "실명 카페")
+        self.assertEqual(boards["cjyeonsu"]["club_id"], "17978951")
+        self.assertEqual(boards["cjyeonsu"]["menu_id"], "929")
+        self.assertEqual(boards["cjyeonsu"]["media"], "실명 카페")
+        for word in ("상속세", "증여세", "양도세", "자금출처", "경정청구", "세무조사",
+                     "세무사", "세무"):
+            self.assertIn(word, songharim["core_keywords"])
+
 
 class DiscoverCafePostsTest(unittest.TestCase):
     DATES = [date(2026, 12, day) for day in range(1, 32)]

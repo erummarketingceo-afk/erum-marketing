@@ -396,5 +396,66 @@ class WriteTableRetryTest(unittest.TestCase):
         self.assertEqual(fake.calls, [11, 12])
 
 
+class NewPostLimitTest(unittest.TestCase):
+    """새 글 수 상한: CLI → clients.json `max_new_posts` → 기본값, 카페 게시판은 따로 센다."""
+
+    class Channel:
+        kind = "blog"
+        owner = "hrhrhrhrhr09"
+        is_shared = False
+
+        def channel_id(self):
+            return self.owner
+
+    def run_add(self, channel_info, max_new_posts, cafe_boards=()):
+        from unified_rank_tracker.archive import Post
+        from unified_rank_tracker.main import add_new_posts
+
+        posts = [Post(date(2026, 12, 2), "상속세",
+                      parse_target("https://blog.naver.com/hrhrhrhrhr09/1"),
+                      "실명 블로그 / hrhrhrhrhr09", 0)]
+        new_blog = [Post(date(2026, 12, 8), "증여세",
+                         parse_target("https://blog.naver.com/hrhrhrhrhr09/2"),
+                         "실명 블로그 / hrhrhrhrhr09", 0)]
+        seen = {}
+
+        def fake_discover(channels, known, dates, keywords, config, **kwargs):
+            seen["blog"] = kwargs.get("max_new")
+            return list(new_blog)
+
+        def fake_cafe(boards, known, dates, keywords, config, **kwargs):
+            seen["cafe"] = kwargs.get("max_new")
+            return []
+
+        info = {"channels": [self.Channel()], "brands": ["송하림"],
+                "speakers": {"real": ["송하림"], "anon": []}}
+        info.update(channel_info)
+        with mock.patch.object(tracker_main, "discover_posts", side_effect=fake_discover), \
+                mock.patch.object(tracker_main, "discover_cafe_posts", side_effect=fake_cafe):
+            found = add_new_posts(posts, [date(2026, 12, 1)], info, {}, args(max_new_posts=max_new_posts),
+                                  cafe_boards=list(cafe_boards))
+        return seen, found
+
+    def test_client_setting_is_used_when_cli_is_empty(self):
+        seen, _ = self.run_add({"max_new_posts": 70}, None)
+        self.assertEqual(seen["blog"], 70)
+
+    def test_default_limit_is_50(self):
+        seen, _ = self.run_add({}, None)
+        self.assertEqual(seen["blog"], tracker_main.DEFAULT_MAX_NEW_POSTS)
+        self.assertEqual(seen["blog"], 50)
+
+    def test_cli_value_wins_over_client_setting(self):
+        seen, _ = self.run_add({"max_new_posts": 70}, 12)
+        self.assertEqual(seen["blog"], 12)
+
+    def test_cafe_board_budget_is_not_reduced_by_blog_posts(self):
+        board = [{"owner": "fncad", "club_id": "25103732", "menu_id": "518", "media": "실명 카페"}]
+        seen, found = self.run_add({"max_new_posts": 70}, None, cafe_boards=board)
+        # 블로그에서 새 글 1건을 찾아도 카페 게시판은 상한을 그대로 받는다.
+        self.assertEqual(seen["cafe"], 70)
+        self.assertEqual(len(found), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
