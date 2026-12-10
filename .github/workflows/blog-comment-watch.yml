@@ -75,7 +75,7 @@ jobs:
           if [[ "${{ inputs.commands_only }}" == "true" ]]; then
             already=true
           elif [[ "${{ inputs.baseline }}" != "true" ]]; then
-            today=$(TZ=Asia/Seoul date +%F)
+            hour=$(TZ=Asia/Seoul date +%-H); if [[ "${{ github.event_name }}" == "schedule" && "$hour" -lt 20 ]]; then echo "야간 외 지연 크론(${hour}시) 건너뜀"; already=true; fi; today=$(TZ=Asia/Seoul date +%F)
             last=$(python3 -c "import json,sys;print(json.load(open('blog_comment_watch/state.json')).get('last_report_date',''))")
             echo "오늘(KST) ${today} / 마지막 보고 ${last:-없음}"
             if [[ "$last" == "$today" ]]; then
