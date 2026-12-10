@@ -48,7 +48,7 @@ from .cycle import (
     tab_title,
 )
 from . import cafe, notify
-from .discover import discover_cafe_posts, discover_posts
+from .discover import derive_keyword, discover_cafe_posts, discover_posts, is_sentence
 from .history import post_urls as history_urls
 from .history import read_history, record as record_history, seen_keys
 from .layout import normalize_cycle_tab
@@ -125,6 +125,29 @@ def posts_from_rows(rows, config=None) -> list:
         media = media_label(target, config, declared) if config else row.media
         posts.append(Post(row.date, row.keyword, target, media, order))
     return posts
+
+
+def clean_keywords(rows, lexicon) -> int:
+    """시트에 남은 문장형 핵심 키워드를 검색어로 고친다.
+
+    예전 추출기는 쉼표·물음표가 없는 제목을 통째로 키워드로 적었다
+    (`상속세세무사한테 맡겨도 1억 세금폭탄 부과됩니다`). 업체 낱말 목록이 있으면
+    그런 행을 제목에서 다시 뽑아 `상속세 세무사` 처럼 고친다. 행을 읽자마자 고쳐야
+    글 목록과 기존 행의 키워드가 같은 말이 되어 지난 순위도 그대로 이어진다.
+    """
+    if not lexicon:
+        return 0
+    fixed = 0
+    for row in rows or ():
+        keyword = str(getattr(row, "keyword", "") or "")
+        if not keyword or not is_sentence(keyword):
+            continue
+        new = derive_keyword(keyword, [], lexicon)
+        if new and new != keyword:
+            LOG.info("[키워드 정리] '%s' → '%s'", keyword, new)
+            row.keyword = new
+            fixed += 1
+    return fixed
 
 
 def merge_posts(preferred, extra) -> list:
@@ -324,6 +347,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     end = cycle_end(start, renewal)
     dates = cycle_dates(start, end)
     title = tab_title(day, renewal)
+    lexicon = client.get("keyword_lexicon") or []
+    lookback = int(client.get("post_lookback_days") or 0)
 
     LOG.info("=" * 70)
     LOG.info("[%s] 시트 %s / 회차 %s ~ %s / 탭 '%s'",
@@ -346,6 +371,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
 
     links = sheets.hyperlinks(sheet_id, f"'{tab_title_actual}'!C{header_row + 1}:C1000")
     existing_all = parse_table_rows(values, table, day, links)
+    cleaned = clean_keywords(existing_all, lexicon)
     existing = [] if ensured["created"] else existing_all
     blank_rows = len(existing_all)
 
@@ -365,8 +391,6 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         channel_info = channel_config(declared_channels, config)
         channel_info["channels"] = channels_from_declared(declared_channels)
     effective = channel_info["config"]
-    lexicon = client.get("keyword_lexicon") or []
-    lookback = int(client.get("post_lookback_days") or 0)
     if lookback:
         LOG.info("[%s] 회차 시작일 %d일 전에 올린 글까지 발행 글에 넣습니다.", name, lookback)
     cafe_boards = client.get("cafe_boards") or []
