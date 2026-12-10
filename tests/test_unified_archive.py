@@ -1,5 +1,5 @@
 import unittest
-from datetime import date
+from datetime import date, timedelta
 
 from unified_rank_tracker.archive import (
     ExistingRow,
@@ -118,6 +118,37 @@ class BuildRowsTest(unittest.TestCase):
         existing = [ExistingRow("오산치과", date(2026, 12, 3), "카페 / fncad(죽본맘)", {})]
         rows = build_rows(posts, existing, [date(2026, 12, 3), date(2026, 12, 9)])
         self.assertEqual([r.keyword for r in rows], ["망포 임폴란트"])
+
+
+class LookbackTest(unittest.TestCase):
+    """회차 시작일(재계약일) 전에 올린 글도 최근 글이면 표에 넣는다(송하림·이비안)."""
+
+    def test_posts_before_cycle_start_are_included_with_lookback(self):
+        values = [
+            ["11/28", "상속세 신고", "", "https://blog.naver.com/skj34088/1"],
+            ["12/02", "상속세 세무사", "", "https://blog.naver.com/viistaa/2"],
+            ["12/08", "재건축 아파트 분담금", "", "https://blog.naver.com/skj34088/3"],
+        ]
+        posts = read_archive_posts(values, TODAY, config=CONFIG)
+        dates = [date(2026, 12, 5) + timedelta(days=offset) for offset in range(6)]
+        rows = build_rows(posts, [], dates, lookback_days=30)
+        self.assertEqual([r.keyword for r in rows],
+                         ["상속세 신고", "상속세 세무사", "재건축 아파트 분담금"])
+        self.assertEqual(rows[1].date, date(2026, 12, 2))
+        # 순위 칸은 회차 날짜 열과 짝을 찾지 못해 비어 있다.
+        self.assertEqual(rows[1].ranks, {})
+
+    def test_without_lookback_they_are_dropped(self):
+        values = [["12/02", "상속세 세무사", "", "https://blog.naver.com/viistaa/2"]]
+        posts = read_archive_posts(values, TODAY, config=CONFIG)
+        dates = [date(2026, 12, 5) + timedelta(days=offset) for offset in range(3)]
+        self.assertEqual(build_rows(posts, [], dates), [])
+
+    def test_lookback_does_not_reach_too_far_back(self):
+        values = [["10/01", "아주 오래된 글", "", "https://blog.naver.com/viistaa/9"]]
+        posts = read_archive_posts(values, TODAY, config=CONFIG)
+        dates = [date(2026, 12, 5) + timedelta(days=offset) for offset in range(3)]
+        self.assertEqual(build_rows(posts, [], dates, lookback_days=30), [])
 
 
 class InsertTest(unittest.TestCase):

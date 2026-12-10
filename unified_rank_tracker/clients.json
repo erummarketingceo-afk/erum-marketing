@@ -14,7 +14,13 @@
       "sheet_id": "1otGtJ-yVRsfu-Vshl7qzmAHU2TXudOx0YywAi2bmTpk",
       "renewal_day": 5,
       "brands": ["송하림"],
-      "core_keywords": ["세무사", "세무", "종합소득세", "부가세"]
+      "core_keywords": ["세무사", "세무", "종합소득세", "부가세"],
+      "post_lookback_days": 30,
+      "keyword_lexicon": [
+        "상속세", "상속", "증여세", "증여", "절세", "상담", "세무사", "세무",
+        "종합소득세", "부가세", "양도소득세", "양도세", "법인세", "취득세", "재산세",
+        "세액공제", "경정청구", "세무조사", "기장", "결산", "재건축", "아파트", "분담금", "신고"
+      ]
     },
     {
       "key": "ibian",
@@ -26,7 +32,13 @@
       "sheet_id": "1D-tgqSpAolZQHQhPewbksy8rad6jy_A9Hp_5DYR2DsA",
       "renewal_day": 5,
       "brands": ["이비안", "유쾌한 한의사", "민예은"],
-      "channel_ids": ["nailchampion", "777maim", "yulya_minayeva_94"]
+      "channel_ids": ["nailchampion", "777maim", "yulya_minayeva_94"],
+      "post_lookback_days": 30,
+      "keyword_lexicon": [
+        "돌발성난청", "난청", "이명", "한의원", "침치료", "한약", "여드름", "안면홍조",
+        "수면", "불면", "교통사고", "다이어트", "오십견", "갱년기", "보약", "한방",
+        "통증", "어깨", "허리", "관절", "소화불량", "면역"
+      ]
     },
     {
       "key": "raonnuri",

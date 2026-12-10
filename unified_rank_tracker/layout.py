@@ -40,6 +40,18 @@ MODE_VALUES = ("전용", "공용")
 # `실명 블로그, 익명 블로그`처럼 여러 개를 적어도 막히지 않게 strict: false로 건다.
 MEDIA_VALUES = ("실명 블로그", "익명 블로그", "실명 카페", "익명 카페", "실명/익명 혼합")
 
+# ---------------------------------------------------------------- 표준 디자인
+# 온결치과 `26년 12월` 탭과 똑같이 맞출 때 쓰는 값이다.
+# 옛 `12~1월` 탭은 빨강·파랑이 뒤바뀐 조건부 서식(파란/청록 배경)에 셀 색이 남아 있었다.
+STANDARD_HEADER = ["핵심 키워드", "발행일", "매체 / 링크"]
+WHITE = {"red": 1.0, "green": 1.0, "blue": 1.0}
+STD_TOP5_BG = {"red": 0.8, "green": 0.8745098, "blue": 0.7137255}      # 1~5위 초록
+STD_MISSING_BG = {"red": 0.89411765, "green": 0.89411765, "blue": 0.89411765}  # 미노출 회색
+STD_HEADER_BG = HEADER_BG
+STD_LAST_ROW = 1000
+STD_WIDTHS = ((0, 150), (1, 150), (2, 210))
+STD_DATE_WIDTH = 52
+
 
 def layout_rows(channel_count: int) -> dict:
     """블록·표의 행 번호를 계산한다(1부터). 블록과 표 사이는 빈 줄 2개."""
@@ -186,6 +198,119 @@ def _col(index: int) -> str:
         index, digit = divmod(index - 1, 26)
         letters = chr(65 + digit) + letters
     return letters
+
+
+def normalize_cycle_tab(client: SheetClient, sheet_id: str, tab_title: str, today, dates,
+                        dry_run: bool = False) -> dict:
+    """이미 있던 회차 탭을 온결치과(`26년 12월`)와 같은 디자인으로 맞춘다.
+
+    옛 탭을 그대로 쓰면 그 탭에 남아 있던 `■ 사용법` 머리글, 빨강·파랑이 뒤바뀐
+    조건부 서식(파란 배경), 셀 색이 그대로 남아 온결치과와 달라진다. 그래서
+    1) 표 머리글 위의 옛 줄을 지워 머리글을 1행으로 올리고
+    2) 옛 조건부 서식을 모두 지운 뒤
+    3) 흰 데이터 배경 + 연한 회색 격자로 되돌리고
+    4) 머리글(핵심 키워드 / 발행일 / 매체·링크 + 날짜)을 다시 쓰고
+    5) 1~5위 초록 / 미노출 회색을 표 첫 데이터 행부터 다시 건다.
+
+    키워드 묶음별 검은 테두리는 순위를 쓴 뒤 `write_rows` 가 그린다.
+    """
+    meta = client.metadata(sheet_id)
+    tab = next((item for item in meta["sheets"] if item["title"] == tab_title), None)
+    if tab is None:
+        raise RuntimeError(f"'{tab_title}' 탭이 없습니다.")
+    gid = tab["sheet_id"]
+    values = client.values(sheet_id, f"'{tab_title}'!A1:ZZ60")
+    table = find_table(values, today)
+    if table is None:
+        raise RuntimeError(f"'{tab_title}' 탭에서 순위 표 머리글을 찾지 못했습니다.")
+    header_row = table["header_row"]
+    width = max(3 + len(dates), table["last_col"], 4)
+    summary = {"tab": tab_title, "old_header_row": header_row, "deleted_rows": 0,
+               "rules_deleted": int(tab.get("conditional_rules") or 0), "applied": False}
+    requests = []
+    if header_row > 1:
+        requests.append({"deleteDimension": {
+            "range": {"sheetId": gid, "dimension": "ROWS",
+                      "startIndex": 0, "endIndex": header_row - 1}}})
+        summary["deleted_rows"] = header_row - 1
+        header_row = 1
+    for _ in range(int(tab.get("conditional_rules") or 0)):
+        requests.append({"deleteConditionalFormatRule": {"sheetId": gid, "index": 0}})
+
+    # 옛 셀 배경·테두리를 모두 걷어내고 흰 바탕 + 연한 회색 격자로 만든다.
+    requests.append({"repeatCell": {
+        "range": {"sheetId": gid, "startRowIndex": 0, "endRowIndex": STD_LAST_ROW,
+                  "startColumnIndex": 0, "endColumnIndex": width},
+        "cell": {"userEnteredFormat": {
+            "backgroundColor": WHITE,
+            "horizontalAlignment": "CENTER",
+            "verticalAlignment": "MIDDLE",
+            "textFormat": {"bold": False},
+            "borders": {"top": GRID, "bottom": GRID, "left": GRID, "right": GRID}}},
+        "fields": "userEnteredFormat(backgroundColor,horizontalAlignment,verticalAlignment,"
+                  "textFormat.bold,borders)"}})
+
+    aligned = bool(table["dates"]) and table["dates"][0][1] == dates[0]
+    header_cells = [{"userEnteredValue": {"stringValue": label}} for label in STANDARD_HEADER]
+    if aligned:
+        header_cells += [{"userEnteredValue": {"stringValue": date_label(day)}} for day in dates]
+        header_cells += [{"userEnteredValue": {}} for _ in range(width - len(header_cells))]
+        requests.append({"updateCells": {
+            "range": _grid_range(gid, header_row, header_row, 0, max(len(header_cells), 3)),
+            "rows": [{"values": header_cells}],
+            "fields": "userEnteredValue"}})
+    else:
+        requests.append({"updateCells": {
+            "range": _grid_range(gid, header_row, header_row, 0, 3),
+            "rows": [{"values": header_cells}],
+            "fields": "userEnteredValue"}})
+        LOG.warning("'%s' 탭 날짜 머리글이 %s 부터가 아니라 %s 부터라 날짜 칸은 그대로 둡니다.",
+                    tab_title, date_label(dates[0]),
+                    date_label(table["dates"][0][1]) if table["dates"] else "-")
+    requests.append({"repeatCell": {
+        "range": _grid_range(gid, header_row, header_row, 0, width),
+        "cell": {"userEnteredFormat": {
+            "backgroundColor": STD_HEADER_BG, "horizontalAlignment": "CENTER",
+            "verticalAlignment": "MIDDLE", "textFormat": {"bold": True},
+            "borders": {"top": GRID, "bottom": GRID, "left": GRID, "right": GRID}}},
+        "fields": "userEnteredFormat(backgroundColor,horizontalAlignment,verticalAlignment,"
+                  "textFormat.bold,borders)"}})
+
+    requests.append({"updateSheetProperties": {
+        "properties": {"sheetId": gid,
+                       "gridProperties": {"frozenRowCount": header_row,
+                                          "frozenColumnCount": 3}},
+        "fields": "gridProperties.frozenRowCount,gridProperties.frozenColumnCount"}})
+    for column, pixels in STD_WIDTHS:
+        requests.append({"updateDimensionProperties": {
+            "range": {"sheetId": gid, "dimension": "COLUMNS",
+                      "startIndex": column, "endIndex": column + 1},
+            "properties": {"pixelSize": pixels}, "fields": "pixelSize"}})
+    requests.append({"updateDimensionProperties": {
+        "range": {"sheetId": gid, "dimension": "COLUMNS",
+                  "startIndex": 3, "endIndex": width},
+        "properties": {"pixelSize": STD_DATE_WIDTH}, "fields": "pixelSize"}})
+
+    data_row = header_row + 1
+    rules = ((f'=REGEXMATCH(TO_TEXT({_col(3)}{data_row}),"^[1-5]위$")', STD_TOP5_BG),
+             (f'={_col(3)}{data_row}="미노출"', STD_MISSING_BG))
+    for formula, color in rules:
+        requests.append({"addConditionalFormatRule": {"rule": {
+            "ranges": [_grid_range(gid, data_row, STD_LAST_ROW, 3, width)],
+            "booleanRule": {"condition": {"type": "CUSTOM_FORMULA",
+                                          "values": [{"userEnteredValue": formula}]},
+                            "format": {"backgroundColor": color}}}}})
+
+    summary["requests"] = len(requests)
+    if dry_run:
+        LOG.info("[DRY RUN] '%s' 디자인 정리: 옛 줄 %d개 삭제, 규칙 %d개 삭제, 요청 %d개",
+                 tab_title, summary["deleted_rows"], summary["rules_deleted"], len(requests))
+        return summary
+    client.batch_update(sheet_id, requests)
+    summary["applied"] = True
+    LOG.info("'%s' 디자인 정리 완료: 옛 줄 %d개 삭제, 조건부 서식 %d개 교체, 첫 데이터 행 %d",
+             tab_title, summary["deleted_rows"], summary["rules_deleted"], data_row)
+    return summary
 
 
 def _validation(sheet_gid: int, start_row: int, end_row: int, col: int, values) -> dict:

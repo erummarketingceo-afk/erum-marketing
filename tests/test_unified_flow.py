@@ -42,7 +42,7 @@ class FakeSheets:
         self.tabs = [{"title": "12월", "sheet_id": 10, "index": 0}]
         if with_archive:
             self.tabs.append({"title": "모든 글 발행 시트", "sheet_id": 20, "index": 1})
-        self.cells = {"'12월'!A1:ZZ1000": tab_values(data)}
+        self.cells = {"'12월'!A1:ZZ1000": tab_values(data), "'12월'!A1:ZZ60": tab_values(data)}
         self.cells["'모든 글 발행 시트'!A3:D1000"] = archive or []
         self.links = {f"'12월'!C{DATA_ROW}:C1000": links or {}}
         self.requests = []
@@ -63,7 +63,8 @@ class FakeSheets:
         return {"replies": [{} for _ in requests]}
 
     def written(self):
-        request = next(r["updateCells"] for r in self.requests if "updateCells" in r)
+        # 디자인 정리도 updateCells 를 쓰므로 마지막 것(순위 표 쓰기)을 본다.
+        request = [r["updateCells"] for r in self.requests if "updateCells" in r][-1]
         rows = []
         for item in request["rows"]:
             cells = [cell.get("userEnteredValue", {}).get("stringValue", "") for cell in item["values"]]
@@ -270,8 +271,8 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(summary["detected"], 1)
         self.assertEqual(summary["rows"], 2)
         # 표가 한 줄 늘면 기존 표 아래에 행을 끼워 넣고 그 자리에 쓴다(아래 표 덮어쓰기 방지).
-        self.assertIn("insertDimension", fake.requests[0])
-        insert = fake.requests[0]["insertDimension"]["range"]
+        insert = next(r["insertDimension"]["range"] for r in fake.requests
+                      if "insertDimension" in r)
         self.assertEqual((insert["startIndex"], insert["endIndex"]),(DATA_ROW, DATA_ROW + 1))
         _, rows = fake.written()
         self.assertEqual([row[0] for row in rows], ["망포 임폴란트", "망포역임플란트 보증 기간"])

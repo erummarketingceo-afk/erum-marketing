@@ -11,6 +11,7 @@ import logging
 import re
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 from .cycle import parse_date
 from .media import Target, canonical_target, media_label, parse_target, same_media
@@ -135,10 +136,22 @@ def has_rank(row) -> bool:
     return any(str(value).strip() for value in (row.ranks or {}).values())
 
 
-def build_rows(posts, existing_rows, dates, carry_over: bool = True, config=None) -> list:
-    """회차 글 목록을 정렬된 행으로 만들고, 기존 순위를 짝지어 살린다."""
+def build_rows(posts, existing_rows, dates, carry_over: bool = True, config=None,
+               lookback_days: int = 0) -> list:
+    """회차 글 목록을 정렬된 행으로 만들고, 기존 순위를 짝지어 살린다.
+
+    회차 시작일(재계약일)보다 며칠 앞서 올린 글도 `lookback_days` 안이면 함께 넣는다.
+    그래야 12월 5일 회차에서 12월 1~4일 발행 글이 빠지지 않는다.
+    """
     allowed = set(dates)
-    groups = group_posts([p for p in posts if p.date in allowed])
+    floor = dates[0] - timedelta(days=lookback_days) if (dates and lookback_days > 0) else None
+
+    def keep(post):
+        if post.date in allowed:
+            return True
+        return floor is not None and floor <= post.date <= dates[-1]
+
+    groups = group_posts([p for p in posts if keep(p)])
 
     pool = {}  # 정규화 키워드 -> [(원래 순서, ExistingRow)]
     for order, row in enumerate(existing_rows or []):

@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 import copy
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from bs4 import BeautifulSoup
 
@@ -48,6 +48,14 @@ BRACKET_RE = re.compile(r"[\[\(（【][^\]\)）】]{0,40}[\]\)）】]")
 EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
 SPLIT_RE = re.compile(r"[,，/|·?？!！\.。:：]")
 SPACE_RE = re.compile(r"\s+")
+
+# 제목이 문장인지 보는 꼬리말. `상속세세무사한테 맡겨도 1억 세금폭탄 부과됩니다` 처럼
+# 쉼표·물음표 없이 서술어로 끝나는 제목은 통째로 키워드가 되면 안 되므로,
+# 업체별 낱말 목록(`keyword_lexicon`)에서 검색어만 골라 쓴다.
+PREDICATE_RE = re.compile(
+    r"(니다|합니다|됩니다|입니다|습니다|어요|아요|에요|예요|해요|네요|까요|나요|는데|지만|면서|려고|도록|"
+    r"거든|잖아|했다|한다|된다|였다|이다|아도|어도|해도|다|요|죠)$")
+MAX_LEXICON_TERMS = 3
 
 LIST_RETRY_WAITS = (5.0, 15.0)
 POST_TEXT_LIMIT = 20000
@@ -190,11 +198,47 @@ def clean_title(title) -> str:
     return SPACE_RE.sub(" ", text).strip()
 
 
-def derive_keyword(title, known_keywords=()) -> str:
+def is_sentence(text) -> bool:
+    """제목 머리가 검색어가 아니라 문장인지 본다(길거나 서술어로 끝나면 문장)."""
+    words = SPACE_RE.split(str(text or "").strip())
+    if len(str(text or "")) > 20:
+        return True
+    return any(len(word) > 1 and PREDICATE_RE.search(word) for word in words if word)
+
+
+def lexicon_terms(text, lexicon) -> list:
+    """제목(공백 무시)에 들어 있는 업체 낱말을 제목 순서대로 고른다.
+
+    같은 자리에 긴 낱말과 짧은 낱말이 겹치면 긴 쪽만 쓴다(`상속세` > `상속`,
+    `세무사` > `세무`). 그래서 `상속세세무사한테 ...` 에서 `상속세 세무사` 가 나온다.
+    """
+    flat = SPACE_RE.sub("", str(text or ""))
+    spans = []
+    for word in lexicon or ():
+        norm = SPACE_RE.sub("", str(word or ""))
+        if len(norm) < 2:
+            continue
+        start = flat.find(norm)
+        if start < 0:
+            continue
+        spans.append((start, start + len(norm), str(word).strip()))
+    spans.sort(key=lambda item: (item[0], -(item[1] - item[0])))
+    picked = []
+    for start, end, word in spans:
+        if any(not (end <= used_start or start >= used_end)
+               for used_start, used_end, _ in picked):
+            continue
+        picked.append((start, end, word))
+    return [word for _, _, word in picked[:MAX_LEXICON_TERMS]]
+
+
+def derive_keyword(title, known_keywords=(), lexicon=()) -> str:
     """제목에서 핵심 키워드를 뽑는다.
 
     1) 이미 쓰는 키워드가 제목에 들어 있으면 그중 가장 긴 것
-    2) 없으면 제목 앞 구절(쉼표·물음표·파이프 앞) 30자
+    2) 쉼표·물음표·파이프 앞 머리가 짧은 검색어면 그 머리
+    3) 머리가 문장이면(길거나 서술어로 끝남) 업체 낱말 목록에서 고른 검색어
+    4) 그래도 없으면 머리를 30자로 자른 것
     """
     text = clean_title(title)
     flat = SPACE_RE.sub("", text)
@@ -209,6 +253,17 @@ def derive_keyword(title, known_keywords=()) -> str:
         return best
     head = SPLIT_RE.split(text)[0].strip()
     head = SPACE_RE.sub(" ", head)
+    if not is_sentence(head):
+        return head[:KEYWORD_LIMIT].strip() or text[:KEYWORD_LIMIT]
+    terms = lexicon_terms(head, lexicon)
+    joined = ""
+    for term in terms:
+        candidate = f"{joined} {term}".strip()
+        if len(candidate) > KEYWORD_LIMIT:
+            break
+        joined = candidate
+    if joined:
+        return joined
     if len(head) > KEYWORD_LIMIT:
         head = head[:KEYWORD_LIMIT].strip()
     return head or text[:KEYWORD_LIMIT]
@@ -284,7 +339,7 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
                    brands=(), other_brands=(), no_speaker=False, core_keywords=(),
                    speakers=None, max_per_channel: int = 10, max_body: int = 30,
                    max_new: int = 20, list_count: int = 20, fetcher=None,
-                   body_fetcher=None) -> list:
+                   body_fetcher=None, lexicon=(), lookback_days: int = 0) -> list:
     """채널들의 최근 글 중 시트에 없는 우리 글을 Post 목록으로 돌려준다.
 
     `channels` 는 master.Channel 목록(전용 + 공용). 블로그만 본다(카페는 목록 API가 없다).
@@ -297,6 +352,9 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
     real = speakers.get("real") or ()
     anon = speakers.get("anon") or ()
     start, end = dates[0], dates[-1]
+    if lookback_days > 0:
+        # 회차 시작일(재계약일) 전에 올린 글도 이번 달 글로 보고 넣는다.
+        start = start - timedelta(days=lookback_days)
     fetcher = fetcher or cached_blog_entries
     known = set(known_keys or ())
     found = []
@@ -334,7 +392,7 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
             if not ours:
                 LOG.info("[새 글] %s 건너뜀(%s): %s", channel.channel_id(), reason, entry.title[:40])
                 continue
-            keyword = derive_keyword(entry.title, known_keywords)
+            keyword = derive_keyword(entry.title, known_keywords, lexicon)
             target = entry.target
             speaker = ""
             if mixed:
@@ -353,7 +411,7 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
 
 
 def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: int = 20,
-                        fetcher=None, title_keywords=()) -> list:
+                        fetcher=None, title_keywords=(), lexicon=(), lookback_days: int = 0) -> list:
     """제휴 카페 게시판의 새 글을 이번 회차 범위에서 찾는다.
 
     카페는 글 목록 API 가 없어 블로그처럼 훑지 못했는데, 제휴 게시판은 비로그인으로도
@@ -379,6 +437,8 @@ def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: i
         return []
     fetch = fetcher or list_board_articles
     start, end = dates[0], dates[-1]
+    if lookback_days > 0:
+        start = start - timedelta(days=lookback_days)
     known = set(known or ())
     found = []
     for board in boards:
@@ -415,7 +475,7 @@ def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: i
                 LOG.info("[카페 일상글] %s %s 건너뜀(제목에 업체 키워드 없음): %s",
                          owner, entry.article_id, str(entry.title or "")[:40])
                 continue
-            keyword = derive_keyword(entry.title, known_keywords)
+            keyword = derive_keyword(entry.title, known_keywords, lexicon)
             found.append(Post(entry.date, keyword, target, media_label(target, config), 0))
             known.add(target.key)
             added += 1

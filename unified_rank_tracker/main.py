@@ -51,6 +51,7 @@ from . import cafe, notify
 from .discover import discover_cafe_posts, discover_posts
 from .history import post_urls as history_urls
 from .history import read_history, record as record_history, seen_keys
+from .layout import normalize_cycle_tab
 from .master import MASTER_SHEET_ID, MASTER_TAB, channels_from_declared, read_channels
 from .media import (apply_cafe_contract, is_mixed, media_label, normalize_class,
                     parse_target, same_media)
@@ -247,7 +248,7 @@ def cafe_business_keywords(channel_info: dict) -> list:
 
 
 def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
-                  cafe_boards=()) -> list:
+                  cafe_boards=(), lexicon=(), lookback_days: int = 0) -> list:
     """채널의 새 글 중 우리 글로 판별된 것을 찾아 글 목록에 더한다.
 
     `extra_known` 에는 `수집 이력`에 남은 글 키를 넘긴다. 사용자가 시트에서 지운 행이라도
@@ -276,7 +277,7 @@ def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
         no_speaker=channel_info.get("no_speaker", False),
         core_keywords=channel_info.get("core_keywords") or (),
         speakers=channel_info.get("speakers") or {},
-        max_new=limit)
+        max_new=limit, lexicon=lexicon, lookback_days=lookback_days)
     # 제휴 카페 게시판(ArticleListV2)은 블로그 목록 API 가 없는 카페 글을 직접 모은다.
     # 제목이 업체 글인지 볼 때는 시트 기존 키워드에 더해 핵심 키워드·브랜드·화자를 함께 쓴다.
     if cafe_boards and len(found) < limit:
@@ -284,7 +285,8 @@ def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
         cafe_found = discover_cafe_posts(
             cafe_boards, known | {post.target.key for post in found},
             dates, keywords, effective, max_new=limit - len(found),
-            title_keywords=cafe_title_keywords)
+            title_keywords=cafe_title_keywords, lexicon=lexicon,
+            lookback_days=lookback_days)
         found.extend(cafe_found)
     if found:
         LOG.info("새 글 %d건을 찾아 순위 표에 넣습니다: %s", len(found),
@@ -330,6 +332,10 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     ensured = ensure_cycle_tab(sheets, sheet_id, title, dates, dry_run=args.dry_run)
     tab = ensured["tab"]
     tab_title_actual = tab["title"]
+    # 기존 탭을 그대로 쓰면 옛 머리글·파란 배경·잘못된 조건부 서식이 남는다.
+    # 순위를 읽기 전에 온결치과(`26년 12월`)와 같은 디자인으로 맞춰 둔다.
+    design = normalize_cycle_tab(sheets, sheet_id, tab_title_actual, day, dates,
+                                 dry_run=args.dry_run)
 
     values = sheets.values(sheet_id, f"'{tab_title_actual}'!A1:ZZ1000")
     table = find_table(values, day)
@@ -359,6 +365,10 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         channel_info = channel_config(declared_channels, config)
         channel_info["channels"] = channels_from_declared(declared_channels)
     effective = channel_info["config"]
+    lexicon = client.get("keyword_lexicon") or []
+    lookback = int(client.get("post_lookback_days") or 0)
+    if lookback:
+        LOG.info("[%s] 회차 시작일 %d일 전에 올린 글까지 발행 글에 넣습니다.", name, lookback)
     cafe_boards = client.get("cafe_boards") or []
     if cafe_boards:
         # 제휴 카페 게시판은 계약 구분(실명/익명)이 고정이다(2026-12-10 확정).
@@ -395,18 +405,22 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     if deleted:
         LOG.info("[%s] 예전에 지운 행 %d건은 다시 넣지 않습니다.", name, len(deleted))
 
-    rows = build_rows(posts, existing, dates, config=effective)
+    rows = build_rows(posts, existing, dates, config=effective, lookback_days=lookback)
     new_posts = add_new_posts(posts, dates, channel_info, effective, args, extra_known=remembered,
-                              cafe_boards=cafe_boards)
+                              cafe_boards=cafe_boards, lexicon=lexicon,
+                              lookback_days=lookback)
     if new_posts:
         posts = merge_posts(posts, new_posts)
-        rows = build_rows(posts, existing, dates, config=effective)
+        rows = build_rows(posts, existing, dates, config=effective, lookback_days=lookback)
     # 카페 혼합 행은 순위 조회 전에 본문(+OCR)으로 실명/익명을 먼저 정한다.
     cafe_filled = fill_cafe_speakers(rows, effective, channel_info.get("speakers") or {})
     summary = {"client": name, "sheet_id": sheet_id, "tab": tab_title_actual,
                "cycle": f"{start.isoformat()}~{end.isoformat()}", "created": ensured["created"],
                "header_row": header_row, "rows": len(rows), "added": 0,
                "detected": len(new_posts), "cafe_filled": cafe_filled,
+               "design": {"deleted_rows": design.get("deleted_rows", 0),
+                          "rules": design.get("rules_deleted", 0),
+                          "applied": design.get("applied", False)},
                "ranked": 0, "미노출": 0, "오류": 0, "errors": []}
     start_row = header_row + 1
     write_common = dict(blank_rows=blank_rows, dry_run=args.dry_run,
