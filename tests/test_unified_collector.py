@@ -88,29 +88,43 @@ class DetectTest(unittest.TestCase):
         known = post("망포 임폴란트", "https://cafe.naver.com/fncad/1")
         other_keyword = post("수원임플란트", "https://blog.naver.com/365ongyeol/50")
         new_from_our_blog = parse_target("https://blog.naver.com/drfenfox/777")
-        branded = parse_target("https://blog.naver.com/stranger/888")
-        stranger = parse_target("https://blog.naver.com/stranger/999")
+        branded = parse_target("https://blog.naver.com/sharedblog/888")
+        stranger = parse_target("https://blog.naver.com/studychamber/999")
         entries = [
             (other_keyword.target, "다른 키워드로 쓴 우리 글", 1),
             (known.target, "망포 임폴란트 후기", 2),
             (new_from_our_blog, "새로 쓴 익명 글", 3),
             (branded, "365온결치과 다녀온 후기", 4),
-            (stranger, "아무 병원 후기", 5),
+            (stranger, "365온결치과 다녀온 후기", 5),
         ]
         findings = detect_findings(entries, {known.target.key: known,
                                              other_keyword.target.key: other_keyword},
                                    blog_ids={"drfenfox"}, cafe_ids={"fncad"},
+                                   shared_blog_ids={"sharedblog"},
                                    brands=["365온결", "온결치과"])
         self.assertEqual(list(findings.keys()), [
             other_keyword.target.key,   # 다른 키워드로 발행한 우리 글도 링크로 찾음
             known.target.key,
             new_from_our_blog.key,   # 보유 블로그 아이디
-            branded.key,             # 브랜드 문구
+            branded.key,             # 공용 채널 + 브랜드 문구
         ])
         self.assertEqual(findings[new_from_our_blog.key].reason, "blog")
         self.assertEqual(findings[branded.key].reason, "brand")
         self.assertIsNone(findings[new_from_our_blog.key].post)
         self.assertIs(findings[known.target.key].post, known)
+        # 마스터에 없는 외부 블로그는 브랜드 문구가 있어도 우리 글이 아니다.
+        self.assertNotIn(stranger.key, findings)
+
+    def test_unregistered_blog_is_not_our_post(self):
+        stranger = parse_target("https://blog.naver.com/studychamber/224348801128")
+        entries = [(stranger, "망포치과 365온결치과 후기", 3)]
+        self.assertEqual(detect_findings(entries, {}, blog_ids={"365ongyeol"},
+                                         brands=["365온결", "온결치과"],
+                                         core_keywords=["망포"]), {})
+        # 공용 채널로 등록된 곳은 브랜드 문구로 찾는다.
+        findings = detect_findings(entries, {}, shared_blog_ids={"studychamber"},
+                                   brands=["365온결", "온결치과"])
+        self.assertEqual(findings[stranger.key].reason, "brand")
 
     def test_multiple_posts_under_one_keyword_keep_their_own_rank(self):
         first = post("망포 임폴란트", "https://blog.naver.com/365ongyeol/1")
@@ -129,10 +143,20 @@ class DetectTest(unittest.TestCase):
         self.assertEqual(detect_findings(entries, {}, brands=["365온결치과"]), {})
 
     def test_brand_phrase_ignores_spaces(self):
-        target = parse_target("https://blog.naver.com/stranger/1")
+        target = parse_target("https://blog.naver.com/sharedblog/1")
         entries = [(target, "365 온결 치과 후기", 1)]
-        findings = detect_findings(entries, {}, brands=["365온결치과"])
+        findings = detect_findings(entries, {}, shared_blog_ids={"sharedblog"},
+                                   brands=["365온결치과"])
         self.assertIn(target.key, findings)
+
+    def test_shared_cafe_needs_registration(self):
+        registered = parse_target("https://cafe.naver.com/fncad/2")
+        other = parse_target("https://cafe.naver.com/othercafe/3")
+        entries = [(registered, "망포치과 후기", 2), (other, "망포치과 후기", 4)]
+        findings = detect_findings(entries, {}, shared_cafe_ids={"fncad"},
+                                   core_keywords=["망포치과"], no_speaker=True)
+        self.assertEqual(list(findings), [registered.key])
+        self.assertEqual(findings[registered.key].reason, "nospeaker")
 
 
 if __name__ == "__main__":

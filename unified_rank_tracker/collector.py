@@ -224,6 +224,9 @@ def detect_findings(entries, posts_by_key: dict, blog_ids=(), cafe_ids=(), brand
     - `shared_blog_ids`/`shared_cafe_ids`: 여러 업체가 쓰는 공용 채널. 카드 글자에
       그 업체 화자/브랜드가 있을 때만 우리 글(다른 업체 화자가 보이면 남의 글).
     - `화자 없음`: 다른 업체 화자가 없고 핵심 키워드가 맞으면 우리 글.
+    - 마스터 시트에 등록되지 않은 외부 블로그/카페는 화자가 같아도 우리 글로 보지 않는다.
+      (검색 결과의 브랜드 문구만으로 남의 블로그까지 시트에 새 행으로 들어오던 것을 막는다,
+      2026-12-10 확정. 예: `블로그 / studychamber`)
 
     글마다 가장 높은 순위만 남기고, 왜 우리 글이라고 판단했는지(reason)를 함께 남긴다.
     """
@@ -238,6 +241,9 @@ def detect_findings(entries, posts_by_key: dict, blog_ids=(), cafe_ids=(), brand
             continue
         shared = ((target.kind == "blog" and target.owner in shared_blog)
                   or (target.kind == "cafe" and target.owner in shared_cafe))
+        # 마스터 시트에 이 업체 채널(전용/공용)로 등록된 곳인가.
+        registered = ((target.kind == "blog" and (target.owner in blog_ids or shared))
+                      or (target.kind == "cafe" and (target.owner in cafe_ids or shared)))
         post = posts_by_key.get(key)
         if post is not None:
             reason = "pool"
@@ -247,6 +253,8 @@ def detect_findings(entries, posts_by_key: dict, blog_ids=(), cafe_ids=(), brand
             reason = "cafe"
         elif target.kind not in ("blog", "cafe"):
             continue
+        elif not registered:
+            continue  # 마스터에 없는 외부 블로그/카페
         elif _brand_hit(text, brands):
             reason = "brand"
         elif _brand_hit(text, other_brands):

@@ -142,20 +142,24 @@ class FlowTest(unittest.TestCase):
         def entries(keyword):
             return [
                 (parse_target("https://blog.naver.com/drfenfox/888"), "새 익명 글", 1),
-                (parse_target("https://blog.naver.com/stranger/999"), "365온결치과 후기", 2),
-                (parse_target("https://blog.naver.com/other/1"), "남의 글", 3),
+                (parse_target("https://blog.naver.com/daptimex12/999"), "365온결치과 후기", 2),
+                (parse_target("https://blog.naver.com/studychamber/224348801128"),
+                 "365온결치과 다녀온 후기", 3),
+                (parse_target("https://blog.naver.com/other/1"), "남의 글", 4),
             ]
 
         with mock.patch.object(tracker_main, "fetch_entries", side_effect=entries):
             summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake, args())
+        # 마스터 시트에 없는 외부 블로그(studychamber)는 시트에 새 행으로 넣지 않는다.
         self.assertEqual(summary["added"], 2)
         _, rows = fake.written()
         medias = [row[2] for row in rows]
         self.assertIn("익명 블로그 / drfenfox", medias)
-        self.assertIn("블로그 / stranger", medias)
+        self.assertIn("익명 블로그 / daptimex12", medias)
+        self.assertNotIn("블로그 / studychamber", medias)
         # 새로 찾은 글의 발행일은 확인할 수 없으니 오늘로 적는다.
         for row in rows:
-            if row[2] in ("익명 블로그 / drfenfox", "블로그 / stranger"):
+            if row[2] in ("익명 블로그 / drfenfox", "익명 블로그 / daptimex12"):
                 self.assertEqual(row[1], "12/09")
 
     def test_rows_are_read_from_tab_even_without_archive_tab(self):
