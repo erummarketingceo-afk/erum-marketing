@@ -154,6 +154,19 @@ class CleanSingleWordTest(unittest.TestCase):
         # 시트 행은 글 주소만 있으므로 주소로 글을 찾아 제목을 읽는다.
         self.assertEqual(seen[0], ("cafe", "fncad", "496114"))
 
+    def test_fragment_keyword_is_not_applied(self):
+        from unified_rank_tracker.archive import ExistingRow
+        from unified_rank_tracker.main import clean_keywords
+
+        rows = [ExistingRow("재개발", date(2026, 12, 1), "실명 카페 / 죽본맘", {},
+                            "https://cafe.naver.com/fncad/497345")]
+        fixed = clean_keywords(
+            rows, TAX, ["재개발 입주권 세금"],
+            title_reader=lambda target: "재개발입주권 보유하신 분들이 궁금해하는 세금")
+        # 낱말 목록·기획안에 없는 조각(`보유하신`)으로 끝나면 그대로 둔다.
+        self.assertEqual(fixed, 0)
+        self.assertEqual(rows[0].keyword, "재개발")
+
     def test_without_title_the_single_word_stays(self):
         from unified_rank_tracker.archive import ExistingRow
         from unified_rank_tracker.main import clean_keywords

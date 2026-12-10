@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import random
+import re
 import sys
 import time
 from collections import OrderedDict
@@ -133,6 +134,32 @@ def posts_from_rows(rows, config=None) -> list:
     return posts
 
 
+def keyword_vocabulary(lexicon, target_keywords) -> str:
+    """업체 낱말 목록과 기획안 키워드를 공백 없이 붙인 글자.
+
+    다시 뽑은 키워드의 낱말이 여기에 다 들어 있는지 보고, `재개발입주권 보유하신` 처럼
+    말이 안 되는 조각으로 고치는 것을 막는다(2026-12-10 확인).
+    """
+    parts = []
+    for term in list(lexicon or ()) + list(target_keywords or ()):
+        text = re.sub(r"\s+", "", str(term or ""))
+        if text:
+            parts.append(text)
+    return " ".join(parts)
+
+
+def known_words(keyword, vocabulary: str) -> bool:
+    """키워드의 낱말이 모두 업체 낱말/기획안에 있는 말인지 본다(한 글자 낱말은 통과)."""
+    if not vocabulary:
+        return True
+    for word in str(keyword or "").split():
+        if len(word) < 2:
+            continue
+        if word not in vocabulary:
+            return False
+    return True
+
+
 def clean_keywords(rows, lexicon, target_keywords=(), title_reader=None) -> int:
     """시트에 남은 잘못된 핵심 키워드를 다시 정한다.
 
@@ -172,6 +199,8 @@ def clean_keywords(rows, lexicon, target_keywords=(), title_reader=None) -> int:
             continue  # 제목을 못 읽었으면 낱말 하나짜리 그대로 둔다
         if single_word and " " not in new:
             continue  # 다시 뽑아도 한 낱말이면 건드리지 않는다
+        if not known_words(new, keyword_vocabulary(lexicon, target_keywords)):
+            continue  # 낱말 목록·기획안에 없는 말로 끝나면 그대로 둔다
         LOG.info("[키워드 정리] '%s' → '%s'%s", keyword, new,
                  " (제목에서)" if source != keyword else "")
         row.keyword = new
