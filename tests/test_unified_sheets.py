@@ -7,9 +7,11 @@ from unified_rank_tracker.layout import layout_rows
 from unified_rank_tracker.media import parse_target
 from unified_rank_tracker.sheets import (
     archive_tab,
+    border_requests,
     ensure_cycle_tab,
     find_channel_block,
     find_table,
+    keyword_group_ranges,
     write_rows,
 )
 
@@ -169,6 +171,47 @@ class WriteRowsTest(unittest.TestCase):
         request = next(r["updateCells"] for r in fake.requests if "updateCells" in r)
         cell = request["rows"][0]["values"][2]
         self.assertNotIn("textFormatRuns", cell)
+
+    def test_keyword_groups_get_black_outer_border(self):
+        fake = FakeSheets()
+        rows = [Row("망포치과", date(2026, 12, 1), "카페 / fncad", "", {}),
+                Row("망포치과", date(2026, 12, 2), "카페 / fncad", "", {}),
+                Row("수원치과", date(2026, 12, 3), "카페 / fncad", "", {})]
+        write_rows(fake, "s", 11, [date(2026, 12, 1)], rows, blank_rows=4, start_row=10)
+        borders = [r["updateBorders"] for r in fake.requests if "updateBorders" in r]
+        self.assertEqual([(item["range"]["startRowIndex"], item["range"]["endRowIndex"])
+                          for item in borders], [(9, 11), (11, 12)])
+        for item in borders:
+            self.assertEqual(item["top"]["style"], "SOLID")
+            self.assertEqual(item["top"]["color"], {"red": 0.0, "green": 0.0, "blue": 0.0})
+            self.assertEqual(item["right"]["color"], {"red": 0.0, "green": 0.0, "blue": 0.0})
+            self.assertEqual(item["range"]["startColumnIndex"], 0)
+            self.assertEqual(item["range"]["endColumnIndex"], 4)
+
+
+class KeywordBorderTest(unittest.TestCase):
+    def rows(self):
+        return [Row("망포치과", date(2026, 12, 1), "카페 / fncad", "", {}),
+                Row("망포치과", date(2026, 12, 2), "카페 / fncad", "", {}),
+                Row("수원치과", date(2026, 12, 3), "카페 / fncad", "", {})]
+
+    def test_groups_follow_keyword_boundaries(self):
+        self.assertEqual(keyword_group_ranges(self.rows(), start_row=10), [(10, 11), (12, 12)])
+
+    def test_old_borders_are_reset_before_drawing(self):
+        requests = border_requests(11, self.rows(), 10, 8, 4)
+        self.assertIn("repeatCell", requests[0])
+        reset = requests[0]["repeatCell"]
+        self.assertEqual(reset["fields"], "userEnteredFormat.borders")
+        self.assertEqual(reset["cell"]["userEnteredFormat"]["borders"]["top"]["style"], "SOLID")
+        self.assertEqual(reset["cell"]["userEnteredFormat"]["borders"]["top"]["color"],
+                         {"red": 0.8, "green": 0.82, "blue": 0.85})
+        self.assertEqual(len(requests), 3)
+
+    def test_empty_rows_still_reset_borders(self):
+        requests = border_requests(11, [], 10, 8, 3)
+        self.assertEqual(len(requests), 1)
+        self.assertIn("repeatCell", requests[0])
 
 
 class ArchiveTabTest(unittest.TestCase):

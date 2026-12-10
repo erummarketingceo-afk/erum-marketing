@@ -597,6 +597,49 @@ def read_existing_rows(client: SheetClient, sheet_id: str, tab_title: str, today
     return parse_table_rows(values, table, today, links)
 
 
+GRID_BORDER = {"style": "SOLID", "color": {"red": 0.80, "green": 0.82, "blue": 0.85}}
+OUTER_BORDER = {"style": "SOLID", "color": {"red": 0.0, "green": 0.0, "blue": 0.0}}
+
+
+def keyword_group_ranges(rows, start_row: int = 1) -> list:
+    """핵심 키워드(A열)가 같은 행 묶음의 (시작행, 끝행). 행 번호는 1부터 센다."""
+    groups = []
+    idx = 0
+    while idx < len(rows):
+        keyword = rows[idx].keyword
+        end = idx + 1
+        while end < len(rows) and rows[end].keyword == keyword:
+            end += 1
+        if keyword:
+            groups.append((start_row + idx, start_row + end - 1))
+        idx = end
+    return groups
+
+
+def border_requests(tab_gid: int, rows, start_row: int, width: int, total_rows: int) -> list:
+    """키워드 묶음마다 바깥 4면을 검은 실선으로 두른다(안쪽은 연한 회색 격자 유지).
+
+    지난 실행에서 그린 검은 테두리는 먼저 연한 회색 격자로 되돌려, 행이 늘거나 줄어도
+    지금 키워드 묶음 경계에만 박스가 남게 한다.
+    """
+    requests = []
+    if total_rows > 0:
+        requests.append({"repeatCell": {
+            "range": {"sheetId": tab_gid, "startRowIndex": start_row - 1,
+                      "endRowIndex": start_row - 1 + total_rows,
+                      "startColumnIndex": 0, "endColumnIndex": width},
+            "cell": {"userEnteredFormat": {"borders": {"top": GRID_BORDER, "bottom": GRID_BORDER,
+                                                       "left": GRID_BORDER, "right": GRID_BORDER}}},
+            "fields": "userEnteredFormat.borders"}})
+    for first, last in keyword_group_ranges(rows, start_row):
+        requests.append({"updateBorders": {
+            "range": {"sheetId": tab_gid, "startRowIndex": first - 1, "endRowIndex": last,
+                      "startColumnIndex": 0, "endColumnIndex": width},
+            "top": OUTER_BORDER, "bottom": OUTER_BORDER,
+            "left": OUTER_BORDER, "right": OUTER_BORDER}})
+    return requests
+
+
 def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, rows: list,
                blank_rows: int = 0, dry_run: bool = False, start_row: int = 3,
                last_col: int | None = None) -> None:
@@ -702,7 +745,8 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
             })
         idx = end
 
-    client.batch_update(sheet_id, requests + [center] + merges)
+    client.batch_update(sheet_id, requests + [center] + merges
+                        + border_requests(tab_gid, rows, start_row, width, total_rows))
     LOG.info("시트 기록 완료: %d행 x %d열(늘어난 행 %d)", total_rows, width, max(0, grow))
 
 
