@@ -8,96 +8,215 @@
       "key": "songharim",
       "name": "송하림 세무사",
       "speakers": {
-        "real": ["송하림"],
+        "real": [
+          "송하림"
+        ],
         "anon": []
       },
       "sheet_id": "1otGtJ-yVRsfu-Vshl7qzmAHU2TXudOx0YywAi2bmTpk",
       "renewal_day": 5,
-      "brands": ["송하림"],
-      "core_keywords": ["세무사", "세무", "종합소득세", "부가세"],
+      "brands": [
+        "송하림"
+      ],
+      "core_keywords": [
+        "세무사",
+        "세무",
+        "종합소득세",
+        "부가세"
+      ],
       "post_lookback_days": 30,
       "keyword_lexicon": [
-        "상속세", "상속", "증여세", "증여", "절세", "상담", "세무사", "세무",
-        "종합소득세", "부가세", "양도소득세", "양도세", "법인세", "취득세", "재산세",
-        "세액공제", "경정청구", "세무조사", "기장", "결산", "재건축", "아파트", "분담금", "신고"
+        "상속세",
+        "상속",
+        "증여세",
+        "증여",
+        "절세",
+        "상담",
+        "세무사",
+        "세무",
+        "종합소득세",
+        "부가세",
+        "양도소득세",
+        "양도세",
+        "법인세",
+        "취득세",
+        "재산세",
+        "세액공제",
+        "경정청구",
+        "세무조사",
+        "기장",
+        "결산",
+        "재건축",
+        "아파트",
+        "분담금",
+        "신고",
+        "자금출처",
+        "증빙",
+        "부담부증여",
+        "재개발",
+        "가산세",
+        "양도",
+        "취득"
       ]
     },
     {
       "key": "ibian",
       "name": "이비안한의원",
       "speakers": {
-        "real": ["이비안", "민예은"],
-        "anon": ["유쾌한 한의사"]
+        "real": [
+          "이비안",
+          "민예은"
+        ],
+        "anon": [
+          "유쾌한 한의사"
+        ]
       },
       "sheet_id": "1D-tgqSpAolZQHQhPewbksy8rad6jy_A9Hp_5DYR2DsA",
       "renewal_day": 5,
-      "brands": ["이비안", "유쾌한 한의사", "민예은"],
-      "channel_ids": ["nailchampion", "777maim", "yulya_minayeva_94"],
+      "brands": [
+        "이비안",
+        "유쾌한 한의사",
+        "민예은"
+      ],
+      "channel_ids": [
+        "nailchampion",
+        "777maim",
+        "yulya_minayeva_94"
+      ],
       "post_lookback_days": 30,
       "keyword_lexicon": [
-        "돌발성난청", "난청", "이명", "한의원", "침치료", "한약", "여드름", "안면홍조",
-        "수면", "불면", "교통사고", "다이어트", "오십견", "갱년기", "보약", "한방",
-        "통증", "어깨", "허리", "관절", "소화불량", "면역"
+        "돌발성난청",
+        "난청",
+        "이명",
+        "한의원",
+        "침치료",
+        "한약",
+        "여드름",
+        "안면홍조",
+        "수면",
+        "불면",
+        "교통사고",
+        "다이어트",
+        "오십견",
+        "갱년기",
+        "보약",
+        "한방",
+        "통증",
+        "어깨",
+        "허리",
+        "관절",
+        "소화불량",
+        "면역"
       ]
     },
     {
       "key": "raonnuri",
       "name": "라온누리치과",
       "speakers": {
-        "real": ["라온누리"],
-        "anon": ["정직한 의사"]
+        "real": [
+          "라온누리"
+        ],
+        "anon": [
+          "정직한 의사"
+        ]
       },
       "sheet_id": "1GHEC5r4h-S0hnLp3alfijh4EEFWvbGGffK5nh_8ue_c",
       "renewal_day": 5,
-      "brands": ["라온누리", "정직한 의사"],
-      "channel_ids": ["saqina654"],
-      "core_keywords": ["치과", "임플란트"]
+      "brands": [
+        "라온누리",
+        "정직한 의사"
+      ],
+      "channel_ids": [
+        "saqina654"
+      ],
+      "core_keywords": [
+        "치과",
+        "임플란트"
+      ]
     },
     {
       "key": "shinederma",
       "name": "샤인더마의원",
       "speakers": {
-        "real": ["샤인더마", "전도영", "박지현"],
+        "real": [
+          "샤인더마",
+          "전도영",
+          "박지현"
+        ],
         "anon": []
       },
       "sheet_id": "1_V6CdwFGGi5ZjWkCIMhgh9GJmzOUvpgq7op-RDjd0IU",
       "renewal_day": 10,
-      "brands": ["샤인더마", "전도영", "박지현"]
+      "brands": [
+        "샤인더마",
+        "전도영",
+        "박지현"
+      ]
     },
     {
       "key": "aechir",
       "name": "에시르의원",
       "speakers": {
-        "real": ["에시르"],
+        "real": [
+          "에시르"
+        ],
         "anon": []
       },
       "sheet_id": "1mrjYldweItDYlRnPO9pavMZ4FIr2U8N6mQiOdgm-S0c",
       "renewal_day": 15,
-      "brands": ["에시르"]
+      "brands": [
+        "에시르"
+      ]
     },
     {
       "key": "lunia",
       "name": "루니아의원 경산점",
       "speakers": {
-        "real": ["루니아", "강원장"],
+        "real": [
+          "루니아",
+          "강원장"
+        ],
         "anon": []
       },
       "sheet_id": "1wiz1o0HmJVYRtL1t5gZlRa-Rk5YBKuSmbba_JOR9LAk",
       "renewal_day": 15,
-      "brands": ["루니아", "강원장"]
+      "brands": [
+        "루니아",
+        "강원장"
+      ]
     },
     {
       "key": "ongyeol",
       "name": "365온결치과",
       "speakers": {
-        "real": ["365온결", "온결치과", "배상원", "배원장", "꼼꼼한 배원장"],
+        "real": [
+          "365온결",
+          "온결치과",
+          "배상원",
+          "배원장",
+          "꼼꼼한 배원장"
+        ],
         "anon": []
       },
       "sheet_id": "13-pAgJRmKXCsx9ib1KCwuTcRV0_jNKmB7X51OJp2aF0",
       "renewal_day": 1,
-      "brands": ["365온결", "온결치과", "꼼꼼한 배원장"],
-      "channel_ids": ["365ongyeol", "drfenfox"],
-      "core_keywords": ["망포", "망포동", "망포역", "영통", "수원", "온결"],
+      "brands": [
+        "365온결",
+        "온결치과",
+        "꼼꼼한 배원장"
+      ],
+      "channel_ids": [
+        "365ongyeol",
+        "drfenfox"
+      ],
+      "core_keywords": [
+        "망포",
+        "망포동",
+        "망포역",
+        "영통",
+        "수원",
+        "온결"
+      ],
       "cafe_boards": [
         {
           "owner": "cjyeonsu",
@@ -154,13 +273,21 @@
       "key": "riche",
       "name": "리체안한의원",
       "speakers": {
-        "real": ["리체안", "상원장"],
+        "real": [
+          "리체안",
+          "상원장"
+        ],
         "anon": []
       },
       "sheet_id": "1kc8CgZDalSl1Fi8WFJm6HCYdwqN3xzyuEyDu1_rhMSY",
       "renewal_day": 1,
-      "brands": ["리체안", "상원장"],
-      "channel_ids": ["hanisa_jysang"]
+      "brands": [
+        "리체안",
+        "상원장"
+      ],
+      "channel_ids": [
+        "hanisa_jysang"
+      ]
     }
   ],
   "blog_types": {
