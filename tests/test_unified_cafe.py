@@ -377,7 +377,7 @@ class DiscoverCafePostsTest(unittest.TestCase):
     def test_collects_new_posts_with_contract_media(self):
         table = {("17978951", "963"): [self.entry(614734, "영통임플란트, 어금니 하나", 9),
                                          self.entry(613969, "망포치과, 충전재", 5)],
-                 ("25103732", "569"): [self.entry(499068, "배달 음식 남으면?", 9)]}
+                 ("25103732", "569"): [self.entry(499068, "망포치과, 어금니 임플란트", 9)]}
         posts = discover_cafe_posts(BOARDS, {("cafe", "cjyeonsu", "613969")}, self.DATES,
                                     [], self.CONFIG,
                                     fetcher=lambda club, menu: table[(club, menu)])
@@ -398,7 +398,7 @@ class DiscoverCafePostsTest(unittest.TestCase):
         self.assertEqual(posts, [])
 
     def test_history_key_is_excluded(self):
-        table = {("25103732", "569"): [self.entry(499068, "배달 음식", 9)],
+        table = {("25103732", "569"): [self.entry(499068, "망포치과 임플란트", 9)],
                  ("17978951", "963"): []}
         known = {("cafe", "fncad", "499068")}
         posts = discover_cafe_posts(BOARDS, known, self.DATES, [], self.CONFIG,
@@ -406,7 +406,7 @@ class DiscoverCafePostsTest(unittest.TestCase):
         self.assertEqual(posts, [])
 
     def test_max_new_is_respected(self):
-        entries = [self.entry(1000 + i, f"글 {i}", 9) for i in range(5)]
+        entries = [self.entry(1000 + i, f"망포치과 임플란트 {i}", 9) for i in range(5)]
         table = {("17978951", "963"): entries, ("25103732", "569"): []}
         posts = discover_cafe_posts(BOARDS, set(), self.DATES, [], self.CONFIG, max_new=2,
                                     fetcher=lambda club, menu: table[(club, menu)])
@@ -417,6 +417,81 @@ class DiscoverCafePostsTest(unittest.TestCase):
             raise ConnectionError("blocked")
         self.assertEqual(discover_cafe_posts(BOARDS, set(), self.DATES, [], self.CONFIG,
                                              fetcher=fetcher), [])
+
+
+class CafeDailyPostFilterTest(unittest.TestCase):
+    """죽본맘: 첫날 일상글로 올린 글은 거르고, 다음 날 업체 글로 고친 같은 글은 모은다."""
+
+    DATES = [date(2026, 12, day) for day in range(1, 32)]
+    CONFIG = apply_cafe_contract(copy.deepcopy(CONTRACT_CONFIG), BOARDS)
+
+    def entry(self, article_id, title, day, notice=False):
+        return cafe.BoardArticle(article_id=str(article_id), title=title,
+                                 date=date(2026, 12, day), notice=notice)
+
+    def test_daily_titles_are_skipped(self):
+        table = {("25103732", "569"): [self.entry(499068, "배달 음식 남으면 다음 날에도 드시나요", 9),
+                                         self.entry(498875, "연말에 가족끼리 외식하시나요", 9),
+                                         self.entry(498900, "망포치과, 사랑니 발치 후기", 9)],
+                 ("17978951", "963"): []}
+        posts = discover_cafe_posts(BOARDS, set(), self.DATES, [], self.CONFIG,
+                                    fetcher=lambda club, menu: table[(club, menu)])
+        self.assertEqual([post.target.post for post in posts], ["498900"])
+
+    def test_skipped_daily_post_is_not_recorded(self):
+        table = {("25103732", "569"): [self.entry(499068, "배달 음식 남으면 다음 날에도 드시나요", 9)],
+                 ("17978951", "963"): []}
+        known = set()
+        posts = discover_cafe_posts(BOARDS, known, self.DATES, [], self.CONFIG,
+                                    fetcher=lambda club, menu: table[(club, menu)])
+        self.assertEqual(posts, [])
+        self.assertEqual(known, set())
+
+    def test_same_article_is_collected_after_retitle(self):
+        table = {("25103732", "569"): [self.entry(499068, "배달 음식 남으면 다음 날에도 드시나요", 9)],
+                 ("17978951", "963"): []}
+        known = set()
+        self.assertEqual(discover_cafe_posts(BOARDS, known, self.DATES, [], self.CONFIG,
+                                             fetcher=lambda club, menu: table[(club, menu)]), [])
+        # 다음 날 같은 글번호의 제목·내용을 업체 글로 고쳐 쓴 경우
+        table[("25103732", "569")] = [self.entry(499068, "망포치과, 임플란트 상담 후기", 10)]
+        posts = discover_cafe_posts(BOARDS, known, self.DATES, [], self.CONFIG,
+                                    fetcher=lambda club, menu: table[(club, menu)])
+        self.assertEqual([post.target.post for post in posts], ["499068"])
+        self.assertEqual(posts[0].keyword, "망포치과")
+
+    def test_client_keywords_make_a_post_business(self):
+        table = {("25103732", "569"): [self.entry(498900, "365온결 이야기", 9)],
+                 ("17978951", "963"): []}
+        posts = discover_cafe_posts(BOARDS, set(), self.DATES, [], self.CONFIG,
+                                    fetcher=lambda club, menu: table[(club, menu)],
+                                    title_keywords=["365온결"])
+        self.assertEqual([post.target.post for post in posts], ["498900"])
+
+    def test_board_title_keywords_are_used(self):
+        boards = copy.deepcopy(BOARDS)
+        for board in boards:
+            if board["owner"] == "fncad":
+                board["title_keywords"] = ["죽본맘"]
+        table = {("25103732", "569"): [self.entry(498900, "죽본맘 모임 후기", 9)],
+                 ("17978951", "963"): []}
+        posts = discover_cafe_posts(boards, set(), self.DATES, [], self.CONFIG,
+                                    fetcher=lambda club, menu: table[(club, menu)])
+        self.assertEqual([post.target.post for post in posts], ["498900"])
+
+    def test_sheet_keywords_are_used(self):
+        table = {("25103732", "569"): [self.entry(498900, "어금니 하나 없이도 드실 수 있어요", 9)],
+                 ("17978951", "963"): []}
+        posts = discover_cafe_posts(BOARDS, set(), self.DATES, ["어금니 하나"], self.CONFIG,
+                                    fetcher=lambda club, menu: table[(club, menu)])
+        self.assertEqual([post.target.post for post in posts], ["498900"])
+
+    def test_space_insensitive_title_match(self):
+        table = {("25103732", "569"): [self.entry(498900, "임 플 란 트 걱정", 9)],
+                 ("17978951", "963"): []}
+        posts = discover_cafe_posts(BOARDS, set(), self.DATES, [], self.CONFIG,
+                                    fetcher=lambda club, menu: table[(club, menu)])
+        self.assertEqual([post.target.post for post in posts], ["498900"])
 
 
 if __name__ == "__main__":

@@ -53,6 +53,15 @@ LIST_RETRY_WAITS = (5.0, 15.0)
 POST_TEXT_LIMIT = 20000
 KEYWORD_LIMIT = 30
 
+# 제휴 카페는 첫날 일상글로 올렸다가 다음 날 같은 글을 업체 글로 고쳐 쓰는 경우가 있다
+# (죽본맘, 2026-12-10 확인). 그런 일상글을 시트에 넣으면 고친 업체 글이 새 글로 안 잡히므로,
+# 제목에 업체·업종 키워드가 하나도 없으면 일상글로 보고 이번 회차에서 건너뛴다.
+DEFAULT_TITLE_KEYWORDS = (
+    "치과", "임플란트", "라미네이트", "충치", "사랑니", "교정", "스케일링", "미백",
+    "신경치료", "잇몸", "보철", "크라운", "인레이", "틀니", "발치", "검진", "진료",
+    "원장", "병원", "의원", "한의원", "피부과", "세무사",
+)
+
 # 8개 업체를 한 번에 돌 때 공용 블로그를 업체마다 다시 읽지 않도록 실행 안에서만 캐시한다.
 _LIST_CACHE = {}
 _BODY_CACHE = {}
@@ -209,6 +218,35 @@ def _flat(text) -> str:
     return SPACE_RE.sub("", str(text or ""))
 
 
+def business_title_keywords(board=None, *sources) -> list:
+    """카페 글 제목이 업체 글인지 볼 때 쓰는 키워드 목록.
+
+    게시판의 `title_keywords`, 넘겨받은 업체 키워드(시트 기존 키워드·핵심 키워드·브랜드·화자)에
+    기본 의료·업종 키워드(`DEFAULT_TITLE_KEYWORDS`)를 더한다.
+    """
+    words = []
+    groups = list(sources) + [DEFAULT_TITLE_KEYWORDS]
+    if isinstance(board, dict):
+        groups.append(board.get("title_keywords"))
+    for group in groups:
+        if isinstance(group, str):
+            group = [group]
+        for word in group or ():
+            text = str(word or "").strip()
+            if len(_flat(text)) < 2 or text in words:
+                continue
+            words.append(text)
+    return words
+
+
+def is_business_title(title, keywords) -> bool:
+    """제목(공백 무시)에 업체·업종 키워드가 하나라도 있으면 업체 글이다."""
+    flat = _flat(decode_title(title))
+    if not flat:
+        return False
+    return any(len(_flat(word)) >= 2 and _flat(word) in flat for word in keywords or ())
+
+
 def _hits(text_flat: str, phrases) -> list:
     return [phrase for phrase in phrases or ()
             if len(_flat(phrase)) >= 2 and _flat(phrase) in text_flat]
@@ -315,7 +353,7 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
 
 
 def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: int = 20,
-                        fetcher=None) -> list:
+                        fetcher=None, title_keywords=()) -> list:
     """제휴 카페 게시판의 새 글을 이번 회차 범위에서 찾는다.
 
     카페는 글 목록 API 가 없어 블로그처럼 훑지 못했는데, 제휴 게시판은 비로그인으로도
@@ -323,10 +361,20 @@ def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: i
 
     - 공지글은 제외하고, 이번 회차(회차 시작일~종료일) 글만 본다.
     - 이미 시트에 있거나 `수집 이력`(`known`)에 있는 글은 건너뛴다.
+    - 제목에 업체·업종 키워드가 하나도 없는 일상글은 건너뛴다(시트·수집 이력에 남기지 않아,
+      다음 날 업체 글로 고쳐 쓰면 그때 새 글로 수집된다).
     - 키워드는 `discover_posts` 와 같은 방식(`derive_keyword`)으로 제목에서 뽑는다.
     - 매체 표기는 설정(`config`)을 따른다. `cafe_boards` 의 계약 구분이 들어가 있어
       그 게시판 글은 본문을 열지 않고도 `실명 카페`/`익명 카페` 로 붙는다.
     """
+    extra_keywords = []
+    for group in (title_keywords, known_keywords):
+        if isinstance(group, str):
+            group = [group]
+        for word in group or ():
+            text = str(word or "").strip()
+            if text and text not in extra_keywords:
+                extra_keywords.append(text)
     if not dates or not boards:
         return []
     fetch = fetcher or list_board_articles
@@ -348,7 +396,9 @@ def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: i
             LOG.warning("카페 게시판 %s(%s/%s) 목록을 읽지 못했습니다: %s",
                         owner, club_id, menu_id, exc)
             continue
+        keywords = business_title_keywords(board, extra_keywords)
         added = 0
+        daily = 0
         for entry in entries:
             if getattr(entry, "notice", False):
                 continue
@@ -359,6 +409,12 @@ def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: i
             if target.key in known:
                 LOG.info("[카페 새 글] %s %s 은 이미 있는 글이라 건너뜀", owner, entry.article_id)
                 continue
+            if not is_business_title(entry.title, keywords):
+                # 일상글: 시트에도 `수집 이력`에도 남기지 않는다(다음 날 업체 글로 고쳐 쓰면 수집된다).
+                daily += 1
+                LOG.info("[카페 일상글] %s %s 건너뜀(제목에 업체 키워드 없음): %s",
+                         owner, entry.article_id, str(entry.title or "")[:40])
+                continue
             keyword = derive_keyword(entry.title, known_keywords)
             found.append(Post(entry.date, keyword, target, media_label(target, config), 0))
             known.add(target.key)
@@ -368,6 +424,8 @@ def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: i
             if len(found) >= max_new:
                 LOG.info("카페 새 글 %d건을 채워 더 찾지 않습니다.", max_new)
                 return found
+        if daily:
+            LOG.info("카페 게시판 %s 일상글 %d건은 수집하지 않았습니다.", owner, daily)
         if added:
             LOG.info("카페 게시판 %s 새 글 %d건 추가", owner, added)
     return found

@@ -230,6 +230,22 @@ def fill_cafe_speakers(rows, config: dict, speakers: dict, reader=None) -> int:
     return filled
 
 
+def cafe_business_keywords(channel_info: dict) -> list:
+    """카페 글 제목을 업체 글로 볼 때 쓰는 업체 키워드(핵심 키워드·브랜드·화자)."""
+    words = []
+    sources = [channel_info.get("core_keywords") or (), channel_info.get("brands") or ()]
+    speakers = channel_info.get("speakers") or {}
+    sources.extend([speakers.get("real") or (), speakers.get("anon") or ()])
+    for group in sources:
+        if isinstance(group, str):
+            group = [group]
+        for word in group:
+            text = str(word or "").strip()
+            if text and text not in words:
+                words.append(text)
+    return words
+
+
 def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
                   cafe_boards=()) -> list:
     """채널의 새 글 중 우리 글로 판별된 것을 찾아 글 목록에 더한다.
@@ -262,10 +278,13 @@ def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
         speakers=channel_info.get("speakers") or {},
         max_new=limit)
     # 제휴 카페 게시판(ArticleListV2)은 블로그 목록 API 가 없는 카페 글을 직접 모은다.
+    # 제목이 업체 글인지 볼 때는 시트 기존 키워드에 더해 핵심 키워드·브랜드·화자를 함께 쓴다.
     if cafe_boards and len(found) < limit:
+        cafe_title_keywords = cafe_business_keywords(channel_info)
         cafe_found = discover_cafe_posts(
             cafe_boards, known | {post.target.key for post in found},
-            dates, keywords, effective, max_new=limit - len(found))
+            dates, keywords, effective, max_new=limit - len(found),
+            title_keywords=cafe_title_keywords)
         found.extend(cafe_found)
     if found:
         LOG.info("새 글 %d건을 찾아 순위 표에 넣습니다: %s", len(found),
