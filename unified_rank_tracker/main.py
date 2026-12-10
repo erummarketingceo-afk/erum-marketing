@@ -47,12 +47,13 @@ from .cycle import (
     cycle_start,
     tab_title,
 )
+from . import cafe
 from .discover import discover_posts
 from .history import post_urls as history_urls
 from .history import read_history, record as record_history, seen_keys
 from .master import MASTER_SHEET_ID, MASTER_TAB, channels_from_declared, read_channels
 from .media import is_mixed, media_label, normalize_class, parse_target, same_media
-from .speakers import speaker_class, speaker_phrases
+from .speakers import ANON, REAL, found_speaker, speaker_class, speaker_phrases
 from .sheets import (
     SheetClient,
     SheetsError,
@@ -152,6 +153,80 @@ def mixed_media(target, config: dict, speakers: dict, text: str = "", current: s
     if not speaker:
         return current
     return media_label(target, config, auto=speaker)
+
+
+def cafe_media(target, config: dict, speakers: dict, snippet: str = "", current: str = "",
+               reader=None) -> str:
+    """`실명/익명 혼합` 카페 글의 매체 표기를 정한다. 못 정하면 빈 문자열.
+
+    - 공개 카페 글은 본문(+본문 이미지 OCR) 전체를 읽어 정한다. 글이 200 으로 오면
+      실명 화자가 없을 때 `익명` 이다(검색 스니펫만 보고 단정하지 않는다).
+    - 비공개(401 등)라 본문을 읽지 못했으면 검색 스니펫에 화자가 **명시된 경우에만**
+      정한다. 화자가 안 보이면 빈 문자열을 돌려 기본 표기(`카페 / 죽본맘`)를 지킨다.
+
+    이미 구분이 붙은 행, 혼합 채널이 아닌 행도 빈 문자열(현재 표기 유지)이다.
+    """
+    if not is_mixed(target, config):
+        return ""
+    if normalize_class(str(current or "").split("/")[0].strip()):
+        return ""
+    real = (speakers or {}).get("real") or ()
+    anon = (speakers or {}).get("anon") or ()
+    read = reader or cafe.read_text
+    result = read(target.owner, target.post, real=real, anon=anon) or {}
+    if result.get("ok"):
+        text = result.get("text") or ""
+        speaker = speaker_class(text, real, anon)
+        if not speaker:
+            return ""
+        LOG.info("[카페 본문] %s/%s → %s(%s%s)", target.owner, target.post, speaker,
+                 "화자: " + found_speaker(text, real if speaker == REAL else anon)
+                 if found_speaker(text, real if speaker == REAL else anon) else "화자 없음",
+                 ", OCR" if result.get("ocr") else "")
+        return media_label(target, config, auto=speaker)
+    if found_speaker(snippet, real):
+        LOG.info("[카페 비공개] %s/%s → 실명(스니펫 화자: %s)",
+                 target.owner, target.post, found_speaker(snippet, real))
+        return media_label(target, config, auto=REAL)
+    if found_speaker(snippet, anon):
+        LOG.info("[카페 비공개] %s/%s → 익명(스니펫 화자: %s)",
+                 target.owner, target.post, found_speaker(snippet, anon))
+        return media_label(target, config, auto=ANON)
+    return ""
+
+
+def row_media(target, config: dict, speakers: dict, snippet: str = "", current: str = "",
+              reader=None) -> str:
+    """행 하나의 매체 표기를 정한다(카페는 본문/OCR, 블로그는 스니펫). 정하지 못하면 현재 표기."""
+    if target is None:
+        return current
+    if getattr(target, "kind", "") == "cafe":
+        return cafe_media(target, config, speakers, snippet, current, reader=reader) or current
+    return mixed_media(target, config, speakers, snippet, current) or current
+
+
+def fill_cafe_speakers(rows, config: dict, speakers: dict, reader=None) -> int:
+    """아직 `실명`/`익명`이 없는 혼합 카페 행을 글 본문(+OCR)으로 판별한다.
+
+    오늘 검색 결과에 없어(미노출) 순위를 못 찾은 행도 공개 카페 글이면 본문을 읽을 수 있으므로
+    실행에서 한 번 판별해 둔다. 같은 글은 `cafe` 모듈 캐시로 한 번만 부른다.
+    """
+    filled = 0
+    for row in rows or []:
+        target = row.target
+        if target is None or getattr(target, "kind", "") != "cafe":
+            continue
+        if not is_mixed(target, config):
+            continue
+        if normalize_class(str(row.media or "").split("/")[0].strip()):
+            continue
+        label = cafe_media(target, config, speakers, "", row.media, reader=reader)
+        if label:
+            row.media = label
+            filled += 1
+    if filled:
+        LOG.info("카페 본문으로 실명/익명 %d건을 판별했습니다.", filled)
+    return filled
 
 
 def add_new_posts(posts, dates, channel_info, effective, args, extra_known=()) -> list:
@@ -291,10 +366,12 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     if new_posts:
         posts = merge_posts(posts, new_posts)
         rows = build_rows(posts, existing, dates, config=effective)
+    # 카페 혼합 행은 순위 조회 전에 본문(+OCR)으로 실명/익명을 먼저 정한다.
+    cafe_filled = fill_cafe_speakers(rows, effective, channel_info.get("speakers") or {})
     summary = {"client": name, "sheet_id": sheet_id, "tab": tab_title_actual,
                "cycle": f"{start.isoformat()}~{end.isoformat()}", "created": ensured["created"],
                "header_row": header_row, "rows": len(rows), "added": 0,
-               "detected": len(new_posts),
+               "detected": len(new_posts), "cafe_filled": cafe_filled,
                "ranked": 0, "미노출": 0, "오류": 0, "errors": []}
     start_row = header_row + 1
     write_common = dict(blank_rows=blank_rows, dry_run=args.dry_run,
@@ -373,8 +450,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                 finding = findings.get(target.key) if target is not None else None
                 if finding is not None:
                     rows[idx].ranks[day] = rank_label(finding.rank)
-                    rows[idx].media = mixed_media(target, effective, speakers,
-                                                  finding.text, rows[idx].media) or rows[idx].media
+                    rows[idx].media = row_media(target, effective, speakers,
+                                                finding.text, rows[idx].media)
                     summary["ranked"] += 1
                 elif idx in ours_indexes:
                     rows[idx].ranks[day] = "미노출"
@@ -395,8 +472,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                     finding.target, effective, auto=speaker_class(
                         finding.text, speakers.get("real") or (),
                         speakers.get("anon") or ()))
-                media = mixed_media(finding.target, effective, speakers,
-                                    finding.text, media) or media
+                media = row_media(finding.target, effective, speakers, finding.text, media)
                 when = post.date if post is not None else day
                 claimed = None
                 for idx in unclaimed:
@@ -508,6 +584,9 @@ def main(argv=None) -> int:
                      item.get("detected", 0),
                      item["ranked"], item["미노출"], item["오류"],
                      " (새 탭)" if item["created"] else "")
+            if item.get("cafe_filled"):
+                LOG.info("%s: 카페 본문으로 실명/익명 %d건 판별", item["client"],
+                         item["cafe_filled"])
 
     if args.summary_out:
         with open(args.summary_out, "w", encoding="utf-8") as handle:

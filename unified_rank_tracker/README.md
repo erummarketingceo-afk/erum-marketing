@@ -44,7 +44,29 @@ GitHub Actions `unified-rank-tracker.yml` 이 3시간 간격(KST 00:15부터)과
 
 실명/익명 화자 목록은 `clients.json` 업체별 `speakers.real` / `speakers.anon` 에 둔다.
 혼합 채널은 새 글 수집 때 전용 채널이어도 본문을 한 번 읽어 구분을 정한다.
-이미 행에 구분이 적혀 있으면 그 값을 그대로 두고, 비어 있을 때만 스니펫으로 채운다.
+이미 행에 구분이 적혀 있으면 그 값을 그대로 두고, 비어 있을 때만 다시 정한다.
+
+### 카페 글 본문과 본문 이미지 OCR (`cafe.py`)
+
+카페 글은 검색 스니펫(제목 + 미리보기 2줄)에 화자가 잘려 실명 화자가 안 보이는 일이 많고,
+본문이 블로그 글을 캡처한 **이미지**로 들어가는 일도 많다. 그래서 혼합 카페 행은
+순위 조회 전에 글 본문을 읽어 구분을 정한다(`fill_cafe_speakers`, 하루 한 번 실행에서
+오늘 노출되지 않은 행까지).
+
+- 본문 API: `apis.naver.com/cafe-web/cafe-articleapi/v2.1/cafes/{카페}/articles/{글번호}`
+  (`Referer: https://m.cafe.naver.com/`). 슬러그는 `useCafeId=false`, 숫자 아이디는 `true`.
+- 200: `subject` + `contentHtml` 글자에서 화자를 찾는다. 이미 화자가 잡히면 OCR 은 건너뛴다.
+- 못 찾으면 본문 이미지(앞쪽 최대 8장, 1장당 10초·8MB 제한)를 받아 `tesseract -l kor+eng --psm 6`
+  으로 글자를 읽어 이어 붙인다. 실명 화자가 나오면 거기서 멈춘다.
+- 401/403(비공개·회원 전용): 본문을 못 읽은 것으로 보고, **검색 스니펫에 화자가 명시된 경우에만**
+  실명/익명을 정한다. 화자가 안 보이면 `카페 / 죽본맘` 기본 표기를 유지한다.
+- 본문 전체를 읽었는데 실명 화자가 없으면 `익명 카페` 다.
+- `tesseract` 가 없으면 OCR 만 건너뛴다(에러 없음). GitHub Actions 에서는 `GITHUB_ACTIONS=true`
+  이고 tesseract 가 없을 때 한 번 `sudo apt-get install tesseract-ocr tesseract-ocr-kor` 을
+  시도한다(2026-12-10 현재 GitHub App 에 `workflows` 권한이 없어 워크플로 파일을 push 할 수
+  없어서 코드 쪽에 둔 대체 경로다. 워크플로에 설치 스텝을 넣을 수 있게 되면 코드 쪽 시도는
+  그대로 두어도 무해하다).
+- 같은 글은 실행 안에서 한 번만 읽고, 이미지 OCR 결과도 주소별로 캐시한다.
 
 ## 수집 이력 (지운 행 재추가 방지)
 
@@ -145,6 +167,7 @@ python -m unittest discover -s tests -t .                        # 테스트
 - `collector.py` 네이버 통합검색 카드 파싱, 우리 글 판별
 - `media.py` 링크 정규화, 매체 표기, 혼합 채널 표시
 - `speakers.py` 실명/익명 화자 키워드로 혼합 채널 글의 구분 정하기
+- `cafe.py` 카페 글 본문 읽기와 본문 이미지 한글 OCR(`tesseract`)
 - `history.py` 마스터 `수집 이력` 탭(지운 행 재추가 방지)
 - `channels.py` 채널 목록 → 매체 구분·보유 아이디·브랜드 문구
 - `layout.py` `1번 구조` 배치
