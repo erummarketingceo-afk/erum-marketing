@@ -245,6 +245,27 @@ def cached_title(target) -> str:
     return ""
 
 
+_BOARD_TITLES = {}
+
+
+def cached_board_titles(club_id, menu_id) -> dict:
+    """제휴 게시판 글 목록의 `{글번호: 제목}`.
+
+    카페 글 본문 API 는 회원 전용 카페에서 401 이 오는데, 게시판 목록 API 는 열려 있다.
+    그래서 글 제목은 게시판 목록에서 먼저 찾는다(2026-12-10 이비안 죽본맘 1낱말 키워드 정리).
+    """
+    key = (str(club_id), str(menu_id))
+    if key not in _BOARD_TITLES:
+        try:
+            entries = list_board_articles(club_id, menu_id)
+        except Exception as exc:  # noqa: BLE001 - 목록이 막혀도 트래커는 돌아야 한다
+            LOG.warning("카페 게시판 %s/%s 목록을 읽지 못했습니다: %s", club_id, menu_id, exc)
+            entries = []
+        _BOARD_TITLES[key] = {str(entry.article_id): entry.title
+                              for entry in entries if entry.title}
+    return _BOARD_TITLES[key]
+
+
 def clear_cache() -> None:
     _LIST_CACHE.clear()
     _BODY_CACHE.clear()

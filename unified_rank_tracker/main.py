@@ -49,8 +49,8 @@ from .cycle import (
     tab_title,
 )
 from . import cafe, notify
-from .discover import (cached_title, derive_keyword, discover_cafe_posts, discover_posts,
-                       is_sentence)
+from .discover import (cached_board_titles, cached_title, derive_keyword, discover_cafe_posts,
+                       discover_posts, is_sentence)
 from .history import post_urls as history_urls
 from .history import read_history, record as record_history, seen_keys
 from .layout import normalize_cycle_tab
@@ -460,7 +460,21 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     existing_all = parse_table_rows(values, table, day, links)
     target_keywords = client.get("target_keywords") or []
     # 낱말 하나짜리 키워드는 그 글의 제목을 읽어 더 자세한 키워드로 정리한다(테스트에서는 끈다).
-    title_reader = None if getattr(args, "no_titles", False) else cached_title
+    cafe_board_by_owner = {str(board.get("owner") or "").lower(): board
+                           for board in client.get("cafe_boards") or []
+                           if isinstance(board, dict)}
+
+    def read_post_title(target):
+        """글 제목. 제휴 게시판 글은 목록 API 에서, 나머지는 글 화면에서 읽는다."""
+        if target is not None and getattr(target, "kind", "") == "cafe":
+            board = cafe_board_by_owner.get(str(target.owner).lower())
+            if board:
+                titles = cached_board_titles(board.get("club_id"), board.get("menu_id"))
+                if titles.get(str(target.post)):
+                    return titles[str(target.post)]
+        return cached_title(target)
+
+    title_reader = None if getattr(args, "no_titles", False) else read_post_title
     cleaned = clean_keywords(existing_all, lexicon, target_keywords=target_keywords,
                              title_reader=title_reader)
     existing = [] if ensured["created"] else existing_all
