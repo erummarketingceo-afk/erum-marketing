@@ -1,0 +1,35 @@
+name: 텔레그램 개인 알림 발송
+
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        description: '보낼 메시지'
+        required: true
+      chat_id:
+        description: '수신 Chat ID'
+        required: false
+        default: '7870055402'
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 텔레그램 발송
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ inputs.chat_id }}
+          TEXT: ${{ inputs.text }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          url = f"https://api.telegram.org/bot{os.environ['BOT_TOKEN']}/sendMessage"
+          data = json.dumps({
+              "chat_id": os.environ["CHAT_ID"],
+              "text": os.environ["TEXT"],
+              "disable_web_page_preview": True,
+          }).encode("utf-8")
+          req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              print(resp.read().decode("utf-8"))
+          PY
