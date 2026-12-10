@@ -65,15 +65,15 @@ def build_message(summaries, day, run_url: str = "") -> str:
             lines.append("오류: " + ", ".join(str(value) for value in item["errors"][:5]))
         url = sheet_url(item.get("sheet_id"))
         if item.get("sheet_id"):
-            lines.append(f"시트: {url}")
+            lines.extend(["", f"시트: {url}"])
     else:
-        lines = [f"{day.month}/{day.day} 8개 업체 순위 수집 완료"]
+        lines = [f"{day.month}/{day.day} 8개 업체 순위 수집 완료", ""]
         lines.extend(_client_line(item) for item in summaries)
         failed = [item.get("client") for item in summaries if item.get("error")]
         if failed:
-            lines.append("실패: " + ", ".join(str(name) for name in failed))
+            lines.extend(["", "실패: " + ", ".join(str(name) for name in failed)])
     if run_url:
-        lines.append(f"실행: {run_url}")
+        lines.extend(["", f"실행: {run_url}"])
     text = "\n".join(lines)
     return text[:MESSAGE_LIMIT]
 

@@ -23,7 +23,8 @@ class MessageTest(unittest.TestCase):
         self.assertIn("오류 1", text)
         self.assertIn("https://docs.google.com/spreadsheets/d/13-pAgJRmKXCsx9ib1KCwuTcRV0_jNKmB7X51OJp2aF0/edit",
                       text)
-        self.assertIn("실행: https://github.com/x/y/actions/runs/1", text)
+        self.assertIn("\n\n시트: ", text)
+        self.assertIn("\n\n실행: https://github.com/x/y/actions/runs/1", text)
         self.assertNotIn("·", text)
 
     def test_multi_client_message_lists_each_and_failures(self):
