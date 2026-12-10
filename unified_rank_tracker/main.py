@@ -760,6 +760,9 @@ def main(argv=None) -> int:
                              f"(기본 {DEFAULT_MAX_NEW_POSTS}, clients.json 의 max_new_posts 로 업체별 지정)")
     parser.add_argument("--only-errors", action="store_true",
                         help="오늘 칸이 비었거나 오류인 키워드 묶음만 다시 조회(차단 복구용)")
+    parser.add_argument("--all-keywords", action="store_true",
+                        help="날짜를 지정한 실행에서도 모든 키워드를 다시 조회한다"
+                             "(지정하지 않으면 비었거나 오류인 칸만 조회)")
     parser.add_argument("--no-master", action="store_true",
                         help="마스터 시트를 읽지 않고 시트 상단 채널 목록만 쓴다")
     parser.add_argument("--seed-history", action="store_true",
@@ -773,6 +776,12 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    # 날짜를 직접 지정한 백필 실행(`-f date=...`)은 이미 채운 칸을 다시 조회하지 않고
+    # 비었거나 오류인 칸만 채운다. 차단(403)으로 못 받은 칸을 복구할 때 검색 요청을
+    # 크게 줄여 다시 차단에 걸리지 않게 하려는 것이다. `--all-keywords` 로 끈다.
+    if args.date and not args.limit and not args.dry_run and not args.all_keywords:
+        args.only_errors = True
+        logging.warning("날짜 지정 실행이라 비었거나 오류인 키워드만 다시 조회합니다(--all-keywords 로 해제)")
     day = date.fromisoformat(args.date) if args.date else datetime.now(KST).date()
     config = load_config()
     if str(args.client).strip().lower() == "links":
