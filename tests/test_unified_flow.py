@@ -457,5 +457,42 @@ class NewPostLimitTest(unittest.TestCase):
         self.assertEqual(len(found), 1)
 
 
+class ErrorKeepsPreviousValueTest(unittest.TestCase):
+    """차단으로 값을 못 받아도 오늘 이미 적힌 순위·미노출은 지우지 않는다."""
+
+    def run_with(self, ranks, error):
+        data = [tab_row("망포 임플란트", "12/03", "카페 / 죽본맘", ranks)]
+        fake = FakeSheets(data, links={DATA_ROW: "https://cafe.naver.com/fncad/1"})
+        with mock.patch.object(tracker_main, "fetch_entries", side_effect=error):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake, args())
+        _, rows = fake.written()
+        return summary, rows
+
+    def test_block_keeps_today_value(self):
+        summary, rows = self.run_with({"12/09": "2위"}, tracker_main.BlockedError("403"))
+        self.assertEqual(rows[0][3 + DATALABELS.index("12/09")], "2위")
+        self.assertEqual(summary["kept"], 1)
+        self.assertEqual(summary["오류"], 0)
+
+    def test_block_marks_error_when_today_is_blank(self):
+        summary, rows = self.run_with({}, tracker_main.BlockedError("403"))
+        self.assertEqual(rows[0][3 + DATALABELS.index("12/09")], "오류")
+        self.assertEqual(summary["오류"], 1)
+        self.assertEqual(summary["kept"], 0)
+
+    def test_consecutive_block_keeps_other_groups_values(self):
+        data = [tab_row("망포 임플란트", "12/03", "카페 / 죽본맘", {"12/09": "3위"}),
+                tab_row("망포치과", "12/04", "카페 / 죽본맘", {"12/09": "미노출"})]
+        fake = FakeSheets(data, links={DATA_ROW: "https://cafe.naver.com/fncad/1"})
+        with mock.patch.object(tracker_main, "fetch_entries",
+                               side_effect=tracker_main.BlockedError("403")):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake, args())
+        _, rows = fake.written()
+        # 연속 3회 차단으로 중단되도 남은 키워드 묶음의 기존 값을 지우지 않는다.
+        self.assertEqual([row[3 + DATALABELS.index("12/09")] for row in rows], ["3위", "미노출"])
+        self.assertEqual(summary["오류"], 0)
+        self.assertEqual(summary["kept"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

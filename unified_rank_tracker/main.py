@@ -330,6 +330,25 @@ def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
     return found
 
 
+def error_value(rows, indexes, day) -> tuple:
+    """차단·읽기 실패한 키워드 묶음에 `오류`를 적는다.
+
+    오늘 칸에 이미 값(순위·미노출)이 있으면 지우지 않고 그대로 둔다. 나중에 다시 돌렸을 때
+    차단이 겹쳤다고 이미 받아 둔 순위를 잃지 않게 한다(2026-12-10 송하림 재실행에서 차단으로
+    값이 덮어써질 뻔한 것을 막음).
+    돌려주는 값: (오류로 적은 행 수, 지키던 값을 남긴 행 수)
+    """
+    marked = kept = 0
+    for idx in indexes:
+        current = str(rows[idx].ranks.get(day) or "")
+        if current and current != "오류":
+            kept += 1
+            continue
+        rows[idx].ranks[day] = "오류"
+        marked += 1
+    return marked, kept
+
+
 def write_table(sheets: SheetClient, sheet_id: str, tab_title: str, dates: list, rows: list,
                 **kwargs) -> None:
     """순위 표를 쓴다.
@@ -463,7 +482,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                "design": {"deleted_rows": design.get("deleted_rows", 0),
                           "rules": design.get("rules_deleted", 0),
                           "applied": design.get("applied", False)},
-               "ranked": 0, "미노출": 0, "오류": 0, "errors": []}
+               "ranked": 0, "미노출": 0, "오류": 0, "kept": 0, "errors": []}
     start_row = header_row + 1
     write_common = dict(blank_rows=blank_rows, dry_run=args.dry_run,
                         start_row=start_row, last_col=table["last_col"])
@@ -595,27 +614,28 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         except BlockedError as exc:
             blocked_streak += 1
             LOG.error("[%s][%d/%d] %s 차단/재시도 실패: %s", name, order + 1, len(group_items), keyword, exc)
-            for idx in indexes:
-                rows[idx].ranks[day] = "오류"
-                summary["오류"] += 1
+            marked, kept = error_value(rows, indexes, day)
+            summary["오류"] += marked
+            summary["kept"] += kept
             summary["errors"].append(f"{keyword}: 차단")
             if blocked_streak >= MAX_CONSECUTIVE_BLOCKS:
                 LOG.error("[%s] 연속 %d회 차단으로 남은 키워드는 조회하지 않고 '오류'로 적습니다.",
                           name, blocked_streak)
                 for _, rest_keyword in group_items[order + 1:]:
                     rest_norm = norm_keyword(rest_keyword)
-                    for row in rows:
-                        if norm_keyword(row.keyword) == rest_norm:
-                            row.ranks[day] = "오류"
-                            summary["오류"] += 1
+                    rest_indexes = [idx for idx, row in enumerate(rows)
+                                    if norm_keyword(row.keyword) == rest_norm]
+                    marked, kept = error_value(rows, rest_indexes, day)
+                    summary["오류"] += marked
+                    summary["kept"] += kept
                 summary["errors"].append(f"연속 차단으로 중단(남은 {len(group_items) - order - 1}건 오류)")
                 break
         except Exception as exc:  # noqa: BLE001 - 키워드 단위로 남기고 계속
             blocked_streak = 0
             LOG.warning("[%s][%d/%d] %s 읽기 실패: %s", name, order + 1, len(group_items), keyword, exc)
-            for idx in indexes:
-                rows[idx].ranks[day] = "오류"
-                summary["오류"] += 1
+            marked, kept = error_value(rows, indexes, day)
+            summary["오류"] += marked
+            summary["kept"] += kept
             summary["errors"].append(f"{keyword}: {exc}")
         elapsed = time.monotonic() - started
         if order + 1 < len(group_items):
@@ -626,8 +646,9 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     summary["rows"] = len(rows)
     write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
     remember(rows)
-    LOG.info("[%s] 완료: 행 %d(새 행 %d) / 노출 %d / 미노출 %d / 오류 %d",
-             name, len(rows), summary["added"], summary["ranked"], summary["미노출"], summary["오류"])
+    LOG.info("[%s] 완료: 행 %d(새 행 %d) / 노출 %d / 미노출 %d / 오류 %d%s",
+             name, len(rows), summary["added"], summary["ranked"], summary["미노출"], summary["오류"],
+             f" (차단 전에 받은 값 유지 {summary['kept']}행)" if summary.get("kept") else "")
     return summary
 
 
