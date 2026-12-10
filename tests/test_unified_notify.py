@@ -37,6 +37,15 @@ class MessageTest(unittest.TestCase):
     def test_message_is_short_enough(self):
         self.assertLessEqual(len(notify.build_message(MANY, DAY)), notify.MESSAGE_LIMIT)
 
+    def test_links_message_lists_clients_and_master(self):
+        text = notify.build_links_message({
+            "clients": [{"name": "365온결치과", "sheet_id": "abc"}],
+            "master": {"sheet_id": "master123"},
+        })
+        self.assertIn("[상위노출 트래킹 시트 모음]", text)
+        self.assertIn("365온결치과\nhttps://docs.google.com/spreadsheets/d/abc/edit", text)
+        self.assertIn("이룸 펜타 통합 블로그/카페 마스터\nhttps://docs.google.com/spreadsheets/d/master123/edit", text)
+
 
 class SendTest(unittest.TestCase):
     def test_send_skips_without_token(self):

@@ -78,6 +78,20 @@ def build_message(summaries, day, run_url: str = "") -> str:
     return text[:MESSAGE_LIMIT]
 
 
+def build_links_message(config: dict) -> str:
+    """8개 업체 시트와 마스터 시트 링크 모음."""
+    blocks = ["[상위노출 트래킹 시트 모음]"]
+    for client in config.get("clients") or []:
+        name = client.get("name") or "?"
+        sid = client.get("sheet_id")
+        if sid:
+            blocks.append(f"{name}\n{sheet_url(sid)}")
+    master = (config.get("master") or {}).get("sheet_id")
+    if master:
+        blocks.append(f"이룸 펜타 통합 블로그/카페 마스터\n{sheet_url(master)}")
+    return "\n\n".join(blocks)[:MESSAGE_LIMIT]
+
+
 def send(text: str, bot_token: str, chat: str, sender=None) -> bool:
     """텔레그램 sendMessage. 실패해도 예외를 올리지 않는다."""
     if not text or not bot_token or not chat:

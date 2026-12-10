@@ -599,6 +599,17 @@ def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     day = date.fromisoformat(args.date) if args.date else datetime.now(KST).date()
     config = load_config()
+    if str(args.client).strip().lower() == "links":
+        text = notify.build_links_message(config)
+        environment = dict(os.environ)
+        if getattr(args, "notify_chat", None):
+            environment["TELEGRAM_CHAT_ID"] = str(args.notify_chat)
+        bot_token = notify.token(environment)
+        if bot_token:
+            notify.send(text, bot_token, notify.chat_id(environment))
+        else:
+            LOG.info("TELEGRAM_BOT_TOKEN 이 없어 링크 알림을 건너뜁니다.")
+        return 0
     clients = pick_clients(config, args.client)
 
     sheets = SheetClient(args.backend)
