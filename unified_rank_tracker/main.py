@@ -174,6 +174,7 @@ def clean_keywords(rows, lexicon, target_keywords=(), title_reader=None) -> int:
     """
     if not lexicon and not target_keywords and title_reader is None:
         return 0
+    vocabulary = keyword_vocabulary(lexicon, target_keywords)
     fixed = 0
     for row in rows or ():
         keyword = str(getattr(row, "keyword", "") or "")
@@ -181,10 +182,11 @@ def clean_keywords(rows, lexicon, target_keywords=(), title_reader=None) -> int:
         as_sentence = bool(keyword) and (is_sentence(keyword) or len(keyword.split()) > 2
                                         or len(keyword) > 20)
         single_word = bool(keyword) and " " not in keyword
-        if not keyword or not (as_sentence or single_word):
+        unknown = bool(keyword) and not known_words(keyword, vocabulary)
+        if not keyword or not (as_sentence or single_word or unknown):
             continue
         source = keyword
-        if single_word and title_reader is not None:
+        if title_reader is not None and (single_word or unknown):
             target = getattr(row, "target", None)
             if target is None and getattr(row, "url", ""):
                 # 시트 행은 글 주소만 가지고 있어서 주소로 글을 찾는다.
@@ -199,7 +201,7 @@ def clean_keywords(rows, lexicon, target_keywords=(), title_reader=None) -> int:
             continue  # 제목을 못 읽었으면 낱말 하나짜리 그대로 둔다
         if single_word and " " not in new:
             continue  # 다시 뽑아도 한 낱말이면 건드리지 않는다
-        if not known_words(new, keyword_vocabulary(lexicon, target_keywords)):
+        if not known_words(new, vocabulary):
             continue  # 낱말 목록·기획안에 없는 말로 끝나면 그대로 둔다
         LOG.info("[키워드 정리] '%s' → '%s'%s", keyword, new,
                  " (제목에서)" if source != keyword else "")
