@@ -4,7 +4,9 @@ from datetime import date
 from unified_rank_tracker.discover import derive_keyword, is_sentence, lexicon_terms
 
 TAX = ["상속세", "상속", "증여", "절세", "상담", "세무사", "세무", "종합소득세",
-       "부가세", "재건축", "아파트", "분담금", "신고", "양도세"]
+       "부가세", "재건축", "아파트", "분담금", "신고", "양도세", "양도소득세", "자금출처", "증빙"]
+HAN = ["돌발성난청", "난청", "이명", "한의원", "침치료", "한약", "벨마비", "한방치료",
+       "증상", "원인", "초기", "관리", "자연치유"]
 
 
 class LexiconKeywordTest(unittest.TestCase):
@@ -33,8 +35,31 @@ class LexiconKeywordTest(unittest.TestCase):
                          "상속세 신고")
 
     def test_no_lexicon_match_falls_back_to_trimmed_head(self):
+        # 낱말 목록이 없어도 문장 꼬리(서술어)는 떼어 낸다.
         self.assertEqual(derive_keyword("세무사가 알려주는 절세 비법입니다", [], ()),
-                         "세무사가 알려주는 절세 비법입니다")
+                         "세무사가 알려주는 절세")
+
+    def test_sentence_tail_words_are_dropped(self):
+        self.assertEqual(derive_keyword("돌발성난청 증상 또 왔다면", [], HAN),
+                         "돌발성난청 증상")
+        self.assertEqual(derive_keyword("벨마비 한의원 찾던 임용 앞둔 30대", [], HAN),
+                         "벨마비 한의원")
+        self.assertEqual(derive_keyword("돌발성난청 한방치료 선택 후", [], HAN),
+                         "돌발성난청 한방치료")
+
+    def test_leading_qualifier_is_kept(self):
+        self.assertEqual(derive_keyword("비거주자 양도소득세, 3가지 쟁점", [], TAX),
+                         "비거주자 양도소득세")
+
+    def test_compound_word_is_split_into_terms(self):
+        self.assertEqual(derive_keyword("양도세세무사", [], TAX), "양도세 세무사")
+
+    def test_long_title_is_cut_on_a_word_boundary(self):
+        keyword = derive_keyword("2026 포브스코리아 프리미엄 브랜드 대상을 수상했습니다", [], HAN)
+        self.assertEqual(keyword, "2026 포브스코리아 프리미엄 브랜드 대상")
+
+    def test_short_word_keeps_its_syllable(self):
+        self.assertEqual(derive_keyword("망포치과", [], HAN), "망포치과")
 
     def test_long_title_is_cut_to_limit(self):
         keyword = derive_keyword("아무말이나 길게 적어놓은 제목입니다 그리고 더 길게", [])

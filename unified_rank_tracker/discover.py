@@ -53,9 +53,29 @@ SPACE_RE = re.compile(r"\s+")
 # 쉼표·물음표 없이 서술어로 끝나는 제목은 통째로 키워드가 되면 안 되므로,
 # 업체별 낱말 목록(`keyword_lexicon`)에서 검색어만 골라 쓴다.
 PREDICATE_RE = re.compile(
-    r"(니다|합니다|됩니다|입니다|습니다|어요|아요|에요|예요|해요|네요|까요|나요|는데|지만|면서|려고|도록|"
-    r"거든|잖아|했다|한다|된다|였다|이다|아도|어도|해도|다|요|죠)$")
+    r"(니다|합니다|됩니다|입니다|습니다|습니|어요|아요|에요|예요|해요|네요|까요|나요|는데|지만|면서|려고|도록|"
+    r"거든|잖아|했다|한다|된다|였다|이다|아도|어도|해도|왔|갔|줬|봤|했|됐|던|면|다|요|죠|네|까)$")
+# 제목에서 떼어 내는 군살: 접속 부사·시간 표지는 검색어가 아니고, 끝에 붙은 조사도 뺀다.
+ADVERBS = ("또", "그리고", "하지만", "그런데", "이제", "아직", "정말", "진짜", "너무", "매우",
+           "아주", "모두", "다시", "먼저", "결국", "특히", "바로", "함께", "거의")
+STOPWORDS = ("후", "전", "때", "뒤", "이후", "때문에", "위해", "대해", "관한")
+LONG_JOSA_RE = re.compile(r"(에서|으로|한테|에게|부터|까지|보다|처럼|라고|이라는|라는)$")
+SHORT_JOSA_RE = re.compile(r"(은|는|이|가|을|를|의|에|로|와|과|도|만)$")
 MAX_LEXICON_TERMS = 3
+
+
+def strip_josa(word: str, single_ok: bool = True) -> str:
+    """낱말 끝 조사를 뗀다.
+
+    한 글자 조사는 낱말의 일부일 때가 많아(`치과`, `광고`) 여러 낱말로 된 구의 끝에서만 뗀다.
+    뗴고 나서 두 글자보다 짧아져도 그대로 둔다.
+    """
+    text = str(word or "")
+    for pattern, allowed in ((LONG_JOSA_RE, True), (SHORT_JOSA_RE, single_ok)):
+        match = pattern.search(text)
+        if match and allowed and len(text) - len(match.group(0)) >= 2:
+            return text[:match.start()]
+    return text
 
 LIST_RETRY_WAITS = (5.0, 15.0)
 POST_TEXT_LIMIT = 20000
@@ -232,13 +252,61 @@ def lexicon_terms(text, lexicon) -> list:
     return [word for _, _, word in picked[:MAX_LEXICON_TERMS]]
 
 
+def trim_sentence(text) -> str:
+    """제목 머리에서 문장 꼬리와 군살을 떼어 검색어만 남긴다.
+
+    `돌발성난청 증상 또 왔다면` → `돌발성난청 증상`,
+    `벨마비 한의원 찾던 임용 앞둔 30대` → `벨마비 한의원`.
+    떼고 나면 남는 말이 없으면 원문을 그대로 돌려준다.
+    """
+    words = [word for word in SPACE_RE.split(str(text or "").strip()) if word]
+    kept = []
+    for word in words:
+        if kept and (word in ADVERBS or word in STOPWORDS or PREDICATE_RE.search(word)):
+            break
+        kept.append(word)
+    if kept:
+        last = strip_josa(kept[-1], single_ok=len(kept) > 1)
+        if last:
+            kept[-1] = last
+    trimmed = " ".join(part for part in kept if part and part not in ADVERBS).strip()
+    return trimmed or str(text or "").strip()
+
+
+def keyword_from_words(trimmed, lexicon) -> str:
+    """제목 머리를 검색어로 다듬는다.
+
+    - 한 낱말 안에 업체 낱말이 둘 이상 붙어 있으면 나눈다(`상속세세무사` → `상속세 세무사`).
+    - 마지막 업체 낱말 뒤에 붙은 군살은 뗀다(`돌발성난청 초기 놓치고 2년` → `돌발성난청 초기`).
+    - 앞쪽의 수식어는 그대로 둔다(`비거주자 양도소득세`).
+    """
+    words = [word for word in SPACE_RE.split(str(trimmed or "").strip()) if word]
+    if not lexicon or not words:
+        return " ".join(strip_josa(word, single_ok=len(words) > 1) if index == len(words) - 1
+                        else word for index, word in enumerate(words))
+    built = []
+    last_term = 0
+    for word in words:
+        found = lexicon_terms(word, lexicon)
+        if len(found) >= 2:
+            built.extend(found)
+            last_term = len(built)
+        else:
+            built.append(strip_josa(word, single_ok=len(words) > 1))
+            if found:
+                last_term = len(built)
+    if not last_term:
+        return " ".join(built)
+    return " ".join(built[:last_term])
+
+
 def derive_keyword(title, known_keywords=(), lexicon=()) -> str:
     """제목에서 핵심 키워드를 뽑는다.
 
     1) 이미 쓰는 키워드가 제목에 들어 있으면 그중 가장 긴 것
-    2) 쉼표·물음표·파이프 앞 머리가 짧은 검색어면 그 머리
-    3) 머리가 문장이면(길거나 서술어로 끝남) 업체 낱말 목록에서 고른 검색어
-    4) 그래도 없으면 머리를 30자로 자른 것
+    2) 쉼표·물음표·파이프 앞 머리에서 문장 꼬리를 떼고(trim_sentence),
+       업체 낱말 목록이 있으면 검색어만 남긴 뒤(keyword_from_words) 30자 안이면 그것
+    3) 30자를 넘으면 단어 경계에서 자른 것
     """
     text = clean_title(title)
     flat = SPACE_RE.sub("", text)
@@ -253,20 +321,14 @@ def derive_keyword(title, known_keywords=(), lexicon=()) -> str:
         return best
     head = SPLIT_RE.split(text)[0].strip()
     head = SPACE_RE.sub(" ", head)
-    if not is_sentence(head):
-        return head[:KEYWORD_LIMIT].strip() or text[:KEYWORD_LIMIT]
-    terms = lexicon_terms(head, lexicon)
-    joined = ""
-    for term in terms:
-        candidate = f"{joined} {term}".strip()
-        if len(candidate) > KEYWORD_LIMIT:
-            break
-        joined = candidate
-    if joined:
-        return joined
-    if len(head) > KEYWORD_LIMIT:
-        head = head[:KEYWORD_LIMIT].strip()
-    return head or text[:KEYWORD_LIMIT]
+    trimmed = keyword_from_words(trim_sentence(head), lexicon)
+    if len(trimmed) > KEYWORD_LIMIT:
+        # 단어 중간에서 자르지 않는다.
+        cut = trimmed[:KEYWORD_LIMIT]
+        if " " in cut and trimmed[KEYWORD_LIMIT:KEYWORD_LIMIT + 1] != " ":
+            cut = cut[:cut.rfind(" ")]
+        trimmed = cut.strip()
+    return trimmed or text[:KEYWORD_LIMIT]
 
 
 def _flat(text) -> str:

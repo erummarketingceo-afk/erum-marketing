@@ -140,7 +140,9 @@ def clean_keywords(rows, lexicon) -> int:
     fixed = 0
     for row in rows or ():
         keyword = str(getattr(row, "keyword", "") or "")
-        if not keyword or not is_sentence(keyword):
+        # 한 낱말이거나 두 낱말짜리 짧은 키워드는 사람이 고른 말일 수 있어 건드리지 않는다.
+        if not keyword or not (is_sentence(keyword) or len(keyword.split()) > 2
+                               or len(keyword) > 20):
             continue
         new = derive_keyword(keyword, [], lexicon)
         if new and new != keyword:
