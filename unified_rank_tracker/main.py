@@ -47,7 +47,7 @@ from .cycle import (
     cycle_start,
     tab_title,
 )
-from . import cafe
+from . import cafe, notify
 from .discover import discover_cafe_posts, discover_posts
 from .history import post_urls as history_urls
 from .history import read_history, record as record_history, seen_keys
@@ -571,6 +571,10 @@ def main(argv=None) -> int:
                         help="순위 조회 없이 지금 시트에 있는 글을 마스터 `수집 이력`에 기록만 한다")
     parser.add_argument("--workflow", default="unified-rank-tracker.yml")
     parser.add_argument("--summary-out", default=None)
+    parser.add_argument("--no-notify", action="store_true",
+                        help="완료 알림(텔레그램)을 보내지 않는다")
+    parser.add_argument("--notify-chat", default=None,
+                        help="완료 알림을 받을 텔레그램 대화 ID(기본: 개인 Chat ID)")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -607,6 +611,16 @@ def main(argv=None) -> int:
     if args.summary_out:
         with open(args.summary_out, "w", encoding="utf-8") as handle:
             json.dump(summaries, handle, ensure_ascii=False, indent=2)
+    if not args.no_notify:
+        environment = dict(os.environ)
+        if getattr(args, "notify_chat", None):
+            environment["TELEGRAM_CHAT_ID"] = str(args.notify_chat)
+        run_url = ""
+        repository = os.getenv("GITHUB_REPOSITORY", "")
+        run_id = os.getenv("GITHUB_RUN_ID", "")
+        if repository and run_id:
+            run_url = f"https://github.com/{repository}/actions/runs/{run_id}"
+        notify.run_finished(summaries, day, run_url=run_url, environment=environment)
     return 1 if failures else 0
 
 
