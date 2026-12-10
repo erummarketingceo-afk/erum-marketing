@@ -532,6 +532,24 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     group_items = list(group_keys.items())
     if args.limit:
         group_items = group_items[: args.limit]
+    # `--only-errors`: 오늘 칸이 비었거나 `오류`인 키워드 묶음만 다시 조회한다.
+    # 차단으로 못 받은 칸을 채울 때 검색 요청을 크게 줄여 차단을 다시 사지 않는다.
+    if getattr(args, "only_errors", False):
+        wanted = []
+        for norm, keyword in group_items:
+            cells = [str(row.ranks.get(day) or "") for row in rows
+                     if norm_keyword(row.keyword) == norm]
+            if any(cell in ("", "오류") for cell in cells):
+                wanted.append((norm, keyword))
+        LOG.info("[%s] 오류·빈칸 키워드 %d개만 다시 조회합니다(전체 %d개).",
+                 name, len(wanted), len(group_items))
+        group_items = wanted
+        if not group_items:
+            LOG.info("[%s] 채울 오류 칸이 없어 조회 없이 글 목록만 정리합니다.", name)
+            summary["rows"] = len(rows)
+            write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
+            remember(rows)
+            return summary
 
     blocked_streak = 0
     for order, (norm, keyword) in enumerate(group_items):
@@ -666,6 +684,8 @@ def main(argv=None) -> int:
     parser.add_argument("--max-new-posts", type=int, default=None,
                         help="한 업체 실행에서 새로 찾아 넣을 최대 글 수"
                              f"(기본 {DEFAULT_MAX_NEW_POSTS}, clients.json 의 max_new_posts 로 업체별 지정)")
+    parser.add_argument("--only-errors", action="store_true",
+                        help="오늘 칸이 비었거나 오류인 키워드 묶음만 다시 조회(차단 복구용)")
     parser.add_argument("--no-master", action="store_true",
                         help="마스터 시트를 읽지 않고 시트 상단 채널 목록만 쓴다")
     parser.add_argument("--seed-history", action="store_true",

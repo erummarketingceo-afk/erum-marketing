@@ -75,7 +75,8 @@ class FakeSheets:
 
 def args(**overrides):
     base = dict(dry_run=False, skip_collect=False, limit=None,
-                delay_min=0.0, delay_max=0.0, no_master=True, max_new_posts=0)
+                delay_min=0.0, delay_max=0.0, no_master=True, max_new_posts=0,
+                only_errors=False)
     base.update(overrides)
     return argparse.Namespace(**base)
 
@@ -492,6 +493,36 @@ class ErrorKeepsPreviousValueTest(unittest.TestCase):
         self.assertEqual([row[3 + DATALABELS.index("12/09")] for row in rows], ["3위", "미노출"])
         self.assertEqual(summary["오류"], 0)
         self.assertEqual(summary["kept"], 2)
+
+
+class OnlyErrorsTest(unittest.TestCase):
+    """`--only-errors` 는 오늘 칸이 비었거나 오류인 키워드 묶음만 다시 조회한다."""
+
+    def test_only_error_group_is_collected(self):
+        data = [tab_row("망포 임플란트", "12/03", "카페 / 죽본맘", {"12/09": "3위"}),
+                tab_row("망포치과", "12/04", "카페 / 죽본맘", {"12/09": "오류"})]
+        fake = FakeSheets(data, links={DATA_ROW: "https://cafe.naver.com/fncad/1"})
+        called = []
+
+        def entries(keyword):
+            called.append(keyword)
+            return []
+
+        with mock.patch.object(tracker_main, "fetch_entries", side_effect=entries):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake,
+                                              args(only_errors=True))
+        self.assertEqual(called, ["망포치과"])
+        _, rows = fake.written()
+        self.assertEqual(rows[0][3 + DATALABELS.index("12/09")], "3위")
+
+    def test_nothing_to_fill_skips_searches(self):
+        data = [tab_row("망포 임플란트", "12/03", "카페 / 죽본맘", {"12/09": "3위"})]
+        fake = FakeSheets(data, links={DATA_ROW: "https://cafe.naver.com/fncad/1"})
+        with mock.patch.object(tracker_main, "fetch_entries",
+                               side_effect=AssertionError("조회하면 안 됨")):
+            summary = tracker_main.run_client(CLIENT, CONFIG, DAY, fake,
+                                              args(only_errors=True))
+        self.assertEqual(summary["rows"], 1)
 
 
 if __name__ == "__main__":
