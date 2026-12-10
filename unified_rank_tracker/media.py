@@ -250,6 +250,26 @@ def class_label(kind: str, speaker: str) -> str:
     return f"{speaker} {'카페' if kind == 'cafe' else '블로그'}"
 
 
+def apply_cafe_contract(config: dict, boards) -> dict:
+    """업체가 계약한 제휴 카페 게시판의 구분(실명/익명)을 고정한다.
+
+    카페 제휴 계약은 업체마다 실명/익명 중 하나로 통일되므로(2026-12-10 확정),
+    그 게시판 글은 본문을 열지 않고 계약 구분으로 표기한다.
+    `cafe_boards` 에 없는 카페는 건드리지 않는다(글마다 본문/OCR/스니펫으로 판별).
+    """
+    for board in boards or []:
+        if not isinstance(board, dict):
+            continue
+        owner = str(board.get("owner") or "").strip().lower()
+        media = normalize_class(board.get("media"))
+        if not owner or not media:
+            continue
+        config.setdefault("cafe_types", {})[owner] = media
+        config["mixed_cafe_ids"] = [value for value in config.get("mixed_cafe_ids") or []
+                                    if str(value).lower() != owner]
+    return config
+
+
 def media_label(target: Target, config: dict, declared=None, auto=None) -> str:
     """매체 칸 표기.
 

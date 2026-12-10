@@ -86,6 +86,20 @@
       "brands": ["365온결", "온결치과", "꼼꼼한 배원장"],
       "channel_ids": ["365ongyeol", "drfenfox"],
       "core_keywords": ["망포", "망포동", "망포역", "영통", "수원", "온결"],
+      "cafe_boards": [
+        {
+          "owner": "cjyeonsu",
+          "club_id": "17978951",
+          "menu_id": "963",
+          "media": "실명 카페"
+        },
+        {
+          "owner": "fncad",
+          "club_id": "25103732",
+          "menu_id": "569",
+          "media": "익명 카페"
+        }
+      ],
       "channels": [
         {
           "kind": "블로그",

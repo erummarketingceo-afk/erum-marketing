@@ -22,6 +22,8 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 
 from bs4 import BeautifulSoup
 
@@ -31,6 +33,12 @@ LOG = logging.getLogger(__name__)
 
 ARTICLE_API = ("https://apis.naver.com/cafe-web/cafe-articleapi/v2.1/cafes/"
                "{owner}/articles/{post}?useCafeId={flag}")
+BOARD_LIST_API = ("https://apis.naver.com/cafe-web/cafe2/ArticleListV2.json"
+                  "?search.clubid={club}&search.menuid={menu}&search.page={page}"
+                  "&search.perPage={per}")
+KST = timezone(timedelta(hours=9), "KST")
+BOARD_PER_PAGE = 30
+BOARD_MAX_PAGES = 3
 
 HEADERS = {
     "User-Agent": (
@@ -76,10 +84,10 @@ def _get_json(url: str, timeout: int = ARTICLE_TIMEOUT):
         with urllib.request.urlopen(request, timeout=timeout) as resp:
             raw = resp.read()
     except urllib.error.HTTPError as exc:
-        LOG.info("카페 본문을 읽지 못했습니다(HTTP %s): %s", exc.code, url)
+        LOG.info("카페 API 를 읽지 못했습니다(HTTP %s): %s", exc.code, url)
         return None
     except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
-        LOG.warning("카페 본문 연결 실패: %s", exc)
+        LOG.warning("카페 API 연결 실패: %s", exc)
         return None
     try:
         import json
@@ -139,6 +147,93 @@ def article(owner, post, fetcher=None) -> dict | None:
                 "images": image_urls(content)}
     _ARTICLE_CACHE[key] = data
     return data
+
+
+@dataclass
+class BoardArticle:
+    article_id: str
+    title: str
+    date: object  # date | None
+    notice: bool = False
+    writer: str = ""
+
+
+def _kst_date(timestamp) -> object:
+    """`writeDateTimestamp`(ms) → KST 날짜. 값이 없거나 이상하면 None."""
+    try:
+        value = int(timestamp)
+    except (TypeError, ValueError):
+        return None
+    if value <= 0:
+        return None
+    return datetime.fromtimestamp(value / 1000, KST).date()
+
+
+NOTICE_MARKERS = ("[공지]", "[필독]", "공지사항")
+
+
+def _is_notice(item: dict) -> bool:
+    """상단 공지·공지사항 글인지. 게시판 공지 필드는 형태가 여러 가지다."""
+    for field in ("notice", "noticeType", "clubGrowth", "isNotice", "noticeArticle"):
+        value = item.get(field)
+        if isinstance(value, str):
+            if value.strip().lower() not in ("", "n", "false", "0", "none"):
+                return True
+        elif value:
+            return True
+    subject = str(item.get("subject") or "")
+    return any(marker in subject for marker in NOTICE_MARKERS)
+
+
+def board_articles(payload) -> list:
+    """ArticleListV2 응답 → BoardArticle 목록. 응답 형태가 달라도 조용히 빈 목록."""
+    if not isinstance(payload, dict):
+        return []
+    message = payload.get("message") if isinstance(payload.get("message"), dict) else {}
+    error = message.get("error") or {}
+    if isinstance(error, dict) and str(error.get("code") or "").strip():
+        LOG.info("카페 게시판 응답 오류(%s): %s", error.get("code"), error.get("msg"))
+        return []
+    result = (message.get("result") if message else None) or payload.get("result") or {}
+    items = result.get("articleList") or []
+    entries = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        article_id = str(item.get("articleId") or "").strip()
+        if not article_id:
+            continue
+        entries.append(BoardArticle(article_id=article_id,
+                                    title=str(item.get("subject") or "").strip(),
+                                    date=_kst_date(item.get("writeDateTimestamp")),
+                                    notice=_is_notice(item),
+                                    writer=str(item.get("writerNickname") or "").strip()))
+    return entries
+
+
+def list_board_articles(club_id, menu_id, per_page: int = BOARD_PER_PAGE,
+                        max_pages: int = BOARD_MAX_PAGES, fetcher=None) -> list:
+    """제휴 카페 게시판 글 목록(비로그인). 본문 API 처럼 막히면 빈 목록.
+
+    한 회차(한 달)를 덮으려면 보통 1페이지로 충분하지만, 글이 많으면 다음 페이지도 본다.
+    """
+    fetch = fetcher or _get_json
+    entries = []
+    for page in range(1, max_pages + 1):
+        url = BOARD_LIST_API.format(club=urllib.parse.quote(str(club_id)),
+                                    menu=urllib.parse.quote(str(menu_id)),
+                                    page=page, per=per_page)
+        payload = fetch(url)
+        if payload is None:
+            break
+        page_entries = board_articles(payload)
+        entries.extend(page_entries)
+        message = payload.get("message") if isinstance(payload, dict) else {}
+        result = (message.get("result") if isinstance(message, dict) else None) \
+            or payload.get("result") or {}
+        if not result.get("hasNext") or not page_entries:
+            break
+    return entries
 
 
 def tesseract_available() -> bool:
@@ -283,4 +378,5 @@ def clear_cache() -> None:
 
 
 __all__ = ["article_url", "article", "html_text", "image_urls", "ocr_image", "read_text",
-           "tesseract_available", "clear_cache", "MAX_IMAGES"]
+           "tesseract_available", "clear_cache", "MAX_IMAGES",
+           "BoardArticle", "board_articles", "list_board_articles"]

@@ -25,6 +25,7 @@ from datetime import date
 from bs4 import BeautifulSoup
 
 from .archive import Post
+from .cafe import list_board_articles
 from .cycle import parse_date
 from .media import Target, is_mixed_channel, media_label
 from .speakers import speaker_class, speaker_reason
@@ -310,4 +311,63 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
                      channel.channel_id(), entry.date.isoformat(), entry.log_no, keyword, reason)
         if added:
             LOG.info("%s 새 글 %d건 추가", channel.channel_id(), added)
+    return found
+
+
+def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: int = 20,
+                        fetcher=None) -> list:
+    """제휴 카페 게시판의 새 글을 이번 회차 범위에서 찾는다.
+
+    카페는 글 목록 API 가 없어 블로그처럼 훑지 못했는데, 제휴 게시판은 비로그인으로도
+    글 목록(`ArticleListV2.json`)이 열린다. `cafe_boards` 에 적힌 게시판만 본다.
+
+    - 공지글은 제외하고, 이번 회차(회차 시작일~종료일) 글만 본다.
+    - 이미 시트에 있거나 `수집 이력`(`known`)에 있는 글은 건너뛴다.
+    - 키워드는 `discover_posts` 와 같은 방식(`derive_keyword`)으로 제목에서 뽑는다.
+    - 매체 표기는 설정(`config`)을 따른다. `cafe_boards` 의 계약 구분이 들어가 있어
+      그 게시판 글은 본문을 열지 않고도 `실명 카페`/`익명 카페` 로 붙는다.
+    """
+    if not dates or not boards:
+        return []
+    fetch = fetcher or list_board_articles
+    start, end = dates[0], dates[-1]
+    known = set(known or ())
+    found = []
+    for board in boards:
+        if not isinstance(board, dict):
+            continue
+        owner = str(board.get("owner") or "").strip().lower()
+        club_id = str(board.get("club_id") or "").strip()
+        menu_id = str(board.get("menu_id") or "").strip()
+        if not owner or not club_id or not menu_id:
+            LOG.warning("카페 게시판 설정이 모자랍니다(owner/club_id/menu_id): %s", board)
+            continue
+        try:
+            entries = fetch(club_id, menu_id)
+        except Exception as exc:  # noqa: BLE001 - 게시판 하나가 막혀도 나머지는 계속
+            LOG.warning("카페 게시판 %s(%s/%s) 목록을 읽지 못했습니다: %s",
+                        owner, club_id, menu_id, exc)
+            continue
+        added = 0
+        for entry in entries:
+            if getattr(entry, "notice", False):
+                continue
+            if entry.date is None or not (start <= entry.date <= end):
+                continue
+            target = Target("cafe", owner, str(entry.article_id),
+                            f"https://cafe.naver.com/{owner}/{entry.article_id}")
+            if target.key in known:
+                LOG.info("[카페 새 글] %s %s 은 이미 있는 글이라 건너뜀", owner, entry.article_id)
+                continue
+            keyword = derive_keyword(entry.title, known_keywords)
+            found.append(Post(entry.date, keyword, target, media_label(target, config), 0))
+            known.add(target.key)
+            added += 1
+            LOG.info("[카페 새 글] %s %s %s → 키워드 '%s'",
+                     owner, entry.date.isoformat(), entry.article_id, keyword)
+            if len(found) >= max_new:
+                LOG.info("카페 새 글 %d건을 채워 더 찾지 않습니다.", max_new)
+                return found
+        if added:
+            LOG.info("카페 게시판 %s 새 글 %d건 추가", owner, added)
     return found

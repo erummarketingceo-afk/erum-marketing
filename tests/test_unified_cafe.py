@@ -1,10 +1,15 @@
+import copy
+import json
 import unittest
+from datetime import date
+from pathlib import Path
 from unittest import mock
 
 from unified_rank_tracker import cafe
 from unified_rank_tracker.archive import Row
+from unified_rank_tracker.discover import discover_cafe_posts
 from unified_rank_tracker.main import cafe_media, fill_cafe_speakers
-from unified_rank_tracker.media import parse_target
+from unified_rank_tracker.media import apply_cafe_contract, media_label, parse_target
 
 CONFIG = {"mixed_cafe_ids": ["fncad", "cjyeonsu"],
           "cafe_names": {"fncad": "죽본맘", "cjyeonsu": "충주시닷컴"},
@@ -248,6 +253,170 @@ class FillCafeSpeakersTest(unittest.TestCase):
         self.assertEqual(rows[1].media, "카페 / 죽본맘")
         self.assertEqual(rows[2].media, "실명 블로그 / 365ongyeol")
         self.assertEqual(rows[3].media, "익명 카페 / 죽본맘")
+
+
+class BoardListTest(unittest.TestCase):
+    def payload(self, articles, has_next=False, error_code=""):
+        return {"message": {"status": "200", "error": {"code": error_code, "msg": ""},
+                           "result": {"hasNext": has_next, "articleList": articles}}}
+
+    def item(self, article_id, subject, ts, **extra):
+        base = {"articleId": article_id, "subject": subject,
+                "writeDateTimestamp": ts, "writerNickname": "꼼꼼한 배원장"}
+        base.update(extra)
+        return base
+
+    def test_board_articles_parses_message_result(self):
+        # 2026-12-09 18:28 KST
+        payload = self.payload([self.item(614734, "영통임플란트, 어금니", 1796808480000)])
+        entries = cafe.board_articles(payload)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].article_id, "614734")
+        self.assertEqual(entries[0].date, date(2026, 12, 9))
+        self.assertFalse(entries[0].notice)
+        self.assertEqual(entries[0].writer, "꼼꼼한 배원장")
+
+    def test_notice_flags_are_excluded(self):
+        payload = self.payload([
+            self.item(1, "공지 안내", 1796808480000, notice=True),
+            self.item(2, "[공지] 게시판 규칙", 1796808480000),
+            self.item(3, "일반 글", 1796808480000, noticeType="N"),
+        ])
+        entries = cafe.board_articles(payload)
+        self.assertEqual([e.article_id for e in entries], ["1", "2", "3"])
+        self.assertEqual([e.notice for e in entries], [True, True, False])
+
+    def test_error_code_returns_empty(self):
+        payload = self.payload([self.item(1, "글", 1796808480000)])
+        payload["message"]["error"] = {"code": "0004", "msg": "로그인 필요"}
+        self.assertEqual(cafe.board_articles(payload), [])
+
+    def test_items_without_id_are_skipped(self):
+        payload = self.payload([{"subject": "아이디 없음"}, self.item(9, "글", 1796808480000)])
+        self.assertEqual([e.article_id for e in cafe.board_articles(payload)], ["9"])
+
+    def test_list_board_articles_stops_when_no_next(self):
+        calls = []
+
+        def fetcher(url):
+            calls.append(url)
+            return self.payload([self.item(3, "글", 1796808480000)], has_next=False)
+
+        entries = cafe.list_board_articles("25103732", "569", fetcher=fetcher)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("search.clubid=25103732", calls[0])
+        self.assertIn("search.menuid=569", calls[0])
+
+    def test_list_board_articles_reads_next_page(self):
+        calls = []
+
+        def fetcher(url):
+            calls.append(url)
+            return self.payload([self.item(len(calls), "글", 1796808480000)], has_next=True)
+
+        entries = cafe.list_board_articles("1", "2", fetcher=fetcher, max_pages=2)
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(len(calls), 2)
+
+    def test_list_board_articles_blocked_returns_empty(self):
+        self.assertEqual(cafe.list_board_articles("1", "2", fetcher=lambda url: None), [])
+
+
+CONTRACT_CONFIG = {"mixed_cafe_ids": ["fncad", "cjyeonsu", "somecafe"],
+                   "cafe_types": {}, "blog_types": {},
+                   "cafe_names": {"fncad": "죽본맘", "cjyeonsu": "충주시닷컴",
+                                  "somecafe": "다른카페"}}
+BOARDS = [{"owner": "cjyeonsu", "club_id": "17978951", "menu_id": "963", "media": "실명 카페"},
+          {"owner": "fncad", "club_id": "25103732", "menu_id": "569", "media": "익명 카페"}]
+
+
+class CafeContractTest(unittest.TestCase):
+    def test_contract_fixes_media_and_drops_mixed(self):
+        config = apply_cafe_contract(copy.deepcopy(CONTRACT_CONFIG), BOARDS)
+        self.assertEqual(config["mixed_cafe_ids"], ["somecafe"])
+        self.assertEqual(config["cafe_types"]["fncad"], "익명 카페")
+        self.assertEqual(media_label(parse_target("https://cafe.naver.com/fncad/498368"), config),
+                         "익명 카페 / 죽본맘")
+        self.assertEqual(media_label(parse_target("https://cafe.naver.com/cjyeonsu/614734"), config),
+                         "실명 카페 / 충주시닷컴")
+
+    def test_unlisted_cafe_stays_mixed(self):
+        config = apply_cafe_contract(copy.deepcopy(CONTRACT_CONFIG), BOARDS)
+        self.assertEqual(media_label(parse_target("https://cafe.naver.com/somecafe/1"), config),
+                         "카페 / 다른카페")
+
+    def test_unknown_media_is_ignored(self):
+        config = apply_cafe_contract(copy.deepcopy(CONTRACT_CONFIG),
+                                     [{"owner": "fncad", "media": "아무말"}])
+        self.assertNotIn("fncad", config["cafe_types"])
+        self.assertIn("fncad", config["mixed_cafe_ids"])
+
+    def test_ongyeol_clients_json_has_boards(self):
+        path = Path(__file__).resolve().parent.parent / "unified_rank_tracker" / "clients.json"
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+        ongyeol = next(client for client in data["clients"] if client["key"] == "ongyeol")
+        boards = {board["owner"]: board for board in ongyeol["cafe_boards"]}
+        self.assertEqual(boards["cjyeonsu"]["club_id"], "17978951")
+        self.assertEqual(boards["cjyeonsu"]["menu_id"], "963")
+        self.assertEqual(boards["cjyeonsu"]["media"], "실명 카페")
+        self.assertEqual(boards["fncad"]["club_id"], "25103732")
+        self.assertEqual(boards["fncad"]["menu_id"], "569")
+        self.assertEqual(boards["fncad"]["media"], "익명 카페")
+
+
+class DiscoverCafePostsTest(unittest.TestCase):
+    DATES = [date(2026, 12, day) for day in range(1, 32)]
+    CONFIG = apply_cafe_contract(copy.deepcopy(CONTRACT_CONFIG), BOARDS)
+
+    def entry(self, article_id, title, day, notice=False):
+        return cafe.BoardArticle(article_id=str(article_id), title=title,
+                                 date=date(2026, 12, day), notice=notice)
+
+    def test_collects_new_posts_with_contract_media(self):
+        table = {("17978951", "963"): [self.entry(614734, "영통임플란트, 어금니 하나", 9),
+                                         self.entry(613969, "망포치과, 충전재", 5)],
+                 ("25103732", "569"): [self.entry(499068, "배달 음식 남으면?", 9)]}
+        posts = discover_cafe_posts(BOARDS, {("cafe", "cjyeonsu", "613969")}, self.DATES,
+                                    [], self.CONFIG,
+                                    fetcher=lambda club, menu: table[(club, menu)])
+        by_target = {post.target.post: post for post in posts}
+        self.assertEqual(set(by_target), {"614734", "499068"})
+        self.assertEqual(by_target["614734"].keyword, "영통임플란트")
+        self.assertEqual(by_target["614734"].media, "실명 카페 / 충주시닷컴")
+        self.assertEqual(by_target["499068"].media, "익명 카페 / 죽본맘")
+
+    def test_skips_notice_and_out_of_cycle(self):
+        table = {("17978951", "963"): [self.entry(1, "공지", 9, notice=True),
+                                         cafe.BoardArticle("2", "11월 글", date(2026, 11, 11))],
+                 ("25103732", "569"): []}
+        posts = discover_cafe_posts(BOARDS, set(), [date(2026, 12, day)
+                                                    for day in range(1, 32)],
+                                    [], self.CONFIG,
+                                    fetcher=lambda club, menu: table[(club, menu)])
+        self.assertEqual(posts, [])
+
+    def test_history_key_is_excluded(self):
+        table = {("25103732", "569"): [self.entry(499068, "배달 음식", 9)],
+                 ("17978951", "963"): []}
+        known = {("cafe", "fncad", "499068")}
+        posts = discover_cafe_posts(BOARDS, known, self.DATES, [], self.CONFIG,
+                                    fetcher=lambda club, menu: table[(club, menu)])
+        self.assertEqual(posts, [])
+
+    def test_max_new_is_respected(self):
+        entries = [self.entry(1000 + i, f"글 {i}", 9) for i in range(5)]
+        table = {("17978951", "963"): entries, ("25103732", "569"): []}
+        posts = discover_cafe_posts(BOARDS, set(), self.DATES, [], self.CONFIG, max_new=2,
+                                    fetcher=lambda club, menu: table[(club, menu)])
+        self.assertEqual(len(posts), 2)
+
+    def test_fetcher_failure_does_not_raise(self):
+        def fetcher(club, menu):
+            raise ConnectionError("blocked")
+        self.assertEqual(discover_cafe_posts(BOARDS, set(), self.DATES, [], self.CONFIG,
+                                             fetcher=fetcher), [])
 
 
 if __name__ == "__main__":

@@ -46,6 +46,33 @@ GitHub Actions `unified-rank-tracker.yml` 이 3시간 간격(KST 00:15부터)과
 혼합 채널은 새 글 수집 때 전용 채널이어도 본문을 한 번 읽어 구분을 정한다.
 이미 행에 구분이 적혀 있으면 그 값을 그대로 두고, 비어 있을 때만 다시 정한다.
 
+### 제휴 카페 게시판은 계약 구분으로 고정 (`cafe_boards`)
+
+카페 제휴 계약은 업체마다 실명/익명 중 하나로 통일된다(2026-12-10 확정). 그래서 계약한 게시판은
+글마다 본문을 열어 판별하지 않고 `clients.json` 의 `cafe_boards` 에 적은 구분을 그대로 쓴다.
+
+```json
+"cafe_boards": [
+  {"owner": "cjyeonsu", "club_id": "17978951", "menu_id": "963", "media": "실명 카페"},
+  {"owner": "fncad", "club_id": "25103732", "menu_id": "569", "media": "익명 카페"}
+]
+```
+
+- 온결치과: 죽본맘(`fncad`)은 `익명 카페 / 죽본맘`, 충주시닷컴(`cjyeonsu`)은 `실명 카페 / 충주시닷컴`.
+- 기존 행의 표기가 `카페 / ...` 여도, 새로 수집한 글도 계약 구분으로 붙는다(`apply_cafe_contract`).
+- 마스터가 `실명/익명 혼합` 이어도 계약 구분이 우선한다(그 카페는 혼합 목록에서 빠진다).
+- `cafe_boards` 에 없는 카페는 기존처럼 본문/OCR/스니펫으로 판별한다.
+
+### 제휴 카페 게시판 새 글 수집
+
+카페 전체에는 글 목록 API 가 없지만, 제휴 게시판은 비로그인으로도 목록이 열린다.
+
+- `apis.naver.com/cafe-web/cafe2/ArticleListV2.json?search.clubid={club_id}&search.menuid={menu_id}`
+  (`Referer: https://m.cafe.naver.com/`) → `message.result.articleList`
+- `skip_collect` 가 아닐 때 블로그 새 글 수집과 같이 돈다(`discover_cafe_posts`).
+- 이번 회차(재계약일 기준 한 달) 글만, 공지글(`notice`/`noticeType`/`clubGrowth`/`[공지]` 제목)은 뺀다.
+- 이미 시트에 있거나 `수집 이력` 에 있는 글은 넣지 않는다. 키워드는 블로그와 같이 제목에서 뽑는다.
+
 ### 카페 글 본문과 본문 이미지 OCR (`cafe.py`)
 
 카페 글은 검색 스니펫(제목 + 미리보기 2줄)에 화자가 잘려 실명 화자가 안 보이는 일이 많고,
@@ -161,14 +188,14 @@ python -m unittest discover -s tests -t .                        # 테스트
 
 - `main.py` 실행 진입점, 업체별 회차 처리
 - `master.py` 마스터 시트 채널 목록 읽기·업체 귀속
-- `discover.py` 블로그 글 목록·본문으로 새 글 찾기, 제목에서 핵심 키워드 뽑기
+- `cafe.py` 카페 글 본문 읽기, 본문 이미지 한글 OCR(`tesseract`), 제휴 게시판 글 목록
+- `discover.py` 블로그 글 목록·본문으로 새 글 찾기, 카페 게시판 새 글, 제목에서 핵심 키워드 뽑기
 - `sheets.py` 시트 읽기/쓰기, 머리글·채널 블록 찾기, 표가 길어지면 행 끼워 넣기
 - `archive.py` `모든 글 발행 시트`·회차 탭 행 읽기, 키워드 묶음과 지난 순위 이어받기
 - `collector.py` 네이버 통합검색 카드 파싱, 우리 글 판별
 - `media.py` 링크 정규화, 매체 표기, 혼합 채널 표시
 - `speakers.py` 실명/익명 화자 키워드로 혼합 채널 글의 구분 정하기
-- `cafe.py` 카페 글 본문 읽기와 본문 이미지 한글 OCR(`tesseract`)
-- `history.py` 마스터 `수집 이력` 탭(지운 행 재추가 방지)
+- `cafe.py` 카페 글 본문 읽기와 본문 이미지 한글 OCR(`tesseract`)- `history.py` 마스터 `수집 이력` 탭(지운 행 재추가 방지)
 - `channels.py` 채널 목록 → 매체 구분·보유 아이디·브랜드 문구
 - `layout.py` `1번 구조` 배치
 - `cycle.py` 회차(재계약일 기준 한 달) 계산

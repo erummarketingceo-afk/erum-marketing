@@ -48,11 +48,12 @@ from .cycle import (
     tab_title,
 )
 from . import cafe
-from .discover import discover_posts
+from .discover import discover_cafe_posts, discover_posts
 from .history import post_urls as history_urls
 from .history import read_history, record as record_history, seen_keys
 from .master import MASTER_SHEET_ID, MASTER_TAB, channels_from_declared, read_channels
-from .media import is_mixed, media_label, normalize_class, parse_target, same_media
+from .media import (apply_cafe_contract, is_mixed, media_label, normalize_class,
+                    parse_target, same_media)
 from .speakers import ANON, REAL, found_speaker, speaker_class, speaker_phrases
 from .sheets import (
     SheetClient,
@@ -229,7 +230,8 @@ def fill_cafe_speakers(rows, config: dict, speakers: dict, reader=None) -> int:
     return filled
 
 
-def add_new_posts(posts, dates, channel_info, effective, args, extra_known=()) -> list:
+def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
+                  cafe_boards=()) -> list:
     """채널의 새 글 중 우리 글로 판별된 것을 찾아 글 목록에 더한다.
 
     `extra_known` 에는 `수집 이력`에 남은 글 키를 넘긴다. 사용자가 시트에서 지운 행이라도
@@ -259,6 +261,12 @@ def add_new_posts(posts, dates, channel_info, effective, args, extra_known=()) -
         core_keywords=channel_info.get("core_keywords") or (),
         speakers=channel_info.get("speakers") or {},
         max_new=limit)
+    # 제휴 카페 게시판(ArticleListV2)은 블로그 목록 API 가 없는 카페 글을 직접 모은다.
+    if cafe_boards and len(found) < limit:
+        cafe_found = discover_cafe_posts(
+            cafe_boards, known | {post.target.key for post in found},
+            dates, keywords, effective, max_new=limit - len(found))
+        found.extend(cafe_found)
     if found:
         LOG.info("새 글 %d건을 찾아 순위 표에 넣습니다: %s", len(found),
                  "; ".join(f"{post.target.owner}/{post.target.post}" for post in found[:8]))
@@ -332,6 +340,13 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         channel_info = channel_config(declared_channels, config)
         channel_info["channels"] = channels_from_declared(declared_channels)
     effective = channel_info["config"]
+    cafe_boards = client.get("cafe_boards") or []
+    if cafe_boards:
+        # 제휴 카페 게시판은 계약 구분(실명/익명)이 고정이다(2026-12-10 확정).
+        apply_cafe_contract(effective, cafe_boards)
+        LOG.info("[%s] 제휴 카페 게시판 %d개: %s", name, len(cafe_boards),
+                 ", ".join(f"{b.get('owner')}={b.get('media')}" for b in cafe_boards
+                           if isinstance(b, dict)))
     channel_info["speakers"] = speaker_phrases(client)
     if not channel_info["speakers"]["real"] and (effective.get("mixed_blog_ids")
                                                    or effective.get("mixed_cafe_ids")):
@@ -362,7 +377,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         LOG.info("[%s] 예전에 지운 행 %d건은 다시 넣지 않습니다.", name, len(deleted))
 
     rows = build_rows(posts, existing, dates, config=effective)
-    new_posts = add_new_posts(posts, dates, channel_info, effective, args, extra_known=remembered)
+    new_posts = add_new_posts(posts, dates, channel_info, effective, args, extra_known=remembered,
+                              cafe_boards=cafe_boards)
     if new_posts:
         posts = merge_posts(posts, new_posts)
         rows = build_rows(posts, existing, dates, config=effective)
