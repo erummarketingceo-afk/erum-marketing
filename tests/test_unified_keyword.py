@@ -136,14 +136,23 @@ class CleanSingleWordTest(unittest.TestCase):
         from unified_rank_tracker.archive import ExistingRow
         from unified_rank_tracker.main import clean_keywords
 
-        rows = [ExistingRow("상속세", date(2026, 11, 23), "실명 카페 / 죽본맘", {}),
-                ExistingRow("저가양수도", date(2026, 12, 2), "실명 카페 / 죽본맘", {})]
+        rows = [ExistingRow("상속세", date(2026, 11, 23), "실명 카페 / 죽본맘", {},
+                            "https://cafe.naver.com/fncad/496114"),
+                ExistingRow("저가양수도", date(2026, 12, 2), "실명 카페 / 죽본맘", {},
+                            "https://cafe.naver.com/fncad/497651")]
         titles = iter(["상속세 수임료만 고려하면 절세할 수 있을까요",
                        "저가양수도, 계약 전 확인할 것"])
-        fixed = clean_keywords(rows, [], ["상속세 수임료", "저가양수도"],
-                               title_reader=lambda target: next(titles))
+        seen = []
+
+        def reader(target):
+            seen.append((target.kind, target.owner, target.post))
+            return next(titles)
+
+        fixed = clean_keywords(rows, [], ["상속세 수임료", "저가양수도"], title_reader=reader)
         self.assertEqual(fixed, 1)
         self.assertEqual([row.keyword for row in rows], ["상속세 수임료", "저가양수도"])
+        # 시트 행은 글 주소만 있으므로 주소로 글을 찾아 제목을 읽는다.
+        self.assertEqual(seen[0], ("cafe", "fncad", "496114"))
 
     def test_without_title_the_single_word_stays(self):
         from unified_rank_tracker.archive import ExistingRow

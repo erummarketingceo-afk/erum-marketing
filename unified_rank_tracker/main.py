@@ -158,7 +158,11 @@ def clean_keywords(rows, lexicon, target_keywords=(), title_reader=None) -> int:
             continue
         source = keyword
         if single_word and title_reader is not None:
-            title = title_reader(getattr(row, "target", None)) or ""
+            target = getattr(row, "target", None)
+            if target is None and getattr(row, "url", ""):
+                # 시트 행은 글 주소만 가지고 있어서 주소로 글을 찾는다.
+                target = parse_target(row.url)
+            title = title_reader(target) or ""
             if title:
                 source = title
         new = derive_keyword(source, [], lexicon, target_keywords)
