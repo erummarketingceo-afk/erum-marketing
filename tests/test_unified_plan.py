@@ -682,3 +682,42 @@ class PlanPublicationListTest(unittest.TestCase):
             ("서현역여드름한의원", False, old.url),
             ("여드름 한방 치료", True, topic.url),
         ])
+
+
+class RaonnuriPlanTest(unittest.TestCase):
+    def test_cafe_posts_from_plan_start_become_targets(self):
+        from datetime import timedelta
+
+        from unified_rank_tracker.cafe import BoardArticle
+        from unified_rank_tracker.cycle import cycle_dates, cycle_end, cycle_start
+        from unified_rank_tracker.discover import discover_cafe_posts
+        from unified_rank_tracker.main import load_config, pick_clients
+
+        client = pick_clients(load_config(), "raonnuri")[0]
+        start = cycle_start(date(2026, 12, 11), client["renewal_day"])
+        self.assertEqual(start, date(2026, 12, 5))
+        plan = load_plan(client["keyword_plan"]["path"], client_key="raonnuri",
+                         cycle=f"{start.year}-{start.month:02d}")
+        self.assertEqual(len(plan.keywords), 25)
+        self.assertEqual([c.menu_id for c in plan.channels if c.kind == "cafe"], ["567"])
+        dates = cycle_dates(start, cycle_end(start, client["renewal_day"]))
+        lookback = client["post_lookback_days"]
+        board = [
+            BoardArticle("497632", "오산치과, 임플란트 상담 꼼꼼하게 해주는 곳 있을까요?", date(2026, 12, 1)),
+            BoardArticle("498035", "오산 임플란트, 딱딱한 음식보다 무서운 건 'OO'입니다", date(2026, 12, 3)),
+            BoardArticle("498370", "오산역 임플란트, 안 아픈 충치를 방치하면 위험합니다", date(2026, 12, 5)),
+            BoardArticle("498746", "오산치과추천, 기저질환 60대 환자 전악 재건 사례", date(2026, 12, 8)),
+            BoardArticle("499338", "뚜벅이 겨울 힐링여행, 어디 가면 좋을까요?", date(2026, 12, 11)),
+        ]
+        found = discover_cafe_posts(plan.cafe_boards(), set(), dates, [], CONFIG,
+                                    fetcher=lambda club, menu: board,
+                                    title_keywords=[e["keyword"] for e in plan.keywords],
+                                    lookback_days=lookback,
+                                    target_keywords_by_owner=plan.targets_by_owner())
+        pool = {post.target.key: post for post in found}
+        rows = build_plan_rows(plan, [], CONFIG, posts=pool,
+                               cycle_start=dates[0] - timedelta(days=lookback))
+        self.assertEqual(sorted((r.keyword, r.date.day) for r in rows), [
+            ("오산역임플란트", 5), ("오산임플란트", 3), ("오산치과", 1), ("오산치과추천", 8),
+        ])
+        self.assertTrue(all(r.channel is not None for r in rows))

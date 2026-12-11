@@ -454,7 +454,19 @@
       "core_keywords": [
         "치과",
         "임플란트"
-      ]
+      ],
+      "cafe_boards": [
+        {
+          "owner": "fncad",
+          "club_id": "25103732",
+          "menu_id": "567",
+          "media": "익명 카페"
+        }
+      ],
+      "post_lookback_days": 8,
+      "keyword_plan": {
+        "path": "unified_rank_tracker/plans/raonnuri-2026-12.json"
+      }
     },
     {
       "key": "shinederma",
