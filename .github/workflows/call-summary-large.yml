@@ -11,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'scan(폴더 점검) 또는 file(파일 하나) 또는 probe(권한 점검)'
+        description: 'scan(폴더 점검) 또는 fill(지정 파일 압축) 또는 probe(권한 점검)'
         default: 'scan'
       file_id:
-        description: 'file 모드에서 처리할 파일 ID(비우면 scan)'
+        description: 'fill 모드에서 처리할 파일 ID(원본ID:빈파일ID)'
         default: ''
 
 permissions:
