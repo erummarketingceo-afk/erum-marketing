@@ -7,7 +7,7 @@
     "toggle": "12월 키워드 기획안(내부용)",
     "url": "https://www.notion.so/4232ca3f154a80cf8486d832a5af93ec",
     "fetched_at": "2026-12-11",
-    "note": "익명 칼럼 노출 카페 25개 키워드(취소선=발행 완료). 익명블 10건은 브랜딩 칼럼과 치료사례 주제라 검색 키워드가 아니어서 뺐다. 카페 글은 죽본맘 567번 게시판(글쓴이 익명의 치과의사). 발행 기간 11/27~12/31이라 회차 시작(12/05) 전 글도 post_lookback_days로 포함."
+    "note": "익명블(saqina654) 글은 기획안의 브랜딩 칼럼과 치료사례 자리에 실제 발행된 글이다. 제목 첫머리 검색어(브랜딩 칼럼은 글 발행시트 키워드)로 키워드를 정하고 posts로 글을 지정했다. 익명 칼럼 노출 카페 25개 키워드(취소선=발행 완료)는 죽본맘 567번 게시판(글쓴이 익명의 치과의사). 발행 기간 11/27~12/31이라 회차 시작(12/05) 전 글도 post_lookback_days로 포함."
   },
   "channels": [
     {
@@ -27,6 +27,106 @@
   ],
   "keywords": [
     {
+      "keyword": "익명블 재개 글",
+      "sections": [
+        "익명블"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/saqina654/224494310955"
+      ]
+    },
+    {
+      "keyword": "병원명 퍼널",
+      "sections": [
+        "익명블"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/saqina654/224494783318"
+      ]
+    },
+    {
+      "keyword": "원내기공소",
+      "sections": [
+        "익명블"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/saqina654/224498735395"
+      ]
+    },
+    {
+      "keyword": "마취 시스템",
+      "sections": [
+        "익명블"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/saqina654/224499938063"
+      ]
+    },
+    {
+      "keyword": "픽스처의 비밀",
+      "sections": [
+        "익명블"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/saqina654/224501465130"
+      ]
+    },
+    {
+      "keyword": "평택임플란트",
+      "sections": [
+        "익명블"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/saqina654/224503731624"
+      ]
+    },
+    {
+      "keyword": "오산전체임플란트",
+      "sections": [
+        "익명블"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/saqina654/224508305633"
+      ]
+    },
+    {
+      "keyword": "동탄임플란트",
+      "sections": [
+        "익명블"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/saqina654/224509650056"
+      ]
+    },
+    {
+      "keyword": "오산세교 임플란트",
+      "sections": [
+        "익명블"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/saqina654/224511225492"
+      ]
+    },
+    {
+      "keyword": "오산 앞니 크라운",
+      "sections": [
+        "익명블"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/saqina654/224511427859"
+      ]
+    },
+    {
       "keyword": "오산치과",
       "sections": [
         "노출 카페"
@@ -43,9 +143,13 @@
     {
       "keyword": "오산임플란트",
       "sections": [
+        "익명블",
         "노출 카페"
       ],
-      "published": true
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/saqina654/224507345127"
+      ]
     },
     {
       "keyword": "병점역치과",
