@@ -1,0 +1,350 @@
+{
+  "client": "lunia",
+  "cycle": "2026-11",
+  "source": {
+    "page_id": "2bc2ca3f-154a-8044-883f-cafbf37ca5e9",
+    "toggle_id": "4152ca3f-154a-8088-9d09-ccc7691db12f",
+    "toggle": "11/16~12/14 키워드 기획안",
+    "url": "https://app.notion.com/2bc2ca3f154a8044883fcafbf37ca5e9#4152ca3f154a80889d09ccc7691db12f",
+    "fetched_at": "2026-12-11",
+    "note": "카페 40편은 기획안의 뷰룸/죽본맘 계획으로 기록. 아직 귀속이 확인되지 않은 카페 글은 발행행이나 미노출로 추정하지 않음. 공식 블로그 실발행 9건을 별도로 확인."
+  },
+  "channels": [
+    {
+      "name": "공식 블로그",
+      "kind": "blog",
+      "id": "risfy1977",
+      "media": "실명 블로그"
+    }
+  ],
+  "keywords": [
+    {
+      "keyword": "정평역피부과",
+      "sections": [
+        "뷰룸",
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산수염제모",
+      "sections": [
+        "죽본맘",
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "수성구써마지",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산리쥬란",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산기미제거",
+      "sections": [
+        "뷰룸",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/risfy1977/224482422255"
+      ]
+    },
+    {
+      "keyword": "경산지방분해주사",
+      "sections": [
+        "죽본맘",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/risfy1977/224482434819"
+      ]
+    },
+    {
+      "keyword": "대구여드름치료",
+      "sections": [
+        "뷰룸",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/risfy1977/224483903086"
+      ]
+    },
+    {
+      "keyword": "수성구세르프",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구젠틀맥스",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산필러",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "시지리쥬란",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산피코토닝",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산스킨보톡스",
+      "sections": [
+        "뷰룸",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/risfy1977/224490331222"
+      ]
+    },
+    {
+      "keyword": "경산입술필러",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산여드름",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산쥬베룩",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "영남대피부과",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "시지보톡스",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구세르프리프팅",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산문신제거",
+      "sections": [
+        "뷰룸",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/risfy1977/224500100459"
+      ]
+    },
+    {
+      "keyword": "대구여드름피부과추천",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구스킨부스터",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구동구보톡스",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구입술필러잘하는곳",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "신매브라질리언레이저제모",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "사월역 피부과",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구여드름흉터피부과",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구슈링크잘하는병원",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구레디어스 추천",
+      "sections": [
+        "죽본맘",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/risfy1977/224507720997"
+      ]
+    },
+    {
+      "keyword": "범어동 보톡스",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구동구레이저제모",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산흑자",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구리투오잘하는곳",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "신매역 피부과",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구제모피부과",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구레이저토닝",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구 스킨보톡스 잘하는곳",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "범어동레이저제모",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "리쥬란 선택 기준",
+      "sections": [
+        "공식 블로그"
+      ],
+      "aliases": [],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/risfy1977/224488839646"
+      ],
+      "branding": true
+    },
+    {
+      "keyword": "세르프 리프팅 특징",
+      "sections": [
+        "공식 블로그"
+      ],
+      "aliases": [],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/risfy1977/224483919917"
+      ],
+      "branding": true
+    },
+    {
+      "keyword": "써마지 장비 선택 기준",
+      "sections": [
+        "공식 블로그"
+      ],
+      "aliases": [],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/risfy1977/224480925315"
+      ],
+      "branding": true
+    }
+  ]
+}
