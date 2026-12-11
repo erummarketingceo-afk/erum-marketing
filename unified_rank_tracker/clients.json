@@ -565,6 +565,9 @@
           "media": "익명 카페"
         }
       ],
+      "keyword_plan": {
+        "path": "unified_rank_tracker/plans/ongyeol-2026-12.json"
+      },
       "channels": [
         {
           "kind": "블로그",

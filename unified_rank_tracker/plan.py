@@ -341,7 +341,8 @@ def finding_publish_date(target, channels):
 
 
 def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
-                    date_lookup=None, title_lookup=None, cycle_start=None) -> list:
+                    date_lookup=None, title_lookup=None, cycle_start=None,
+                    refresh_blog_dates=False) -> list:
     """현재 회차의 직접 타겟만 미리 편성하고, 기존 링크는 재검증을 위해 읽는다."""
     labels = plan.labels(config)
     aliases = plan.aliases()
@@ -383,6 +384,10 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
         post = discovered.get(key)
         channel = channels.get(key[:2]) if key else None
         when = (post.date if post else None) or row.date
+        if (refresh_blog_dates and not post and channel and channel.kind == "blog"
+                and target and target.post):
+            # 예전 방식이 적은 발행일(발견일)이 틀린 경우가 있어 블로그 원문 발행일로 다시 맞춘다.
+            when = date_lookup(target, channel) or when
         if when is None and channel:
             when = date_lookup(target, channel)
         verified_keyword = post.keyword if post else ""

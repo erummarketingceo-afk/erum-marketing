@@ -434,7 +434,9 @@ class PlanFlowTest(unittest.TestCase):
                 return [(anon, "원래 타겟", 2)]
             return [(foreign, "다른 업체 글", 1)]
 
-        with mock.patch.object(tracker_main, "fetch_entries", side_effect=entries), \
+        with mock.patch("unified_rank_tracker.discover.cached_blog_post_date",
+                        side_effect=lambda blog, log_no: {"223923969458": date(2025, 7, 6)}.get(log_no)), \
+                mock.patch.object(tracker_main, "fetch_entries", side_effect=entries), \
                 mock.patch.object(tracker_main, "plan_pool", return_value=posts):
             summary = tracker_main.run_client(client, config, day, fake, flow_args())
         self.assertEqual(searches, [item["keyword"] for item in keywords])
@@ -475,7 +477,8 @@ class PlanFlowTest(unittest.TestCase):
                 fake = PlanFakeSheets(cells)
                 fake.hyperlinks = lambda *_: {i + 2: link.url for i, link in enumerate(links)}
                 client = self._client(path)
-                with mock.patch.object(tracker_main, "fetch_entries",
+                with mock.patch("unified_rank_tracker.discover.cached_blog_post_date", return_value=None), \
+                        mock.patch.object(tracker_main, "fetch_entries",
                                        side_effect=tracker_main.BlockedError("HTTP 403")) as search,                         mock.patch.object(tracker_main, "plan_pool", return_value=posts),                         mock.patch.object(tracker_main, "cached_title", side_effect=lambda target: {
                             links[2].post: "수내역피부과 좁쌀여드름 압출 후",
                             links[3].post: "분당여드름한의원 알아보기",
@@ -735,3 +738,42 @@ class RaonnuriPlanTest(unittest.TestCase):
         picked = {(r.keyword, r.date.day) for r in rows if r.channel is not None}
         self.assertTrue({("익명블 재개 글", 27), ("오산전체임플란트", 8),
                          ("오산 앞니 크라운", 10)} <= picked)
+
+
+class OngyeolPlanTest(unittest.TestCase):
+    def test_reads_ongyeol_plan(self):
+        from unified_rank_tracker.main import load_config, pick_clients
+
+        client = pick_clients(load_config(), "ongyeol")[0]
+        plan = load_plan(client["keyword_plan"]["path"], client_key="ongyeol", cycle="2026-12")
+        self.assertEqual(len(plan.keywords), 37)
+        self.assertEqual({(c.channel_id, c.menu_id) for c in plan.channels if c.kind == "cafe"},
+                         {("cjyeonsu", "963"), ("fncad", "569")})
+        self.assertEqual(plan.aliases()[norm_keyword("내가 익명으로 글을 쓰는 이유")],
+                         "익명으로 글을 쓰는 이유")
+        self.assertNotIn(norm_keyword("망포역임플란트"), plan.aliases())
+
+    def test_unplanned_keywords_are_dropped_even_with_history(self):
+        from unified_rank_tracker.archive import Row
+        from unified_rank_tracker.main import finish_plan_rows
+
+        plan = load_plan(write_plan(PLAN))
+        day = date(2026, 12, 11)
+        rows = [Row("망포역임플란트", date(2026, 12, 4), "실명 블로그", "https://blog.naver.com/x/1",
+                    {date(2026, 12, 9): "1위"}),
+                Row("분당여드름", date(2026, 12, 4), "익명 카페", "https://cafe.naver.com/fncad/2",
+                    {date(2026, 12, 9): "2위"})]
+        kept = finish_plan_rows(plan, rows, set(), day, full_run=True, keep_current_ranks=True)
+        self.assertEqual([row.keyword for row in kept], ["분당여드름"])
+
+    def test_existing_blog_row_date_is_refreshed(self):
+        plan = load_plan(write_plan(PLAN))
+        old = ExistingRow("분당여드름", date(2026, 12, 10), "실명 블로그 / ekdowna735",
+                          {date(2026, 12, 9): "2위"}, "https://blog.naver.com/ekdowna735/224393296731")
+        rows = build_plan_rows(plan, [old], CONFIG, posts={},
+                               date_lookup=lambda target, channel: date(2026, 10, 2),
+                               refresh_blog_dates=True)
+        self.assertEqual(rows[0].date, date(2026, 10, 2))
+        rows = build_plan_rows(plan, [old], CONFIG, posts={},
+                               date_lookup=lambda target, channel: date(2026, 10, 2))
+        self.assertEqual(rows[0].date, date(2026, 12, 10))
