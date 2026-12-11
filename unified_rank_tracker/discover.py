@@ -33,6 +33,7 @@ from .speakers import speaker_class, speaker_reason
 LOG = logging.getLogger(__name__)
 
 BLOG_LIST_URL = "https://blog.naver.com/PostTitleListAsync.naver"
+BLOG_POST_VIEW_URL = "https://blog.naver.com/PostView.naver"
 MOBILE_POST_URL = "https://m.blog.naver.com/{blog_id}/{log_no}"
 KST = timezone(timedelta(hours=9), "KST")
 
@@ -256,14 +257,20 @@ def cached_blog_post_date(blog_id: str, log_no: str, pages: int = 3):
             if entry.log_no == str(log_no) and entry.date is not None:
                 _POST_DATE_CACHE[key] = entry.date
                 return entry.date
-    # 목록에서 누락된 기존 글은 주소가 확인된 글 화면만 읽는다.
-    try:
-        text = _get(MOBILE_POST_URL.format(blog_id=blog_id, log_no=log_no), waits=())
-        _POST_DATE_CACHE[key] = post_page_date(text)
-    except RuntimeError as exc:
-        LOG.warning("%s/%s 발행일 화면을 읽지 못했습니다: %s", blog_id, log_no, exc)
-        _POST_DATE_CACHE[key] = None
-    return _POST_DATE_CACHE[key]
+    # 모바일 글 주소는 발행일이 없는 틀만 반환할 수 있으므로 실제 본문도 읽는다.
+    query = urllib.parse.urlencode({"blogId": blog_id, "logNo": log_no})
+    urls = (f"{BLOG_POST_VIEW_URL}?{query}", MOBILE_POST_URL.format(blog_id=blog_id, log_no=log_no))
+    for url in urls:
+        try:
+            day = post_page_date(_get(url, waits=()))
+        except RuntimeError as exc:
+            LOG.warning("%s/%s 발행일 화면을 읽지 못했습니다: %s", blog_id, log_no, exc)
+            continue
+        if day is not None:
+            _POST_DATE_CACHE[key] = day
+            return day
+    _POST_DATE_CACHE[key] = None
+    return None
 
 
 def cached_post_text(blog_id: str, log_no: str) -> str:
@@ -704,3 +711,4 @@ def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: i
         if added:
             LOG.info("카페 게시판 %s 새 글 %d건 추가", owner, added)
     return found
+
