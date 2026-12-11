@@ -216,6 +216,18 @@ def cached_blog_entries(blog_id: str, count: int = 20, page: int = 1) -> list:
     return copy.deepcopy(_LIST_CACHE[key])
 
 
+def cached_blog_post_date(blog_id: str, log_no: str, pages: int = 3):
+    """확인된 글의 발행일을 같은 블로그 목록의 글 번호로만 조회한다."""
+    for page in range(1, pages + 1):
+        entries = cached_blog_entries(blog_id, count=40, page=page)
+        if not entries:
+            break
+        for entry in entries:
+            if entry.log_no == str(log_no) and entry.date is not None:
+                return entry.date
+    return None
+
+
 def cached_post_text(blog_id: str, log_no: str) -> str:
     key = (str(blog_id).lower(), str(log_no))
     if key not in _BODY_CACHE:
@@ -500,7 +512,7 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
                    speakers=None, max_per_channel: int = 10, max_body: int = 30,
                    max_new: int = 20, list_count: int = 20, fetcher=None,
                    body_fetcher=None, lexicon=(), lookback_days: int = 0,
-                   target_keywords=()) -> list:
+                   target_keywords=(), target_keywords_by_owner=None) -> list:
     """채널들의 최근 글 중 시트에 없는 우리 글을 Post 목록으로 돌려준다.
 
     `channels` 는 master.Channel 목록(전용 + 공용). 블로그만 본다(카페는 목록 API가 없다).
@@ -553,7 +565,8 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
             if not ours:
                 LOG.info("[새 글] %s 건너뜀(%s): %s", channel.channel_id(), reason, entry.title[:40])
                 continue
-            keyword = derive_keyword(entry.title, known_keywords, lexicon, target_keywords)
+            planned = (target_keywords_by_owner or {}).get(channel.owner, target_keywords)
+            keyword = derive_keyword(entry.title, known_keywords, lexicon, planned)
             target = entry.target
             speaker = ""
             if mixed:
@@ -573,7 +586,7 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
 
 def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: int = 20,
                         fetcher=None, title_keywords=(), lexicon=(), lookback_days: int = 0,
-                        target_keywords=()) -> list:
+                        target_keywords=(), target_keywords_by_owner=None) -> list:
     """제휴 카페 게시판의 새 글을 이번 회차 범위에서 찾는다.
 
     카페는 글 목록 API 가 없어 블로그처럼 훑지 못했는데, 제휴 게시판은 비로그인으로도
@@ -637,7 +650,8 @@ def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: i
                 LOG.info("[카페 일상글] %s %s 건너뜀(제목에 업체 키워드 없음): %s",
                          owner, entry.article_id, str(entry.title or "")[:40])
                 continue
-            keyword = derive_keyword(entry.title, known_keywords, lexicon, target_keywords)
+            planned = (target_keywords_by_owner or {}).get(owner, target_keywords)
+            keyword = derive_keyword(entry.title, known_keywords, lexicon, planned)
             found.append(Post(entry.date, keyword, target, media_label(target, config), 0))
             known.add(target.key)
             added += 1
