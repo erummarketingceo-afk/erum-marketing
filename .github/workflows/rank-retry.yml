@@ -1,0 +1,103 @@
+name: 상위노출 트래커 차단 복구 재시도
+
+# 네이버가 GitHub Actions 서버 IP를 막으면 그 실행은 첫 검색부터 403이 난다.
+# 실행마다 새 서버(새 IP)를 받으므로, 10분마다 짧게 확인 검색 1번을 해 보고
+# 통과한 실행에서만 아직 못 본 키워드를 이어서 조회한다.
+# - 확인 검색이 막히면 시트를 건드리지 않고 바로 끝낸다(네이버 요청 1번).
+# - 조회 중 한 번 막히면 그때까지 받은 값만 적고 멈춘다. 다음 실행이 이어받는다.
+# - 그날 업체의 모든 키워드를 확인하면 더 검색하지 않고, 끝낸 실행에서 한 번만 알린다.
+on:
+  schedule:
+    # UTC 01:00~14:50 = KST 10:00~23:50. 09:15 정기 실행 뒤부터 돈다.
+    - cron: '*/10 1-14 * * *'
+  workflow_dispatch:
+    inputs:
+      clients:
+        description: '재시도할 업체 키(쉼표로 여러 개, 예: riche,ibian)'
+        required: false
+        default: 'riche'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unified-rank-tracker
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 오늘 날짜(KST)와 대상 업체
+        id: day
+        shell: bash
+        env:
+          CLIENTS: ${{ inputs.clients || vars.RANK_RETRY_CLIENTS || 'riche' }}
+        run: |
+          echo "day=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_OUTPUT"
+          echo "clients=${CLIENTS// /}" >> "$GITHUB_OUTPUT"
+
+      - name: 오늘 검색 진행 기록 불러오기
+        uses: actions/cache/restore@v4
+        with:
+          path: rank-progress
+          key: rank-progress-${{ steps.day.outputs.day }}-${{ github.run_id }}
+          restore-keys: rank-progress-${{ steps.day.outputs.day }}-
+
+      - name: 오늘 수집이 끝난 업체 빼기
+        id: check
+        shell: bash
+        env:
+          DAY: ${{ steps.day.outputs.day }}
+          CLIENTS: ${{ steps.day.outputs.clients }}
+        run: |
+          left=""
+          IFS=',' read -ra keys <<< "$CLIENTS"
+          for key in "${keys[@]}"; do
+            [[ -z "$key" ]] && continue
+            file="rank-progress/${key}-${DAY}.json"
+            if [[ -f "$file" ]] && grep -q '"complete": true' "$file"; then
+              echo "$key: 오늘($DAY) 수집 완료, 건너뜀"
+            else
+              left+="${left:+,}$key"
+            fi
+          done
+          echo "남은 업체: ${left:-없음}"
+          echo "left=$left" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.left != ''
+        with:
+          python-version: '3.11'
+
+      - name: 의존성 설치
+        if: steps.check.outputs.left != ''
+        run: python -m pip install -r unified_rank_tracker/requirements.txt
+
+      - name: 막힌 키워드 재조회
+        if: steps.check.outputs.left != ''
+        shell: bash
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          DAY: ${{ steps.day.outputs.day }}
+          LEFT: ${{ steps.check.outputs.left }}
+        run: |
+          mkdir -p rank-progress
+          status=0
+          IFS=',' read -ra keys <<< "$LEFT"
+          for key in "${keys[@]}"; do
+            python -u -m unified_rank_tracker.main --client "$key" --date "$DAY" \
+              --retry-mode --progress-dir rank-progress || status=1
+          done
+          exit $status
+
+      - name: 오늘 검색 진행 기록 저장
+        if: always() && steps.check.outputs.left != ''
+        uses: actions/cache/save@v4
+        with:
+          path: rank-progress
+          key: rank-progress-${{ steps.day.outputs.day }}-${{ github.run_id }}

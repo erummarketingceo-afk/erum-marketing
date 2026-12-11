@@ -48,7 +48,7 @@ from .cycle import (
     cycle_start,
     tab_title,
 )
-from . import cafe, notify
+from . import cafe, collector, notify
 from .discover import (cached_board_titles, cached_title, derive_keyword, discover_cafe_posts,
                        discover_posts, is_sentence)
 from .history import post_urls as history_urls
@@ -77,6 +77,47 @@ CONFIG_PATH = Path(__file__).with_name("clients.json")
 
 # 연속으로 이만큼 막히면 남은 키워드는 조회하지 않고 `오류`로 적는다(차단 악화 방지).
 MAX_CONSECUTIVE_BLOCKS = 3
+
+
+def progress_path(directory, client_key: str, day: date) -> Path:
+    return Path(directory) / f"{client_key}-{day.isoformat()}.json"
+
+
+def load_progress(directory, client_key: str, day: date):
+    """그날 이미 검색을 마친 키워드 기록(차단 복구 재시도용). 없으면 None."""
+    if not directory:
+        return None
+    try:
+        data = json.loads(progress_path(directory, client_key, day).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or data.get("day") != day.isoformat():
+        return None
+    return data
+
+
+def save_progress(directory, client_key: str, day: date, checked, complete: bool) -> None:
+    path = progress_path(directory, client_key, day)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"client": client_key, "day": day.isoformat(),
+                                "checked": sorted(checked), "complete": bool(complete)},
+                               ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def probe_search(keyword: str) -> bool:
+    """재시도 없이 한 번만 검색해 이번 실행 IP가 막혔는지 본다. 막혔으면 False."""
+    try:
+        fetch_entries(keyword, strict=True)
+    except BlockedError as exc:
+        LOG.warning("확인 검색이 막혔습니다(이번 실행 IP 차단). 시트는 건드리지 않습니다: %s", exc)
+        return False
+    except QueryReadError as exc:
+        LOG.warning("확인 검색 판독 실패(차단 아님), 계속 진행합니다: %s", exc)
+    return True
+
+
+def idle_summary(name: str, sheet_id: str, status: str) -> dict:
+    return {"client": name, "sheet_id": sheet_id, "idle": True, "rank_status": status}
 
 # 한 업체 실행에서 새로 찾아 넣을 글 수의 기본값. 회차(한 달) 안에 올린 글을 한 번에
 # 다 담도록 넉넉히 두고, 업체별로 `clients.json` 의 `max_new_posts` 로 바꿀 수 있다
@@ -523,6 +564,18 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     LOG.info("[%s] 시트 %s / 회차 %s ~ %s / 탭 '%s'",
              name, sheet_id, start.isoformat(), end.isoformat(), title)
 
+    retry_mode = bool(getattr(args, "retry_mode", False))
+    progress_dir = getattr(args, "progress_dir", None)
+    progress = load_progress(progress_dir, client["key"], day)
+    if retry_mode and progress and progress.get("complete"):
+        LOG.info("[%s] %s 순위 수집이 이미 끝났습니다. 다시 검색하지 않습니다.", name, day.isoformat())
+        return idle_summary(name, sheet_id, "already_done")
+    if retry_mode and not args.skip_collect:
+        # 막힌 IP로 시트를 고치지 않도록, 시트를 읽기 전에 검색 한 번으로 차단 여부만 본다.
+        if not probe_search(name):
+            return idle_summary(name, sheet_id, "blocked_probe")
+        time.sleep(random.uniform(args.delay_min, args.delay_max))
+
     ensured = ensure_cycle_tab(sheets, sheet_id, title, dates, dry_run=args.dry_run)
     tab = ensured["tab"]
     tab_title_actual = tab["title"]
@@ -741,10 +794,13 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     # 차단으로 못 받은 칸을 채울 때 검색 요청을 크게 줄여 차단을 다시 사지 않는다.
     if getattr(args, "only_errors", False):
         wanted = []
+        previously = set((progress or {}).get("checked") or ())
         for norm, keyword in group_items:
             cells = [str(row.ranks.get(day) or "") for row in rows
                      if norm_keyword(row.keyword) == norm]
-            if (plan is not None and not cells) or any(cell in ("", "오류") for cell in cells):
+            # 행이 없는 기획안 검색어는 오늘 이미 검색을 마쳤으면 다시 보지 않는다.
+            unchecked = plan is not None and not cells and norm not in previously
+            if unchecked or any(cell in ("", "오류") for cell in cells):
                 wanted.append((norm, keyword))
         LOG.info("[%s] 오류·빈칸 키워드 %d개만 다시 조회합니다(전체 %d개).",
                  name, len(wanted), len(group_items))
@@ -757,6 +813,10 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             return summary
 
     blocked_streak = 0
+    # 재시도 모드는 한 번 막히면 바로 멈추고 다음 실행(새 IP)에 넘긴다.
+    block_limit = 1 if retry_mode else MAX_CONSECUTIVE_BLOCKS
+    # 오늘 이미 받아 둔 값은 차단이 겹쳐도 지우지 않는다.
+    keep_today = plan is None or bool(getattr(args, "only_errors", False))
     for order, (norm, keyword) in enumerate(group_items):
         indexes = [idx for idx, row in enumerate(rows) if norm_keyword(row.keyword) == norm]
         ours = {}
@@ -845,23 +905,24 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                     pool.setdefault(key, Post(when, keyword, finding.target, media, 0))
                     LOG.info("[%s] %s → 다른 곳에서 찾은 우리 글 추가: %s (%s위, %s)",
                              name, keyword, media, finding.rank, finding.reason)
+            checked_plan.add(norm)
             blocked_streak = 0
             LOG.info("[%s][%d/%d] %s -> 우리 글 %d건(새 행 %d건)",
                      name, order + 1, len(group_items), keyword, len(findings), added_here)
         except BlockedError as exc:
             blocked_streak += 1
             LOG.error("[%s][%d/%d] %s 차단/재시도 실패: %s", name, order + 1, len(group_items), keyword, exc)
-            marked, kept = error_value(rows, indexes, day, keep_existing=plan is None)
+            marked, kept = error_value(rows, indexes, day, keep_existing=keep_today)
             summary["오류"] += marked
             summary["kept"] += kept
             summary["errors"].append(f"{keyword}: 차단")
-            if blocked_streak >= MAX_CONSECUTIVE_BLOCKS:
+            if blocked_streak >= block_limit:
                 LOG.error("[%s] 연속 %d회 차단으로 남은 키워드는 조회하지 않고 '오류'로 적습니다.",
                           name, blocked_streak)
                 for rest_norm, _ in group_items[order + 1:]:
                     rest_indexes = [idx for idx, row in enumerate(rows)
                                     if norm_keyword(row.keyword) == rest_norm]
-                    marked, kept = error_value(rows, rest_indexes, day, keep_existing=plan is None)
+                    marked, kept = error_value(rows, rest_indexes, day, keep_existing=keep_today)
                     summary["오류"] += marked
                     summary["kept"] += kept
                 summary["errors"].append(f"연속 차단으로 중단(남은 {len(group_items) - order - 1}건 오류)")
@@ -869,7 +930,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         except Exception as exc:  # noqa: BLE001 - 키워드 단위로 남기고 계속
             blocked_streak = 0
             LOG.warning("[%s][%d/%d] %s 읽기 실패: %s", name, order + 1, len(group_items), keyword, exc)
-            marked, kept = error_value(rows, indexes, day, keep_existing=plan is None)
+            marked, kept = error_value(rows, indexes, day, keep_existing=keep_today)
             summary["오류"] += marked
             summary["kept"] += kept
             summary["errors"].append(f"{keyword}: {exc}")
@@ -892,6 +953,15 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     summary["rows"] = len(rows)
     write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
     remember(rows)
+    if progress_dir and not args.dry_run:
+        done = set((progress or {}).get("checked") or ()) | checked_plan
+        complete = all(norm in done for norm in group_keys) and not any(
+            str(row.ranks.get(day) or "") in ("", "오류") for row in rows)
+        save_progress(progress_dir, client["key"], day, done, complete)
+        summary["complete"] = complete
+        summary["was_complete"] = bool(progress and progress.get("complete"))
+        LOG.info("[%s] 오늘 검색 완료 키워드 %d/%d개%s", name, len(done & set(group_keys)),
+                 len(group_keys), " (오늘 수집 완료)" if complete else "")
     LOG.info("[%s] 완료: 행 %d(새 행 %d) / 노출 %d / 미노출 %d / 오류 %d%s",
              name, len(rows), summary["added"], summary["ranked"], summary["미노출"], summary["오류"],
              f" (차단 전에 받은 값 유지 {summary['kept']}행)" if summary.get("kept") else "")
@@ -925,6 +995,11 @@ def main(argv=None) -> int:
     parser.add_argument("--summary-out", default=None)
     parser.add_argument("--no-notify", action="store_true",
                         help="완료 알림(텔레그램)을 보내지 않는다")
+    parser.add_argument("--retry-mode", action="store_true",
+                        help="차단 복구 재시도: 확인 검색이 막히면 시트를 건드리지 않고 끝내고, "
+                             "검색 중 한 번 막히면 멈춘다(다음 실행의 새 IP로 이어서)")
+    parser.add_argument("--progress-dir", default=None,
+                        help="그날 검색을 마친 키워드 기록을 둘 폴더(재시도 실행이 이어받는다)")
     parser.add_argument("--notify-chat", default=None,
                         help="완료 알림을 받을 텔레그램 대화 ID(기본: 개인 Chat ID)")
     args = parser.parse_args(argv)
@@ -950,6 +1025,8 @@ def main(argv=None) -> int:
             LOG.info("TELEGRAM_BOT_TOKEN 이 없어 링크 알림을 건너뜁니다.")
         return 0
     clients = pick_clients(config, args.client)
+    if getattr(args, "retry_mode", False):
+        collector.BLOCK_RETRY_WAITS = ()
 
     sheets = SheetClient(args.backend)
     summaries = []
@@ -958,7 +1035,9 @@ def main(argv=None) -> int:
         try:
             result = run_client(client, config, day, sheets, args)
             summaries.append(result)
-            if result.get("error"):
+            blocked_retry = (getattr(args, "retry_mode", False)
+                             and result.get("rank_status") == "failed")
+            if result.get("error") and not blocked_retry:
                 failures += 1
         except Exception as exc:  # noqa: BLE001 - 한 업체가 실패해도 나머지는 계속 돈다
             failures += 1
@@ -968,7 +1047,11 @@ def main(argv=None) -> int:
 
     LOG.info("=" * 70)
     for item in summaries:
-        if item.get("error"):
+        if item.get("idle"):
+            LOG.info("%s: %s", item["client"], {"already_done": "오늘 수집 이미 완료",
+                                                 "blocked_probe": "확인 검색 차단, 다음 실행에서 재시도"}
+                     .get(item["rank_status"], item["rank_status"]))
+        elif item.get("error"):
             LOG.info("%s: 실패 - %s", item["client"], item["error"])
         else:
             LOG.info("%s: 탭 '%s' 행 %d(새 행 %d, 새 글 %d) / 노출 %d / 미노출 %d / 오류 %d%s",
@@ -983,7 +1066,11 @@ def main(argv=None) -> int:
     if args.summary_out:
         with open(args.summary_out, "w", encoding="utf-8") as handle:
             json.dump(summaries, handle, ensure_ascii=False, indent=2)
-    if not args.no_notify and not args.skip_collect:
+    if getattr(args, "retry_mode", False):
+        # 재시도 실행은 그날 수집을 이번에 끝낸 업체만 알린다(10분마다 알림이 쌓이지 않게).
+        summaries = [item for item in summaries
+                     if item.get("complete") and not item.get("was_complete")]
+    if not args.no_notify and not args.skip_collect and summaries:
         environment = dict(os.environ)
         if getattr(args, "notify_chat", None):
             environment["TELEGRAM_CHAT_ID"] = str(args.notify_chat)
