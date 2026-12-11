@@ -741,7 +741,7 @@ class RaonnuriPlanTest(unittest.TestCase):
         rows = build_plan_rows(plan, [], CONFIG, posts=pool,
                                cycle_start=dates[0] - timedelta(days=lookback))
         picked = {(r.keyword, r.date.day) for r in rows if r.channel is not None}
-        self.assertTrue({("익명블 재개 글", 27), ("오산전체임플란트", 8),
+        self.assertTrue({("익명블 재개 글 (브랜딩 칼럼)", 27), ("오산전체임플란트", 8),
                          ("오산 앞니 크라운", 10)} <= picked)
 
 
