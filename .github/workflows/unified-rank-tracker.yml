@@ -33,7 +33,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: unified-rank-tracker
+  # 조회 없이 즉시 복구할 때만 순위 수집 대기열과 분리한다.
+  group: ${{ inputs.skip_collect && 'unified-rank-layout-only' || 'unified-rank-tracker' }}
   cancel-in-progress: false
 
 jobs:
@@ -78,6 +79,10 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           SKIP_COLLECT: ${{ inputs.skip_collect }}
         run: |
+          if [[ "$SKIP_COLLECT" == "true" && ( -z "${CLIENT// /}" || "$CLIENT" == "all" || "$CLIENT" == "전체" ) ]]; then
+            echo "서식 정리에는 업체 하나를 명시해야 합니다."
+            exit 2
+          fi
           mkdir -p rank-progress
           extra=(--client "${CLIENT:-all}" --progress-dir rank-progress)
           if [[ -n "${BASE_DATE// /}" ]]; then extra+=(--date "$BASE_DATE"); fi
