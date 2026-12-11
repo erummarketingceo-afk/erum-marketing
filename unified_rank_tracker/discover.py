@@ -438,7 +438,8 @@ def keyword_from_words(trimmed, lexicon) -> str:
     return " ".join(part for part in built[:keep] if part)
 
 
-def derive_keyword(title, known_keywords=(), lexicon=(), target_keywords=()) -> str:
+def derive_keyword(title, known_keywords=(), lexicon=(), target_keywords=(), *,
+                   planned_prefix_only: bool = False) -> str:
     """제목에서 핵심 키워드를 뽑는다.
 
     1) 노션 `키워드 기획안` 의 공식 타겟 키워드(`target_keywords`)가 제목에 들어 있으면
@@ -451,6 +452,12 @@ def derive_keyword(title, known_keywords=(), lexicon=(), target_keywords=()) -> 
     """
     text = clean_title(title)
     flat = SPACE_RE.sub("", text)
+    if planned_prefix_only:
+        # 기획안 모드: 띄어쓰기를 무시한 제목 첫 구절에서 가장 긴 계획 검색어만 인정한다.
+        head = flat.lstrip("\"'“‘(")
+        matches = [str(keyword).strip() for keyword in target_keywords or ()
+                   if len(_flat(keyword)) >= 2 and head.startswith(_flat(keyword))]
+        return max(matches, key=lambda keyword: len(_flat(keyword)), default="")
 
     def longest(candidates, require_space=None):
         best = ""
@@ -558,7 +565,8 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
                    speakers=None, max_per_channel: int = 10, max_body: int = 30,
                    max_new: int = 20, list_count: int = 20, fetcher=None,
                    body_fetcher=None, lexicon=(), lookback_days: int = 0,
-                   target_keywords=(), target_keywords_by_owner=None) -> list:
+                   target_keywords=(), target_keywords_by_owner=None,
+                   planned_prefix_only: bool = False) -> list:
     """채널들의 최근 글 중 시트에 없는 우리 글을 Post 목록으로 돌려준다.
 
     `channels` 는 master.Channel 목록(전용 + 공용). 블로그만 본다(카페는 목록 API가 없다).
@@ -611,8 +619,10 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
             if not ours:
                 LOG.info("[새 글] %s 건너뜀(%s): %s", channel.channel_id(), reason, entry.title[:40])
                 continue
-            planned = (target_keywords_by_owner or {}).get(channel.owner, target_keywords)
-            keyword = derive_keyword(entry.title, known_keywords, lexicon, planned)
+            planned = (target_keywords if planned_prefix_only else
+                       (target_keywords_by_owner or {}).get(channel.owner, target_keywords))
+            keyword = derive_keyword(entry.title, known_keywords, lexicon, planned,
+                                     planned_prefix_only=planned_prefix_only)
             target = entry.target
             speaker = ""
             if mixed:
@@ -711,4 +721,3 @@ def discover_cafe_posts(boards, known, dates, known_keywords, config, max_new: i
         if added:
             LOG.info("카페 게시판 %s 새 글 %d건 추가", owner, added)
     return found
-
