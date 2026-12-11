@@ -318,3 +318,17 @@ class PlanFlowTest(unittest.TestCase):
         self.assertEqual(rows[0][1], "12/03")
         self.assertEqual(rows[2][1], "12/07")
         Path(path).unlink()
+
+
+class CafeTitleKeywordTest(unittest.TestCase):
+    def test_plan_keywords_count_as_business_words(self):
+        from unified_rank_tracker.discover import business_title_keywords, is_business_title
+        from unified_rank_tracker.plan import _cafe_keywords
+
+        plan = load_plan(write_plan(PLAN))
+        words = _cafe_keywords({}, [], plan)
+        self.assertIn("분당여드름", words)
+        keywords = business_title_keywords({"owner": "fncad"}, words)
+        self.assertTrue(is_business_title("분당여드름관리, 이 3가지만 기억하세요.", keywords))
+        self.assertTrue(is_business_title("분당여드름, 압출 전 꼭 물어봐야 하는 2가지", keywords))
+        self.assertFalse(is_business_title("혼자서도 고깃집 잘 가시나요?", keywords))

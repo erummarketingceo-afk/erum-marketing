@@ -216,7 +216,7 @@ def plan_pool(plan: KeywordPlan, dates, channel_info: dict, config: dict, client
     if boards:
         posts.extend(discover_cafe(
             boards, set(), dates, [], config, max_new=300,
-            title_keywords=_cafe_keywords(channel_info, lexicon),
+            title_keywords=_cafe_keywords(channel_info, lexicon, plan),
             lexicon=lexicon, lookback_days=lookback_days, target_keywords=()))
     pool = {post.target.key: post for post in posts}
     # 카페 글 주소가 슬러그(fncad)가 아니라 숫자 아이디(25103732)로 와도 같은 글로 찾게 한다.
@@ -232,8 +232,17 @@ def plan_pool(plan: KeywordPlan, dates, channel_info: dict, config: dict, client
     return pool
 
 
-def _cafe_keywords(channel_info: dict, lexicon) -> list:
-    words = list(lexicon or [])
+def _cafe_keywords(channel_info: dict, lexicon, plan=None) -> list:
+    """제휴 카페 글 제목이 업체 글인지 볼 때 쓰는 말(기획안 키워드 포함)."""
+    words = []
+    for entry in (plan.keywords if plan is not None else ()):
+        text = str(entry.get("keyword") or "").strip()
+        if text and text not in words:
+            words.append(text)
+    for word in lexicon or ():
+        text = str(word or "").strip()
+        if text and text not in words:
+            words.append(text)
     for group in (channel_info.get("core_keywords") or (), channel_info.get("brands") or (),
                   (channel_info.get("speakers") or {}).get("real") or ()):
         for word in group:
