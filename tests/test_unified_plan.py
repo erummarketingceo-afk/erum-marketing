@@ -620,3 +620,65 @@ class RetryModeTest(unittest.TestCase):
                                               PlanFakeSheets([]), args)
         self.assertEqual(summary["rank_status"], "already_done")
         search.assert_not_called()
+
+
+class PlanPublicationListTest(unittest.TestCase):
+    def test_blog_list_uses_allowed_page_sizes(self):
+        from unified_rank_tracker import discover
+
+        calls = []
+
+        def fake_get(url, *args, **kwargs):
+            query = dict(item.split("=", 1) for item in url.split("?", 1)[1].split("&"))
+            per, page = int(query["countPerPage"]), int(query["currentPage"])
+            calls.append((per, page))
+            start = (page - 1) * per
+            posts = [{"logNo": str(1000 - n), "title": f"t{n}", "addDate": "2026. 12. 1."}
+                     for n in range(start, min(start + per, 45))]
+            return json.dumps({"resultCode": "S", "postList": posts})
+
+        with mock.patch.object(discover, "_get", side_effect=fake_get):
+            entries = discover.list_blog_entries("ekdowna735", count=60)
+            short = discover.list_blog_entries("ekdowna735", count=12)
+        self.assertEqual(calls, [(30, 1), (30, 2), (15, 1)])
+        self.assertEqual(len(entries), 45)
+        self.assertEqual(len({entry.log_no for entry in entries}), 45)
+        self.assertEqual(len(short), 12)
+
+    def test_bracketed_title_and_topic_alias_match_plan(self):
+        from unified_rank_tracker.discover import derive_keyword
+
+        keywords = ["분당리체안한의원", "여드름 생활 관리법", "익명 글쓰기", "분당한의원"]
+        topics = ["익명으로 글을 쓰는 이유"]
+        for title, expected in [
+            ("[분당 리체안한의원 상지영 대표원장] 16년이라는 시간", "분당리체안한의원"),
+            ("[여드름 생활관리법] 16년 차 한의사가 알려드립니다.", "여드름 생활 관리법"),
+            ("16년 차 한의사가 익명으로 글을 쓰는 이유", "익명으로 글을 쓰는 이유"),
+            ("[안내] 분당한의원 고르는 법", "분당한의원"),
+            ("리체안 분당한의원 이야기", ""),
+        ]:
+            self.assertEqual(derive_keyword(title, target_keywords=keywords + topics,
+                                            planned_prefix_only=True, topic_phrases=topics),
+                             expected)
+
+    def test_old_posts_are_not_targets_and_plan_posts_are(self):
+        from unified_rank_tracker.plan import apply_plan_posts
+
+        payload = dict(PLAN, keywords=[
+            {"keyword": "서현역여드름한의원", "sections": ["본블로그"]},
+            {"keyword": "여드름 한방 치료", "sections": ["익명블"],
+             "posts": ["https://blog.naver.com/hanisa_jysang/224511609011"]},
+        ])
+        plan = load_plan(write_plan(payload))
+        topic = Target("blog", "hanisa_jysang", "224511609011",
+                       "https://blog.naver.com/hanisa_jysang/224511609011")
+        pool = {topic.key: Post(date(2026, 12, 10), "", topic, "익명 블로그 / hanisa_jysang", 0)}
+        apply_plan_posts(plan, pool)
+        old = ExistingRow("서현역여드름한의원", date(2026, 9, 28), "실명 블로그 / ekdowna735",
+                          {}, "https://blog.naver.com/ekdowna735/224400000000")
+        rows = build_plan_rows(plan, [old], CONFIG, posts=pool, cycle_start=date(2026, 12, 1),
+                               title_lookup=lambda target: "서현역여드름한의원, 고르는 기준")
+        self.assertEqual([(r.keyword, r.channel is not None, r.url) for r in rows], [
+            ("서현역여드름한의원", False, old.url),
+            ("여드름 한방 치료", True, topic.url),
+        ])

@@ -162,8 +162,33 @@ def parse_add_date(value, now=None):
     return parse_date(text)
 
 
+LIST_PAGE_SIZES = (5, 10, 15, 20, 30)
+
+
 def list_blog_entries(blog_id: str, count: int = 20, page: int = 1) -> list:
-    """블로그 최근 글 목록. 실패하면 빈 목록(다음 업체로 넘어간다)."""
+    """블로그 최근 글 목록. 실패하면 빈 목록(다음 업체로 넘어간다).
+
+    네이버 목록 API 는 한 쪽에 5/10/15/20/30개만 받는다. 그 밖의 값(예: 40)을 주면 오류 없이
+    5개만 돌려줘서 이번 달 글 대부분을 놓쳤다(2026-12-11 리체안). 30개를 넘게 원하면
+    30개씩 여러 쪽을 읽는다.
+    """
+    if count > LIST_PAGE_SIZES[-1]:
+        per = LIST_PAGE_SIZES[-1]
+        pages = -(-count // per)
+        entries, seen = [], set()
+        for number in range((page - 1) * pages + 1, page * pages + 1):
+            chunk = _list_page(blog_id, per, number)
+            fresh = [entry for entry in chunk if entry.log_no not in seen]
+            seen.update(entry.log_no for entry in fresh)
+            entries.extend(fresh)
+            if len(chunk) < per or not fresh:
+                break
+        return entries[:count]
+    per = next(size for size in LIST_PAGE_SIZES if size >= count)
+    return _list_page(blog_id, per, page)[:count]
+
+
+def _list_page(blog_id: str, count: int, page: int) -> list:
     query = urllib.parse.urlencode({
         "blogId": blog_id, "countPerPage": count, "currentPage": page,
         "_": int(time.time() * 1000),
@@ -439,7 +464,7 @@ def keyword_from_words(trimmed, lexicon) -> str:
 
 
 def derive_keyword(title, known_keywords=(), lexicon=(), target_keywords=(), *,
-                   planned_prefix_only: bool = False) -> str:
+                   planned_prefix_only: bool = False, topic_phrases=()) -> str:
     """제목에서 핵심 키워드를 뽑는다.
 
     1) 노션 `키워드 기획안` 의 공식 타겟 키워드(`target_keywords`)가 제목에 들어 있으면
@@ -454,9 +479,15 @@ def derive_keyword(title, known_keywords=(), lexicon=(), target_keywords=(), *,
     flat = SPACE_RE.sub("", text)
     if planned_prefix_only:
         # 기획안 모드: 띄어쓰기를 무시한 제목 첫 구절에서 가장 긴 계획 검색어만 인정한다.
-        head = flat.lstrip("\"'“‘(")
+        # 말머리 대괄호를 뗀 제목과, 대괄호 안이 곧 검색어인 제목([분당 리체안한의원 ...]) 둘 다 본다.
+        heads = (flat.lstrip("\"'“‘("), _flat(title).lstrip("\"'“‘([【"))
         matches = [str(keyword).strip() for keyword in target_keywords or ()
-                   if len(_flat(keyword)) >= 2 and head.startswith(_flat(keyword))]
+                   if len(_flat(keyword)) >= 2
+                   and any(head.startswith(_flat(keyword)) for head in heads)]
+        # 기획안의 글 주제 문구(별칭, 예: '익명으로 글을 쓰는 이유')는 제목 어디에 있어도 인정한다.
+        whole = _flat(title)
+        matches += [str(phrase).strip() for phrase in topic_phrases or ()
+                    if len(_flat(phrase)) >= 6 and _flat(phrase) in whole]
         return max(matches, key=lambda keyword: len(_flat(keyword)), default="")
 
     def longest(candidates, require_space=None):
@@ -566,7 +597,7 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
                    max_new: int = 20, list_count: int = 20, fetcher=None,
                    body_fetcher=None, lexicon=(), lookback_days: int = 0,
                    target_keywords=(), target_keywords_by_owner=None,
-                   planned_prefix_only: bool = False) -> list:
+                   planned_prefix_only: bool = False, topic_phrases=()) -> list:
     """채널들의 최근 글 중 시트에 없는 우리 글을 Post 목록으로 돌려준다.
 
     `channels` 는 master.Channel 목록(전용 + 공용). 블로그만 본다(카페는 목록 API가 없다).
@@ -622,7 +653,8 @@ def discover_posts(channels, known_keys, dates, known_keywords, config,
             planned = (target_keywords if planned_prefix_only else
                        (target_keywords_by_owner or {}).get(channel.owner, target_keywords))
             keyword = derive_keyword(entry.title, known_keywords, lexicon, planned,
-                                     planned_prefix_only=planned_prefix_only)
+                                     planned_prefix_only=planned_prefix_only,
+                                     topic_phrases=topic_phrases)
             target = entry.target
             speaker = ""
             if mixed:

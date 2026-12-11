@@ -682,7 +682,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     if plan is not None:
         # 순위와 무관하게 실제 발행이 확인된 키워드와 매체만 먼저 구성한다.
         pool = plan_pool(plan, dates, channel_info, effective, client, lookback_days=lookback)
-        rows = build_plan_rows(plan, existing, effective, posts=pool, title_lookup=title_reader)
+        rows = build_plan_rows(plan, existing, effective, posts=pool, title_lookup=title_reader,
+                               cycle_start=dates[0] - timedelta(days=lookback))
     else:
         archive_values = read_archive_values(sheets, sheet_id)
         archive_posts = read_archive_posts(archive_values, day, config=effective)
