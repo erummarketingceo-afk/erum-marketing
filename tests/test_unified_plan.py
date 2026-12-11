@@ -59,7 +59,7 @@ class LoadPlanTest(unittest.TestCase):
         # 기획안 묶음 순서(본블로그 → 익명블 → 노출 카페 → NB블)를 지킨다.
         self.assertEqual(plan.keywords[0]["keyword"], "분당리체안한의원")
         self.assertEqual(plan.keywords[-1]["keyword"], "용인여드름한의원")
-        self.assertEqual(plan.aliases()["여드름한의원찾는기준3가지"], "여드름한의원")
+        self.assertEqual(plan.aliases()["여드름한의원찾는기준3가지"], "여드름한의원 (브랜딩 칼럼)")
         self.assertIn("여드름 생활 관리법", [item["keyword"] for item in plan.keywords])
 
     def test_rejects_wrong_cycle(self):
