@@ -536,3 +536,87 @@ class CafeTitleKeywordTest(unittest.TestCase):
         self.assertTrue(is_business_title("분당여드름관리, 이 3가지만 기억하세요.", keywords))
         self.assertTrue(is_business_title("분당여드름, 압출 전 꼭 물어봐야 하는 2가지", keywords))
         self.assertFalse(is_business_title("혼자서도 고깃집 잘 가시나요?", keywords))
+
+
+class RetryModeTest(unittest.TestCase):
+    def _client(self, path):
+        return {"key": "riche", "name": "리체안한의원", "sheet_id": "s", "renewal_day": 1,
+                "keyword_plan": {"path": path}, "speakers": {"real": ["리체안"], "anon": []}}
+
+    def _plan(self):
+        keywords = [{"keyword": "여드름한의원", "sections": ["본블로그"]},
+                    {"keyword": "분당여드름", "sections": ["본블로그"]},
+                    {"keyword": "서현여드름", "sections": ["본블로그"]}]
+        path = write_plan(dict(PLAN, keywords=keywords))
+        self.addCleanup(Path(path).unlink)
+        return path
+
+    def test_blocked_probe_leaves_sheet_untouched(self):
+        path = self._plan()
+
+        class NoSheets:
+            def __getattr__(self, name):
+                raise AssertionError("차단된 실행이 시트를 건드림: " + name)
+
+        client = self._client(path)
+        with mock.patch.object(tracker_main, "fetch_entries",
+                               side_effect=tracker_main.BlockedError("HTTP 403")) as search:
+            summary = tracker_main.run_client(client, {"clients": [client], **CONFIG},
+                                              date(2026, 12, 11), NoSheets(),
+                                              flow_args(retry_mode=True))
+        self.assertEqual(summary["rank_status"], "blocked_probe")
+        self.assertEqual(search.call_count, 1)
+
+    def test_progress_resumes_only_unchecked_keywords_and_keeps_ranks(self):
+        path = self._plan()
+        progress = str(Path(tempfile.gettempdir()) / f"rank-progress-test-{id(self)}")
+        self.addCleanup(lambda: [p.unlink() for p in Path(progress).glob("*.json")])
+        day = date(2026, 12, 11)
+        today = DATALABELS.index("12/11") + 3
+        link = parse_target("https://blog.naver.com/ekdowna735/224502447120")
+        row = ["여드름한의원", "12/03", "실명 블로그 / ekdowna735"] + [""] * len(DATALABELS)
+        row[today] = "오류"
+        posts = {link.key: Post(date(2026, 12, 3), "여드름한의원", link, "", 0)}
+        tracker_main.save_progress(progress, "riche", day, {"분당여드름"}, False)
+        fake = PlanFakeSheets([row])
+        fake.hyperlinks = lambda *_: {2: link.url}
+        client = self._client(path)
+        searches = []
+
+        def entries(keyword, *, strict=False):
+            searches.append(keyword)
+            if keyword == "서현여드름":
+                raise tracker_main.BlockedError("HTTP 403")
+            if keyword == "여드름한의원":
+                return [(link, "우리 글", 2)]
+            return [(parse_target("https://blog.naver.com/other/1"), "남의 글", 1)]
+
+        args = flow_args(retry_mode=True, only_errors=True, progress_dir=progress)
+        with mock.patch.object(tracker_main, "fetch_entries", side_effect=entries), \
+                mock.patch.object(tracker_main, "plan_pool", return_value=posts):
+            summary = tracker_main.run_client(client, {"clients": [client], **CONFIG}, day, fake, args)
+        # 확인 검색 1회 + 아직 못 본 키워드만(분당여드름은 이미 완료).
+        self.assertEqual(searches, ["리체안한의원", "여드름한의원", "서현여드름"])
+        self.assertEqual([(r[0], r[today]) for r in fake.written()], [("여드름한의원", "2위")])
+        saved = tracker_main.load_progress(progress, "riche", day)
+        self.assertEqual(saved["checked"], ["분당여드름", "여드름한의원"])
+        self.assertFalse(saved["complete"])
+        self.assertFalse(summary["complete"])
+
+        searches.clear()
+        fake2 = PlanFakeSheets([fake.written()[0]])
+        fake2.hyperlinks = lambda *_: {2: link.url}
+        entries_ok = lambda keyword, *, strict=False: (searches.append(keyword) or
+                                                       [(parse_target("https://blog.naver.com/other/1"), "남의 글", 1)])
+        with mock.patch.object(tracker_main, "fetch_entries", side_effect=entries_ok), \
+                mock.patch.object(tracker_main, "plan_pool", return_value=posts):
+            summary = tracker_main.run_client(client, {"clients": [client], **CONFIG}, day, fake2, args)
+        self.assertEqual(searches, ["리체안한의원", "서현여드름"])
+        self.assertTrue(summary["complete"])
+        self.assertTrue(tracker_main.load_progress(progress, "riche", day)["complete"])
+
+        with mock.patch.object(tracker_main, "fetch_entries") as search:
+            summary = tracker_main.run_client(client, {"clients": [client], **CONFIG}, day,
+                                              PlanFakeSheets([]), args)
+        self.assertEqual(summary["rank_status"], "already_done")
+        search.assert_not_called()
