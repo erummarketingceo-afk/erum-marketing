@@ -100,8 +100,8 @@ def _fetch_html(url: str) -> str:
             raise BlockedError(f"차단 감지 후 재시도 실패: {url}")
 
 
-def _result_entries(html: str) -> list:
-    """결과 카드마다 (첫 글 링크 Target, 카드 글자)를 돌려준다(중첩 카드는 제외)."""
+def _result_entries(html: str, *, strict: bool = False) -> list:
+    """결과 카드마다 글 주소와 카드 글자를 돌려준다."""
     soup = BeautifulSoup(html, "html.parser")
     cards = soup.select(UNIFIED_CARD_SELECTOR)
     if not cards:
@@ -119,8 +119,19 @@ def _result_entries(html: str) -> list:
         if not nested:
             top_level.append(card)
 
+    def hidden(node, stop=None):
+        while node is not None and node is not stop and hasattr(node, "attrs"):
+            style = re.sub(r"\s+", "", node.get("style") or "").lower()
+            if (node.has_attr("hidden") or str(node.get("aria-hidden", "")).lower() == "true"
+                    or "display:none" in style or "visibility:hidden" in style):
+                return True
+            node = node.parent
+        return False
+
     entries = []
     for card in top_level:
+        if strict and hidden(card):
+            continue
         anchors = card.find_all("a", href=True)
         candidates = []
         for anchor in anchors:
@@ -135,6 +146,21 @@ def _result_entries(html: str) -> list:
                     break
                 parent = parent.parent
             candidates.append((inside_nested, anchor))
+        if strict:
+            # 다른 카드나 숨겨진 추천 글을 대표 게시물로 택하지 않는다.
+            direct = {}
+            for nested, anchor in candidates:
+                if nested or hidden(anchor, card):
+                    continue
+                target = parse_target(anchor["href"])
+                if target.kind in ("blog", "cafe") and target.post:
+                    direct.setdefault(target.key, target)
+            if len(direct) == 1:
+                entries.append((next(iter(direct.values())), card.get_text(" ", strip=True)))
+            elif len(direct) > 1:
+                # 대표 글이 모호한 카드는 순위 자리만 남겨 뒤 카드의 순위를 당기지 않는다.
+                entries.append((Target("unknown", "", "", ""), ""))
+            continue
         # 블로그 홈(프로필) 링크가 먼저 나오므로, 글 주소가 되는 링크를 찾을 때까지 본다.
         ordered = [anchor for nested, anchor in candidates if not nested]
         ordered += [anchor for nested, anchor in candidates if nested]
@@ -167,11 +193,11 @@ def ranks_from_cards(cards, our_targets: dict) -> dict:
     return best
 
 
-def fetch_entries(keyword: str) -> list:
+def fetch_entries(keyword: str, *, strict: bool = False) -> list:
     """키워드 1회 조회로 카드 목록 (Target, 카드 글자, 순위)을 돌려준다."""
     html = _fetch_html(search_url(keyword))
-    entries = _result_entries(html)
-    if not entries:
+    entries = _result_entries(html, strict=strict)
+    if not any(target.kind in ("blog", "cafe") for target, _ in entries):
         raise QueryReadError(f"통합검색 결과 카드를 읽지 못했습니다(응답 {len(html)}자): {keyword}")
     return [(target, text, rank) for rank, (target, text) in enumerate(entries, start=1)]
 

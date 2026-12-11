@@ -200,7 +200,7 @@ class BuildPlanRowsTest(unittest.TestCase):
         self.assertEqual(listing.call_args_list, [mock.call("daptimex12", count=40, page=1),
                                                 mock.call("daptimex12", count=40, page=2)])
         self.assertEqual([(r.date, r.url, r.ranks, r.channel) for r in rows],
-                         [(when, url, {ranked: "1위"}, ("blog", "daptimex12"))])
+                         [(when, url, {ranked: "1위"}, None)])
 
     def test_backfills_date_from_post_page_when_list_omits_old_link(self):
         from unified_rank_tracker import discover
@@ -357,7 +357,8 @@ class PlanFlowTest(unittest.TestCase):
             ("cafe", "25103732", "499316"): cafe_post,
         }
 
-        def entries(keyword):
+        def entries(keyword, *, strict=False):
+            self.assertTrue(strict)
             # 분당여드름: 실명 블로그 2위, 카페 6위. 수내여드름한의원: 노출 없음.
             if keyword != "분당여드름":
                 return [(parse_target("https://blog.naver.com/other/1"), "남의 글", 1)]
@@ -386,6 +387,96 @@ class PlanFlowTest(unittest.TestCase):
         Path(path).unlink()
 
 
+    def test_cross_exposure_and_stale_rows_reconcile_by_url(self):
+        keywords = [
+            {"keyword": "여드름한의원", "sections": ["본블로그", "익명블"]},
+            {"keyword": "서현 여드름 피부과", "sections": ["본블로그"]},
+            {"keyword": "서현 여드름", "sections": ["익명블"]},
+            {"keyword": "수내여드름한의원", "sections": ["본블로그"]},
+        ]
+        path = write_plan(dict(PLAN, keywords=keywords))
+        self.addCleanup(Path(path).unlink)
+        day = date(2026, 12, 11)
+        real = parse_target("https://blog.naver.com/ekdowna735/224502447120")
+        anon = parse_target("https://blog.naver.com/hanisa_jysang/224507693651")
+        old = parse_target("https://blog.naver.com/ekdowna735/223923969458")
+        other_real = parse_target("https://blog.naver.com/ekdowna735/224504000000")
+        foreign = parse_target("https://blog.naver.com/other/4")
+        real_media, anon_media = "실명 블로그 / ekdowna735", "익명 블로그 / hanisa_jysang"
+        today = DATALABELS.index("12/11") + 3
+        old_cells = []
+        for keyword, when, media, rank in [("여드름한의원", "12/03", real_media, "2위"),
+                                           ("", "12/07", anon_media, "4위"),
+                                           ("수내여드름한의원", "2025-07-06", real_media, "4위")]:
+            cells = [keyword, when, media] + [""] * len(DATALABELS)
+            cells[today] = rank
+            old_cells.append(cells)
+        fake = PlanFakeSheets(old_cells)
+        fake.hyperlinks = lambda *_: {2: real.url, 3: anon.url, 4: old.url}
+        client = self._client(path)
+        config = {"clients": [client], **CONFIG}
+        posts = {
+            real.key: Post(date(2026, 12, 3), "여드름한의원", real, real_media, 0),
+            anon.key: Post(date(2026, 12, 7), "서현 여드름", anon, anon_media, 0),
+            other_real.key: Post(date(2026, 12, 4), "분당여드름", other_real, real_media, 0),
+        }
+        searches = []
+
+        def entries(keyword, *, strict=False):
+            self.assertTrue(strict)
+            searches.append(keyword)
+            if keyword == "여드름한의원":
+                return [(other_real, "다른 타겟으로 발행한 같은 블로그 글", 3)]
+            if keyword == "서현 여드름 피부과":
+                return [(anon, "다른 타겟으로 발행한 익명 글", 5)]
+            if keyword == "서현 여드름":
+                return [(anon, "원래 타겟", 2)]
+            return [(foreign, "다른 업체 글", 1)]
+
+        with mock.patch.object(tracker_main, "fetch_entries", side_effect=entries), \
+                mock.patch.object(tracker_main, "plan_pool", return_value=posts):
+            summary = tracker_main.run_client(client, config, day, fake, flow_args())
+        self.assertEqual(searches, [item["keyword"] for item in keywords])
+        self.assertEqual(summary["rows"], 4)
+        self.assertEqual(summary["added"], 2)
+        self.assertEqual([(r[0], r[1], r[today]) for r in fake.written()], [
+            ("여드름한의원", "12/03", "미노출"), ("여드름한의원", "12/04", "3위"),
+            ("서현 여드름 피부과", "12/07", "5위"), ("서현 여드름", "12/07", "2위"),
+        ])
+
+
+class PlannedPrefixAndCardTest(unittest.TestCase):
+    def test_exact_plan_prefix_uses_whole_keyword_and_not_interior_words(self):
+        from unified_rank_tracker.discover import derive_keyword
+
+        candidates = ["서현 여드름", "서현 여드름 피부과", "수내 여드름 한의원", "여드름한의원"]
+        for title, expected in [
+            ("[안내] 수내여드름 한의원, 선택 기준", "수내 여드름 한의원"),
+            ("서현 여드름피부과? 체크리스트", "서현 여드름 피부과"),
+            ("수내역피부과 좁쌀여드름 압출 후", ""),
+            ("분당여드름 한의원 고르는 법", ""),
+            ("리체안의 여드름 한의원 관리 이야기", ""),
+        ]:
+            self.assertEqual(derive_keyword(title, target_keywords=candidates,
+                                            planned_prefix_only=True), expected)
+
+    def test_strict_cards_ignore_ambiguous_nested_and_hidden_links(self):
+        from unified_rank_tracker import collector
+
+        html = '''<div class="fds-ugc-ur-desk">
+          <a href="https://blog.naver.com/example/1">글 1</a>
+          <a href="https://blog.naver.com/example/2">글 2</a></div>
+          <div class="fds-ugc-ur-desk">
+            <div class="fds-ugc-ur-desk"><a href="https://blog.naver.com/example/9">추천 글</a></div>
+            <a href="https://blog.naver.com/example/3">대표 글</a>
+            <a hidden href="https://blog.naver.com/example/8">숨김 글</a>
+            <a href="https://m.blog.naver.com/example/3">대표 글의 모바일 링크</a></div>'''
+        with mock.patch.object(collector, "_fetch_html", return_value=html):
+            entries = collector.fetch_entries("기획안 키워드", strict=True)
+        self.assertEqual([(target.kind, target.post, rank) for target, _, rank in entries],
+                         [("unknown", "", 1), ("blog", "3", 2)])
+
+
 class CafeTitleKeywordTest(unittest.TestCase):
     def test_plan_keywords_count_as_business_words(self):
         from unified_rank_tracker.discover import business_title_keywords, is_business_title
@@ -398,4 +489,3 @@ class CafeTitleKeywordTest(unittest.TestCase):
         self.assertTrue(is_business_title("분당여드름관리, 이 3가지만 기억하세요.", keywords))
         self.assertTrue(is_business_title("분당여드름, 압출 전 꼭 물어봐야 하는 2가지", keywords))
         self.assertFalse(is_business_title("혼자서도 고깃집 잘 가시나요?", keywords))
-

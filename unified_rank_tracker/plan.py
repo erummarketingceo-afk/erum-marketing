@@ -232,7 +232,10 @@ def plan_pool(plan: KeywordPlan, dates, channel_info: dict, config: dict, client
             core_keywords=channel_info.get("core_keywords") or (),
             speakers=channel_info.get("speakers") or {},
             max_per_channel=40, max_body=60, max_new=500, list_count=40,
-            lexicon=lexicon, lookback_days=lookback_days, target_keywords_by_owner=targets))
+            lexicon=lexicon, lookback_days=lookback_days,
+            target_keywords=[phrase for entry in plan.keywords
+                             for phrase in [entry["keyword"], *entry.get("aliases", [])]],
+            planned_prefix_only=True))
     boards = plan.cafe_boards()
     if boards:
         posts.extend(discover_cafe(
@@ -298,78 +301,65 @@ def _known_date(target, channel):
     return None
 
 
+def finding_publish_date(target, channels):
+    """교차 노출 새 행에는 발견일이 아니라 확인된 원문 발행일만 쓴다."""
+    if target.kind == "blog":
+        from .discover import cached_blog_post_date
+        return cached_blog_post_date(target.owner, target.post)
+    key = channel_key_of(target, channels)
+    channel = next((item for item in channels if item.key == key), None)
+    return _known_date(target, channel) if channel is not None else None
+
+
 def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
                     date_lookup=None) -> list:
-    """발행을 확인한 기획안 매체만 새 행으로 만들고 글 주소가 같은 과거 값을 보존한다."""
+    """현재 회차의 직접 타겟만 미리 편성하고, 기존 링크는 재검증을 위해 읽는다."""
     labels = plan.labels(config)
     aliases = plan.aliases()
     date_lookup = date_lookup or _known_date
-    existing_rows = list(existing_rows or ())
-    posts = posts or {}
-    by_target, by_keyword, previous = {}, {}, {}
-    for post in posts.values():
+    groups = {entry["keyword"]: [] for entry in plan.keywords}
+    sections = {entry["keyword"]: entry["sections"] for entry in plan.keywords}
+    channels = {channel.key: channel for channel in plan.channels}
+    discovered, seen = {}, set()
+    for post in (posts or {}).values():
         key = plan_post_key(post.target, plan.channels)
-        if key is None or not post.date or key in by_target:
-            continue
-        by_target[key] = post
-        keyword = aliases.get(norm_keyword(post.keyword))
-        if keyword:
-            group = (norm_keyword(keyword), key[:2])
-            by_keyword.setdefault(group, []).append(post)
-    for order, row in enumerate(existing_rows):
-        target = parse_target(row.url) if row.url else None
-        key = plan_post_key(target, plan.channels)
-        if key:
-            keyword = aliases.get(norm_keyword(row.keyword), row.keyword)
-            previous.setdefault((norm_keyword(keyword), key[:2]), []).append((order, row, target))
+        if key and post.date:
+            discovered.setdefault(key, post)
 
-    used = set()
-    groups = {}
-    for entry in plan.keywords:
-        keyword = entry["keyword"]
-        rows = groups.setdefault(keyword, [])
-        for channel in plan.channels:
-            if channel.name not in entry["sections"]:
-                continue
-            label = labels[channel.key]
-            group = (norm_keyword(keyword), channel.key)
-            candidates = by_keyword.get(group) or []
-            matches = previous.get(group) or []
-            if matches:
-                order, row, target = matches[0]
-                key = plan_post_key(target, plan.channels)
-                post = by_target.get(key)
-                when = (post.date if post else None) or row.date or date_lookup(target, channel)
-                if not when:
-                    LOG.warning("[기획안] 기존 글 발행일 확인 불가: %s", target.url)
-                rows.append(Row(keyword, when, (post.media if post else "") or row.media or label,
-                                row.url, dict(row.ranks), target=target, channel=channel.key))
-                used.add(order)
-            elif candidates:
-                post = max(candidates, key=lambda item: (item.date, item.target.post))
-                rows.append(Row(keyword, post.date, post.media or label, post.target.url, {},
-                                target=post.target, channel=channel.key))
-
-    # 글 링크나 실제 순위가 있는 과거 행은 기획안 변경, 목록 누락에도 보존한다.
-    # 링크/실제 순위가 없는 예전 미노출 자리표시 행만 새 표에 포함하지 않는다.
-    for order, row in enumerate(existing_rows):
-        if order in used:
-            continue
+    for row in existing_rows or ():
         target = parse_target(row.url) if row.url else None
         ranked = any(re.fullmatch(r"\d+\s*위", str(value).strip()) for value in row.ranks.values())
         if not (target and target.post) and not ranked:
             continue
         keyword = aliases.get(norm_keyword(row.keyword), row.keyword)
         key = plan_post_key(target, plan.channels)
-        post = by_target.get(key)
-        channel = next((item for item in plan.channels if key and item.key == key[:2]), None)
+        identity = (keyword, key or target.key) if target and target.post else None
+        if identity and identity in seen:
+            continue
+        if identity:
+            seen.add(identity)
+        post = discovered.get(key)
+        channel = channels.get(key[:2]) if key else None
         when = (post.date if post else None) or row.date
-        if when is None and channel is not None:
+        if when is None and channel:
             when = date_lookup(target, channel)
+        direct = bool(post and channel and aliases.get(norm_keyword(post.keyword)) == keyword
+                      and channel.name in sections.get(keyword, ()))
         groups.setdefault(keyword, []).append(
-            Row(keyword, when, row.media, row.url, dict(row.ranks), target=target))
+            Row(keyword, when, (post.media if post else "") or row.media,
+                row.url, dict(row.ranks), target=target, channel=channel.key if direct else None))
 
-    result = [row for rows in groups.values() for row in rows]
-    LOG.info("[기획안] 행 %d건 구성(기획안 키워드 %d개, 활성 매체 행 %d건)",
+    for channel in plan.channels:
+        for key, post in discovered.items():
+            if key[:2] != channel.key:
+                continue
+            keyword = aliases.get(norm_keyword(post.keyword))
+            if channel.name not in sections.get(keyword, ()) or (keyword, key) in seen:
+                continue
+            groups[keyword].append(Row(keyword, post.date, post.media or labels[channel.key],
+                                       post.target.url, {}, target=post.target, channel=channel.key))
+
+    result = [row for group in groups.values() for row in group]
+    LOG.info("[기획안] 행 %d건 구성(기획안 키워드 %d개, 발행 타겟 확인 행 %d건)",
              len(result), len(plan.keywords), sum(row.channel is not None for row in result))
     return result
