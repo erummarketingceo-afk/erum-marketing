@@ -42,6 +42,7 @@ RUNTIME_LIMIT = 64 * 1024 * 1024      # 로컬 런타임이 받을 수 있는 �
 THRESHOLD_BYTES = 55 * 1024 * 1024    # 이보다 크면 압축 대상
 TARGET_BYTES = 50 * 1024 * 1024       # 압축 결과 상한
 MIN_KBPS, MAX_KBPS = 12, 64
+MIN_FILLED_BYTES = 1024 * 1024  # 압축본이 이보다 크면 내용이 채워진 것으로 본다
 
 
 def log(msg):
@@ -129,59 +130,28 @@ def compact_audio(src, dst):
     return kbps, os.path.getsize(dst)
 
 
-def upload(drive, local_path, name, folder_id):
-    media = MediaFileUpload(local_path, mimetype="audio/mpeg", resumable=True, chunksize=8 * 1024 * 1024)
-    created = drive.files().create(
-        body={"name": name, "parents": [folder_id], "mimeType": "audio/mpeg"},
-        media_body=media,
-        fields="id,name,size",
-        supportsAllDrives=True,
-    ).execute()
-    file_id = created["id"]
-    # 폴더 주인 계정이 바로 보고 내려받을 수 있게 읽기 권한을 명시적으로 준다.
-    try:
-        drive.permissions().create(
-            fileId=file_id,
-            body={"type": "user", "role": "reader", "emailAddress": OWNER_EMAIL},
-            sendNotificationEmail=False,
-            supportsAllDrives=True,
-        ).execute()
-    except Exception as exc:  # 권한 부여 실패는 압축 자체를 막지 않는다
-        log(f"warn: permission grant failed: {type(exc).__name__}")
-    # 소유권 이전까지 되면 저장 용량이 주인 계정으로 넘어간다(안 되면 읽기 권한으로 충분).
-    try:
-        drive.permissions().create(
-            fileId=file_id,
-            body={"type": "user", "role": "owner", "emailAddress": OWNER_EMAIL},
-            transferOwnership=True,
-            moveToNewOwnersRoot=True,
-            sendNotificationEmail=False,
-            supportsAllDrives=True,
-        ).execute()
-        log("ownership transferred")
-    except Exception as exc:
-        log(f"info: ownership stays with service account ({type(exc).__name__})")
-    return file_id
+def fill_slot(drive, f, slot_id, workdir):
+    """원본을 내려받아 압축한 뒤, 미리 만들어 둔 빈 파일의 내용을 교체한다.
 
-
-def compact_one(drive, f, folder_id, workdir):
-    name = f["name"]
-    stem = os.path.splitext(name)[0]
-    out_name = f"{stem}{COMPACT_SUFFIX}.mp3"
+    서비스 계정은 저장공간이 없어 새 파일을 만들 수 없다(403 storageQuota).
+    빈 파일은 로컬 파이프라인이 만들어 두고, 여기서 내용만 채우면 용량은 파일 주인
+    계정에 잡히므로 새 파일 생성 없이 오디오를 전달할 수 있다.
+    """
     src = os.path.join(workdir, "src_audio")
     dst = os.path.join(workdir, "out.mp3")
     download(drive, f["id"], src)
     size_in = os.path.getsize(src)
-    if size_in <= THRESHOLD_BYTES:
-        log("skip: file is small enough after download")
-        return None
     kbps, size_out = compact_audio(src, dst)
-    new_id = upload(drive, dst, out_name, folder_id)
+    media = MediaFileUpload(dst, mimetype="audio/mpeg", resumable=True, chunksize=8 * 1024 * 1024)
+    updated = drive.files().update(
+        fileId=slot_id, media_body=media, fields="id,name,size", supportsAllDrives=True,
+    ).execute()
     for p in (src, dst):
         if os.path.exists(p):
             os.remove(p)
-    log(f"compacted: {size_in/1048576:.1f}MB -> {size_out/1048576:.1f}MB at {kbps}kbps (id {new_id})")
-    return {"id": new_id, "source_size": size_in, "size": size_out, "kbps": kbps}
+    filled = int(updated.get("size") or size_out)
+    log(f"filled: {size_in/1048576:.1f}MB -> {filled/1048576:.1f}MB at {kbps}kbps (file {slot_id})")
+    return {"id": slot_id, "source_size": size_in, "size": filled, "kbps": kbps}
 
 
 def probe(drive):
@@ -214,10 +184,15 @@ def probe(drive):
 
 
 def scan(drive):
+    """스케줄 실행: 로컬이 만들어 둔 빈 압축본을 찾아 채워 넣는다(중단된 실행 복구용).
+
+    서비스 계정은 저장공간이 없어 파일을 새로 만들 수 없으므로, 빈 압축본이 없는
+    대용량 파일은 그냥 건너뛴다(로컬 파이프라인이 만들고 직접 트리거한다).
+    """
     targets = []
     for folder in FOLDERS:
         files = list_files(drive, folder["id"], folder["min_modified"])
-        names = {f.get("name", "") for f in files}
+        by_name = {f.get("name", ""): f for f in files}
         for f in files:
             if not is_audio(f):
                 continue
@@ -231,62 +206,44 @@ def scan(drive):
             if size <= THRESHOLD_BYTES:
                 continue
             stem = os.path.splitext(name)[0]
-            if f"{stem}{COMPACT_SUFFIX}.mp3" in names:
+            slot = by_name.get(f"{stem}{COMPACT_SUFFIX}.mp3")
+            if slot is None:
+                log("skip: no compact slot prepared for a large file (local pipeline not yet run)")
                 continue
-            targets.append((folder, f))
+            try:
+                slot_size = int(slot.get("size", 0))
+            except (TypeError, ValueError):
+                slot_size = 0
+            if slot_size >= MIN_FILLED_BYTES:
+                continue  # 이미 내용이 채워진 압축본이 있음
+            targets.append((folder, f, slot["id"]))
     if not targets:
-        log(json.dumps({"ok": True, "mode": "scan", "compacted": [], "message": "no large file"}, ensure_ascii=False))
+        log(json.dumps({"ok": True, "mode": "scan", "filled": [], "message": "nothing to do"}, ensure_ascii=False))
         return
     workdir = tempfile.mkdtemp()
-    compacted = []
-    for folder, f in targets:
+    filled = []
+    for folder, f, slot_id in targets:
         try:
-            result = compact_one(drive, f, folder["id"], workdir)
-            if result:
-                result["kind"] = folder["label"]
-                compacted.append(result)
+            result = fill_slot(drive, f, slot_id, workdir)
+            result["kind"] = folder["label"]
+            filled.append(result)
         except Exception as exc:
             log(f"error: {type(exc).__name__}: {str(exc)[:300]}")
-            compacted.append({"kind": folder["label"], "error": f"{type(exc).__name__}"})
-    log(json.dumps({"ok": True, "mode": "scan", "compacted": compacted}, ensure_ascii=False))
-    if any("error" in c for c in compacted):
+            filled.append({"kind": folder["label"], "error": f"{type(exc).__name__}"})
+    log(json.dumps({"ok": True, "mode": "scan", "filled": filled}, ensure_ascii=False))
+    if any("error" in c for c in filled):
         sys.exit(1)
 
 
-def single(drive, file_id):
-    meta = drive.files().get(fileId=file_id, fields="id,name,size,parents", supportsAllDrives=True).execute()
-    parents = meta.get("parents") or []
-    folder_id = parents[0] if parents else FOLDERS[1]["id"]
-    workdir = tempfile.mkdtemp()
-    result = compact_one(drive, meta, folder_id, workdir)
-    log(json.dumps({"ok": True, "mode": "file", "compacted": [result] if result else []}, ensure_ascii=False))
-
-
 def fill(drive, spec):
-    """TARGET_ID = `원본ID:빈파일ID`. 원본을 압축해 빈 파일 내용을 교체한다.
-
-    서비스 계정은 저장공간이 없어 새 파일을 만들 수 없다(403 storageQuota).
-    사용자가 미리 만들어 둔 빈 파일의 내용을 바꾸는 방식이면 용량이 파일 주인 계정에
-    잡히므로 새 파일 생성 없이 오디오를 전달할 수 있다.
-    """
+    """TARGET_ID = `원본ID:빈파일ID`. 원본을 압축해 빈 파일 내용을 교체한다."""
     if ":" not in spec:
         raise SystemExit("TARGET_ID must be '<sourceId>:<emptyFileId>'")
     src_id, out_id = spec.split(":", 1)
     meta = drive.files().get(fileId=src_id, fields="id,name,size,parents", supportsAllDrives=True).execute()
     workdir = tempfile.mkdtemp()
-    src = os.path.join(workdir, "src_audio")
-    dst = os.path.join(workdir, "out.mp3")
-    download(drive, src_id, src)
-    size_in = os.path.getsize(src)
-    kbps, size_out = compact_audio(src, dst)
-    media = MediaFileUpload(dst, mimetype="audio/mpeg", resumable=True, chunksize=8 * 1024 * 1024)
-    updated = drive.files().update(
-        fileId=out_id, media_body=media, fields="id,name,size", supportsAllDrives=True,
-    ).execute()
-    log(json.dumps({
-        "ok": True, "mode": "fill", "source_size": size_in,
-        "filled_size": int(updated.get("size") or size_out), "kbps": kbps, "out_id": out_id,
-    }, ensure_ascii=False))
+    result = fill_slot(drive, meta, out_id, workdir)
+    log(json.dumps({"ok": True, "mode": "fill", **result}, ensure_ascii=False))
 
 
 def main():
@@ -298,8 +255,6 @@ def main():
         probe(drive)
     elif mode == "fill" and target_id:
         fill(drive, target_id)
-    elif mode == "file" and target_id:
-        single(drive, target_id)
     else:
         scan(drive)
 
