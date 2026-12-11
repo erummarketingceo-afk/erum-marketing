@@ -98,6 +98,7 @@ DEFAULT_TITLE_KEYWORDS = (
 # 8개 업체를 한 번에 돌 때 공용 블로그를 업체마다 다시 읽지 않도록 실행 안에서만 캐시한다.
 _LIST_CACHE = {}
 _BODY_CACHE = {}
+_POST_DATE_CACHE = {}
 
 
 @dataclass
@@ -216,16 +217,53 @@ def cached_blog_entries(blog_id: str, count: int = 20, page: int = 1) -> list:
     return copy.deepcopy(_LIST_CACHE[key])
 
 
+def post_page_date(html_text: str):
+    """글 자체의 발행일만 읽는다. 본문과 댓글의 날짜는 사용하지 않는다."""
+    soup = BeautifulSoup(html_text, "html.parser")
+    for selector, attr in (
+        ('meta[property="article:published_time"]', "content"),
+        ('meta[itemprop="datePublished"]', "content"),
+        ('time[itemprop="datePublished"]', "datetime"),
+        (".se-documentTitle .se_publishDate", None),
+        (".se_publishDate", None),
+        (".blog_date", None),
+        (".post_title .date", None),
+    ):
+        node = soup.select_one(selector)
+        if node is None:
+            continue
+        value = str(node.get(attr) or "") if attr else node.get_text(" ", strip=True)
+        try:
+            moment = datetime.fromisoformat(value)
+            return moment.astimezone(KST).date() if moment.tzinfo is not None else moment.date()
+        except ValueError:
+            parsed = parse_add_date(value)
+            if parsed is not None:
+                return parsed
+    return None
+
+
 def cached_blog_post_date(blog_id: str, log_no: str, pages: int = 3):
-    """확인된 글의 발행일을 같은 블로그 목록의 글 번호로만 조회한다."""
+    """확인된 글의 발행일을 목록 또는 같은 글의 발행일 표기에서 확인한다."""
+    key = (blog_id.lower(), str(log_no))
+    if key in _POST_DATE_CACHE:
+        return _POST_DATE_CACHE[key]
     for page in range(1, pages + 1):
         entries = cached_blog_entries(blog_id, count=40, page=page)
         if not entries:
             break
         for entry in entries:
             if entry.log_no == str(log_no) and entry.date is not None:
+                _POST_DATE_CACHE[key] = entry.date
                 return entry.date
-    return None
+    # 목록에서 누락된 기존 글은 주소가 확인된 글 화면만 읽는다.
+    try:
+        text = _get(MOBILE_POST_URL.format(blog_id=blog_id, log_no=log_no), waits=())
+        _POST_DATE_CACHE[key] = post_page_date(text)
+    except RuntimeError as exc:
+        LOG.warning("%s/%s 발행일 화면을 읽지 못했습니다: %s", blog_id, log_no, exc)
+        _POST_DATE_CACHE[key] = None
+    return _POST_DATE_CACHE[key]
 
 
 def cached_post_text(blog_id: str, log_no: str) -> str:
@@ -297,6 +335,7 @@ def cached_board_titles(club_id, menu_id) -> dict:
 def clear_cache() -> None:
     _LIST_CACHE.clear()
     _BODY_CACHE.clear()
+    _POST_DATE_CACHE.clear()
 
 
 def clean_title(title) -> str:
