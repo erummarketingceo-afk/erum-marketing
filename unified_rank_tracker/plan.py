@@ -53,6 +53,14 @@ LOG = logging.getLogger(__name__)
 PLAN_DIR = Path(__file__).with_name("plans")
 
 MEDIA_CLASSES = ("실명 블로그", "익명 블로그", "실명 카페", "익명 카페")
+# 브랜딩 칼럼은 노출용이 아니라 랜딩 뒤 설득용 글이라 순위를 잡지 않는다(2026-12-11 지시).
+# 핵심 키워드 칸에 '주제 (브랜딩 칼럼)'으로 적고 순위 칸은 비워 표 맨 아래에 둔다.
+BRANDING_SUFFIX = " (브랜딩 칼럼)"
+
+
+def branding_label(keyword: str) -> str:
+    text = str(keyword or "").strip()
+    return text if text.endswith(BRANDING_SUFFIX.strip()) else text + BRANDING_SUFFIX
 
 
 class PlanError(RuntimeError):
@@ -109,6 +117,10 @@ class KeywordPlan:
             for channel in self.channels
         }
 
+    def branding_keys(self) -> set:
+        """순위를 잡지 않는 브랜딩 칼럼 키워드(정규화)."""
+        return {norm_keyword(entry["keyword"]) for entry in self.keywords if entry.get("branding")}
+
     def labels(self, config: dict) -> dict:
         return {channel.key: plan_label(channel, config) for channel in self.channels}
 
@@ -158,6 +170,8 @@ def load_plan(path, client_key: str = "", cycle: str = "") -> KeywordPlan:
     seen = set()
     for item in raw.get("keywords") or []:
         keyword = str((item or {}).get("keyword") or "").strip() if isinstance(item, dict) else str(item).strip()
+        if keyword and isinstance(item, dict) and item.get("branding"):
+            keyword = branding_label(keyword)
         if not keyword or _norm(keyword) in seen:
             continue
         seen.add(_norm(keyword))

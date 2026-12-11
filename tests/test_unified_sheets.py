@@ -190,7 +190,7 @@ class WriteRowsTest(unittest.TestCase):
             self.assertNotIn("innerHorizontal", item)
             self.assertNotIn("innerVertical", item)
             for edge in ("top", "bottom", "left", "right"):
-                self.assertEqual(item[edge]["style"], "SOLID_MEDIUM")
+                self.assertEqual(item[edge]["style"], "SOLID")
                 self.assertEqual(item[edge]["colorStyle"]["rgbColor"],
                                  {"red": 0.0, "green": 0.0, "blue": 0.0})
             self.assertEqual(item["range"]["startColumnIndex"], 0)

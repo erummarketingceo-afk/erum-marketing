@@ -751,11 +751,13 @@ class OngyeolPlanTest(unittest.TestCase):
 
         client = pick_clients(load_config(), "ongyeol")[0]
         plan = load_plan(client["keyword_plan"]["path"], client_key="ongyeol", cycle="2026-12")
-        self.assertEqual(len(plan.keywords), 39)
+        self.assertEqual(len(plan.keywords), 40)
         self.assertEqual({(c.channel_id, c.menu_id) for c in plan.channels if c.kind == "cafe"},
                          {("cjyeonsu", "963"), ("fncad", "569")})
         self.assertEqual(plan.aliases()[norm_keyword("내가 익명으로 글을 쓰는 이유")],
-                         "익명으로 글을 쓰는 이유")
+                         "익명으로 글을 쓰는 이유 (브랜딩 칼럼)")
+        self.assertEqual(plan.branding_keys(), {norm_keyword(text + " (브랜딩 칼럼)") for text in (
+            "임플란트 보증기간", "마취 프로토콜", "익명으로 글을 쓰는 이유", "삼성 임직원분들께 드리는 편지")})
         self.assertEqual(plan.aliases()[norm_keyword("망포역임플란트")], "망포역임플란트")
 
     def test_unplanned_keywords_are_dropped_even_with_history(self):
@@ -770,6 +772,61 @@ class OngyeolPlanTest(unittest.TestCase):
                     {date(2026, 12, 9): "2위"})]
         kept = finish_plan_rows(plan, rows, set(), day, full_run=True, keep_current_ranks=True)
         self.assertEqual([row.keyword for row in kept], ["분당여드름"])
+
+    def test_branding_rows_go_last_without_ranks(self):
+        from unified_rank_tracker.archive import Row
+        from unified_rank_tracker.main import finish_plan_rows
+
+        payload = json.loads(json.dumps(PLAN))
+        payload["keywords"].insert(0, {"keyword": "마취 프로토콜", "sections": ["본블로그"],
+                                        "published": True, "branding": True})
+        plan = load_plan(write_plan(payload))
+        label = "마취 프로토콜 (브랜딩 칼럼)"
+        day = date(2026, 12, 11)
+        ranks = {date(2026, 12, 10): "1위"}
+        rows = [Row(label, date(2026, 12, 4), "실명 블로그", "https://blog.naver.com/ekdowna735/1",
+                    dict(ranks), channel=("blog", "ekdowna735")),
+                Row(label, date(2026, 12, 7), "실명 블로그", "https://blog.naver.com/daptimex12/2",
+                    dict(ranks)),
+                Row("분당여드름", date(2026, 12, 4), "익명 카페", "https://cafe.naver.com/fncad/3",
+                    dict(ranks), channel=("cafe", "fncad"))]
+        kept = finish_plan_rows(plan, rows, set(), day, full_run=True, keep_current_ranks=True)
+        self.assertEqual([(row.keyword, row.url[-1]) for row in kept],
+                         [("분당여드름", "3"), (label, "1")])
+        self.assertEqual(kept[1].ranks, {})
+
+    def test_cross_rows_before_cycle_are_dropped(self):
+        from unified_rank_tracker.archive import Row
+        from unified_rank_tracker.main import finish_plan_rows
+
+        plan = load_plan(write_plan(PLAN))
+        day = date(2026, 12, 11)
+        rows = [Row("분당여드름", date(2026, 8, 28), "실명 블로그", "https://blog.naver.com/ekdowna735/1",
+                    {date(2026, 12, 10): "2위"}),
+                Row("분당여드름", date(2026, 12, 7), "실명 블로그", "https://blog.naver.com/daptimex12/2",
+                    {date(2026, 12, 10): "3위"})]
+        kept = finish_plan_rows(plan, rows, set(), day, full_run=True, keep_current_ranks=True,
+                                cycle_start=date(2026, 12, 1))
+        self.assertEqual([row.url[-1] for row in kept], ["2"])
+
+    def test_old_post_found_in_search_is_not_added(self):
+        from types import SimpleNamespace
+
+        from unified_rank_tracker.main import record_plan_results
+
+        plan = load_plan(write_plan(PLAN))
+        old = Target("blog", "ekdowna735", "1", "https://blog.naver.com/ekdowna735/1")
+        new = Target("blog", "ekdowna735", "2", "https://blog.naver.com/ekdowna735/2")
+        findings = {old.key: SimpleNamespace(target=old, rank=2, text="",
+                                             post=Post(date(2026, 8, 28), "", old, "실명 블로그", 0)),
+                    new.key: SimpleNamespace(target=new, rank=3, text="",
+                                             post=Post(date(2026, 12, 7), "", new, "실명 블로그", 0))}
+        rows = []
+        summary = {"ranked": 0, "added": 0}
+        added = record_plan_results(plan, "분당여드름", rows, [], findings, CONFIG, {},
+                                    date(2026, 12, 11), summary, cycle_start=date(2026, 12, 1))
+        self.assertEqual(added, 1)
+        self.assertEqual([row.url for row in rows], [new.url])
 
     def test_existing_blog_row_date_is_refreshed(self):
         plan = load_plan(write_plan(PLAN))
