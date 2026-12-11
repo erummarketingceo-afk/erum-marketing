@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 import copy
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from bs4 import BeautifulSoup
 
@@ -34,6 +34,7 @@ LOG = logging.getLogger(__name__)
 
 BLOG_LIST_URL = "https://blog.naver.com/PostTitleListAsync.naver"
 MOBILE_POST_URL = "https://m.blog.naver.com/{blog_id}/{log_no}"
+KST = timezone(timedelta(hours=9), "KST")
 
 HEADERS = {
     "User-Agent": (
@@ -44,6 +45,9 @@ HEADERS = {
 }
 
 DATE_RE = re.compile(r"(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.")
+# 글 목록 API 는 방금 올린 글을 `3시간 전`, `22시간 전`, `2일 전` 처럼 상대 시간으로 준다.
+# 이걸 못 읽으면 새 글이 발행일 없음으로 빠져 자동 수집에서 빠졌다(2026-12-11 확인).
+RELATIVE_RE = re.compile(r"(\d+)\s*(분|시간|일)\s*전")
 BRACKET_RE = re.compile(r"[\[\(（【][^\]\)）】]{0,40}[\]\)）】]")
 EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
 SPLIT_RE = re.compile(r"[,，/|·?？!！\.。:：]")
@@ -133,7 +137,7 @@ def decode_title(raw) -> str:
     return html.unescape(text).strip()
 
 
-def parse_add_date(value):
+def parse_add_date(value, now=None):
     text = str(value or "").strip()
     match = DATE_RE.search(text)
     if match:
@@ -141,6 +145,18 @@ def parse_add_date(value):
             return date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
         except ValueError:
             return None
+    relative = RELATIVE_RE.search(text)
+    if relative:
+        amount = int(relative.group(1))
+        unit = relative.group(2)
+        moment = now or datetime.now(KST)
+        if unit == "분":
+            moment -= timedelta(minutes=amount)
+        elif unit == "시간":
+            moment -= timedelta(hours=amount)
+        else:
+            moment -= timedelta(days=amount)
+        return moment.date()
     return parse_date(text)
 
 

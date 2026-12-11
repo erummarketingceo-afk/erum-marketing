@@ -1,5 +1,5 @@
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from unified_rank_tracker.discover import (
     BlogEntry,
@@ -31,6 +31,13 @@ class TitleTest(unittest.TestCase):
         self.assertEqual(parse_add_date("2026. 12. 8."), date(2026, 12, 8))
         self.assertEqual(parse_add_date("2026. 1. 2."), date(2026, 1, 2))
         self.assertIsNone(parse_add_date("언젠가"))
+
+    def test_parse_add_date_reads_relative_time(self):
+        now = datetime(2026, 12, 11, 11, 0, tzinfo=timezone(timedelta(hours=9)))
+        self.assertEqual(parse_add_date("3시간 전", now=now), date(2026, 12, 11))
+        self.assertEqual(parse_add_date("22시간 전", now=now), date(2026, 12, 10))
+        self.assertEqual(parse_add_date("2일 전", now=now), date(2026, 12, 9))
+        self.assertEqual(parse_add_date("5분 전", now=now), date(2026, 12, 11))
 
     def test_clean_title_drops_brackets_and_emoji(self):
         self.assertEqual(clean_title("[365온결치과 배상원 대표원장] 누군가의 행복한 한 끼 🍚"),

@@ -57,6 +57,7 @@ from .layout import normalize_cycle_tab
 from .master import MASTER_SHEET_ID, MASTER_TAB, channels_from_declared, read_channels
 from .media import (apply_cafe_contract, is_mixed, media_label, normalize_class,
                     parse_target, same_media)
+from .plan import build_plan_rows, channel_key_of, load_plan, plan_pool
 from .speakers import ANON, REAL, found_speaker, speaker_class, speaker_phrases
 from .sheets import (
     SheetClient,
@@ -475,8 +476,18 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         return cached_title(target)
 
     title_reader = None if getattr(args, "no_titles", False) else read_post_title
-    cleaned = clean_keywords(existing_all, lexicon, target_keywords=target_keywords,
-                             title_reader=title_reader)
+    # 업체에 `keyword_plan` 이 있으면 그 달 기획안 키워드로 행을 만든다(제목에서 키워드를 뽑지 않는다).
+    plan = None
+    plan_setting = client.get("keyword_plan") or {}
+    if plan_setting:
+        cycle_label = f"{start.year}-{start.month:02d}"
+        plan = load_plan(plan_setting.get("path") or "", client_key=client["key"],
+                         cycle=cycle_label)
+        LOG.info("[%s] 키워드 기획안 '%s': 키워드 %d개 × 매체 %d개", name,
+                 plan.source.get("toggle") or plan.path, len(plan.keywords),
+                 len(plan.channels))
+    cleaned = 0 if plan is not None else clean_keywords(
+        existing_all, lexicon, target_keywords=target_keywords, title_reader=title_reader)
     existing = [] if ensured["created"] else existing_all
     blank_rows = len(existing_all)
 
@@ -504,7 +515,17 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     LOG.info("[%s] 한 실행에 새로 넣을 글 수 상한: %s", name, new_post_limit)
     if lookback:
         LOG.info("[%s] 회차 시작일 %d일 전에 올린 글까지 발행 글에 넣습니다.", name, lookback)
-    cafe_boards = client.get("cafe_boards") or []
+    cafe_boards = list(client.get("cafe_boards") or [])
+    if plan is not None:
+        # 기획안에 적힌 제휴 카페 게시판도 계약 구분으로 고정한다.
+        for board in plan.cafe_boards():
+            if not any(str(item.get("owner") or "").lower() == str(board.get("owner")).lower()
+                       and str(item.get("menu_id") or "") == str(board.get("menu_id"))
+                       for item in cafe_boards if isinstance(item, dict)):
+                cafe_boards.append(dict(board, media=next(
+                    (channel.media for channel in plan.channels
+                     if channel.kind == "cafe"
+                     and channel.channel_id.lower() == str(board.get("owner")).lower()), "")))
     if cafe_boards:
         # 제휴 카페 게시판은 계약 구분(실명/익명)이 고정이다(2026-12-10 확정).
         apply_cafe_contract(effective, cafe_boards)
@@ -520,39 +541,55 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                  name, len(declared_channels), len(channel_info["blog_ids"]),
                  len(channel_info["cafe_ids"]), len(channel_info["brands"]))
 
-    archive_values = read_archive_values(sheets, sheet_id)
-    archive_posts = read_archive_posts(archive_values, day, config=effective)
-    rank_posts = posts_from_rows(existing_all, effective)
-    posts = merge_posts(archive_posts, rank_posts)
-    if archive_posts or rank_posts:
-        LOG.info("[%s] 발행 글 %d건(발행 시트 %d건, 회차 탭 %d건)", name, len(posts),
-                 len(archive_posts), len(rank_posts))
-
-    # 수집 이력: 한 번이라도 시트에 들어갔던 글. 사용자가 지운 행은 여기 남아 다시 들어오지 않는다.
-    master_id = (config.get("master") or {}).get("sheet_id") or MASTER_SHEET_ID
-    remembered = set()
-    if getattr(args, "no_master", False):
-        history = {}
+    posts = []
+    new_posts = []
+    cafe_filled = 0
+    deleted = set()
+    if plan is not None:
+        # 기획안 모드: 노션 기획안 키워드를 맨 왼쪽 열에 그대로 쓰고, 키워드마다 우리 발행 매체
+        # (실명·익명 블로그, 실명·익명 카페) 줄을 만들어 그 매체의 노출 순위를 적는다.
+        rows = build_plan_rows(plan, existing, effective)
+        # 검색 결과에서 우리 글을 링크로 알아보고 발행일도 채우려고 채널 글 목록을 미리 읽는다.
+        pool = plan_pool(plan, dates, channel_info, effective, client, lookback_days=lookback)
     else:
-        history = read_history(sheets, master_id)
-        remembered = seen_keys(history, client["key"])
-    deleted = remembered - {post.target.key for post in posts}
-    if deleted:
-        LOG.info("[%s] 예전에 지운 행 %d건은 다시 넣지 않습니다.", name, len(deleted))
+        archive_values = read_archive_values(sheets, sheet_id)
+        archive_posts = read_archive_posts(archive_values, day, config=effective)
+        rank_posts = posts_from_rows(existing_all, effective)
+        posts = merge_posts(archive_posts, rank_posts)
+        if archive_posts or rank_posts:
+            LOG.info("[%s] 발행 글 %d건(발행 시트 %d건, 회차 탭 %d건)", name, len(posts),
+                     len(archive_posts), len(rank_posts))
 
-    rows = build_rows(posts, existing, dates, config=effective, lookback_days=lookback)
-    new_posts = add_new_posts(posts, dates, channel_info, effective, args, extra_known=remembered,
-                              cafe_boards=cafe_boards, lexicon=lexicon,
-                              lookback_days=lookback, target_keywords=target_keywords)
-    if new_posts:
-        posts = merge_posts(posts, new_posts)
+        # 수집 이력: 한 번이라도 시트에 들어갔던 글. 사용자가 지운 행은 여기 남아 다시 들어오지 않는다.
+        master_id = (config.get("master") or {}).get("sheet_id") or MASTER_SHEET_ID
+        remembered = set()
+        if getattr(args, "no_master", False):
+            history = {}
+        else:
+            history = read_history(sheets, master_id)
+            remembered = seen_keys(history, client["key"])
+        deleted = remembered - {post.target.key for post in posts}
+        if deleted:
+            LOG.info("[%s] 예전에 지운 행 %d건은 다시 넣지 않습니다.", name, len(deleted))
+
         rows = build_rows(posts, existing, dates, config=effective, lookback_days=lookback)
-    # 카페 혼합 행은 순위 조회 전에 본문(+OCR)으로 실명/익명을 먼저 정한다.
-    cafe_filled = fill_cafe_speakers(rows, effective, channel_info.get("speakers") or {})
+        new_posts = add_new_posts(posts, dates, channel_info, effective, args,
+                                  extra_known=remembered,
+                                  cafe_boards=cafe_boards, lexicon=lexicon,
+                                  lookback_days=lookback, target_keywords=target_keywords)
+        if new_posts:
+            posts = merge_posts(posts, new_posts)
+            rows = build_rows(posts, existing, dates, config=effective, lookback_days=lookback)
+        # 카페 혼합 행은 순위 조회 전에 본문(+OCR)으로 실명/익명을 먼저 정한다.
+        cafe_filled = fill_cafe_speakers(rows, effective, channel_info.get("speakers") or {})
+        pool = {post.target.key: post for post in posts}
+    master_id = (config.get("master") or {}).get("sheet_id") or MASTER_SHEET_ID
     summary = {"client": name, "sheet_id": sheet_id, "tab": tab_title_actual,
                "cycle": f"{start.isoformat()}~{end.isoformat()}", "created": ensured["created"],
                "header_row": header_row, "rows": len(rows), "added": 0,
                "detected": len(new_posts), "cafe_filled": cafe_filled,
+               "plan": bool(plan), "plan_keywords": len(plan.keywords) if plan else 0,
+               "plan_channels": len(plan.channels) if plan else 0,
                "design": {"deleted_rows": design.get("deleted_rows", 0),
                           "rules": design.get("rules_deleted", 0),
                           "applied": design.get("applied", False)},
@@ -598,8 +635,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         remember(rows)
         return summary
 
-    # 검색 결과 판별에 쓸 글 풀: 이번 회차 밖의 글도 포함한다.
-    pool = {post.target.key: post for post in posts}
+    # 검색 결과 판별에 쓸 글 풀: 이번 회차 밖의 글도 포함한다(기획안 모드는 채널 글 목록).
     group_keys = OrderedDict()
     for row in rows:
         group_keys.setdefault(norm_keyword(row.keyword), row.keyword)
@@ -649,57 +685,87 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             # 1) 이 키워드 묶음의 행마다 오늘 순위를 적는다.
             ours_indexes = set(ours.values())
             speakers = channel_info.get("speakers") or {}
-            for idx in indexes:
-                target = rows[idx].target
-                finding = findings.get(target.key) if target is not None else None
-                if finding is not None:
-                    rows[idx].ranks[day] = rank_label(finding.rank)
-                    rows[idx].media = row_media(target, effective, speakers,
-                                                finding.text, rows[idx].media)
-                    summary["ranked"] += 1
-                elif idx in ours_indexes:
-                    rows[idx].ranks[day] = "미노출"
-                    summary["미노출"] += 1
-            # 2) 이 묶음에 행이 없는 우리 글은 그 키워드 아래에 행으로 추가한다.
-            unclaimed = [idx for idx in indexes if idx not in ours_indexes]
             added_here = 0
-            for key, finding in findings.items():
-                if key in ours:
-                    continue
-                if key in deleted:
-                    # 사용자가 시트에서 지운 행은 검색 결과에 다시 보여도 넣지 않는다.
-                    LOG.info("[%s] %s → 지운 행이라 다시 넣지 않음: %s",
-                             name, keyword, finding.target.url)
-                    continue
-                post = finding.post
-                media = post.media if post is not None else media_label(
-                    finding.target, effective, auto=speaker_class(
-                        finding.text, speakers.get("real") or (),
-                        speakers.get("anon") or ()))
-                media = row_media(finding.target, effective, speakers, finding.text, media)
-                when = post.date if post is not None else day
-                claimed = None
-                for idx in unclaimed:
-                    if rows[idx].date == when and same_media(rows[idx].media, media, effective):
-                        claimed = idx
-                        break
-                if claimed is not None:
-                    unclaimed.remove(claimed)
-                    rows[claimed].target = finding.target
-                    rows[claimed].url = finding.target.url
-                    rows[claimed].ranks[day] = rank_label(finding.rank)
+            if plan is not None:
+                # 기획안 모드: 이 키워드에서 매체별로 가장 높은 우리 글 순위를 그 매체 줄에 적는다.
+                best = {}
+                for key, finding in findings.items():
+                    channel_key = channel_key_of(finding.target, plan.channels)
+                    if channel_key is None:
+                        LOG.info("[%s] %s → 기획안 매체 밖 우리 글(건너뜀): %s (%s위)",
+                                 name, keyword, finding.target.url, finding.rank)
+                        continue
+                    current = best.get(channel_key)
+                    if current is None or finding.rank < current.rank:
+                        best[channel_key] = finding
+                for idx in indexes:
+                    channel_key = rows[idx].channel
+                    finding = best.get(channel_key) if channel_key else None
+                    if finding is None:
+                        if channel_key:
+                            rows[idx].ranks[day] = "미노출"
+                            summary["미노출"] += 1
+                        continue
+                    rows[idx].ranks[day] = rank_label(finding.rank)
+                    rows[idx].url = finding.target.url
+                    rows[idx].target = finding.target
+                    post = pool.get(finding.target.key)
+                    if post is not None and post.date:
+                        rows[idx].date = post.date
+                    rows[idx].media = row_media(finding.target, effective, speakers,
+                                                finding.text, rows[idx].media) or rows[idx].media
                     summary["ranked"] += 1
-                    continue
-                new_row = Row(keyword, when, media, finding.target.url,
-                              {day: rank_label(finding.rank)},
-                              target=finding.target, detected=True)
-                insert_after_group(rows, keyword, new_row)
-                summary["added"] += 1
-                summary["ranked"] += 1
-                added_here += 1
-                pool.setdefault(key, Post(when, keyword, finding.target, media, 0))
-                LOG.info("[%s] %s → 다른 곳에서 찾은 우리 글 추가: %s (%s위, %s)",
-                         name, keyword, media, finding.rank, finding.reason)
+            else:
+                for idx in indexes:
+                    target = rows[idx].target
+                    finding = findings.get(target.key) if target is not None else None
+                    if finding is not None:
+                        rows[idx].ranks[day] = rank_label(finding.rank)
+                        rows[idx].media = row_media(target, effective, speakers,
+                                                    finding.text, rows[idx].media)
+                        summary["ranked"] += 1
+                    elif idx in ours_indexes:
+                        rows[idx].ranks[day] = "미노출"
+                        summary["미노출"] += 1
+                # 2) 이 묶음에 행이 없는 우리 글은 그 키워드 아래에 행으로 추가한다.
+                unclaimed = [idx for idx in indexes if idx not in ours_indexes]
+                for key, finding in findings.items():
+                    if key in ours:
+                        continue
+                    if key in deleted:
+                        # 사용자가 시트에서 지운 행은 검색 결과에 다시 보여도 넣지 않는다.
+                        LOG.info("[%s] %s → 지운 행이라 다시 넣지 않음: %s",
+                                 name, keyword, finding.target.url)
+                        continue
+                    post = finding.post
+                    media = post.media if post is not None else media_label(
+                        finding.target, effective, auto=speaker_class(
+                            finding.text, speakers.get("real") or (),
+                            speakers.get("anon") or ()))
+                    media = row_media(finding.target, effective, speakers, finding.text, media)
+                    when = post.date if post is not None else day
+                    claimed = None
+                    for idx in unclaimed:
+                        if rows[idx].date == when and same_media(rows[idx].media, media, effective):
+                            claimed = idx
+                            break
+                    if claimed is not None:
+                        unclaimed.remove(claimed)
+                        rows[claimed].target = finding.target
+                        rows[claimed].url = finding.target.url
+                        rows[claimed].ranks[day] = rank_label(finding.rank)
+                        summary["ranked"] += 1
+                        continue
+                    new_row = Row(keyword, when, media, finding.target.url,
+                                  {day: rank_label(finding.rank)},
+                                  target=finding.target, detected=True)
+                    insert_after_group(rows, keyword, new_row)
+                    summary["added"] += 1
+                    summary["ranked"] += 1
+                    added_here += 1
+                    pool.setdefault(key, Post(when, keyword, finding.target, media, 0))
+                    LOG.info("[%s] %s → 다른 곳에서 찾은 우리 글 추가: %s (%s위, %s)",
+                             name, keyword, media, finding.rank, finding.reason)
             blocked_streak = 0
             LOG.info("[%s][%d/%d] %s -> 우리 글 %d건(새 행 %d건)",
                      name, order + 1, len(group_items), keyword, len(findings), added_here)

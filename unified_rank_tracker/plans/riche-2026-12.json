@@ -1,0 +1,468 @@
+{
+  "client": "riche",
+  "cycle": "2026-12",
+  "source": {
+    "type": "notion",
+    "page_id": "2172ca3f-154a-83e1-b355-818f9928fb83",
+    "page_title": "리체안 한의원 키워드 기획안",
+    "toggle": "12월 키워드 기획안(내부용)",
+    "url": "https://app.notion.com/p/2172ca3f154a83e1b355818f9928fb83",
+    "fetched_at": "2026-12-11",
+    "note": "노션 토글 '12월 키워드 기획안(내부용)'의 4묶음(본블로그/익명블/노출 카페/NB블)을 그대로 옮겼다. 하위 항목 중 자리표시자 '치료 사례 1~7', '교체 예정', '메인키워드 재업', '(후보)', 안내문은 뺐다. 취소선(발행 완료) 항목은 순위 추적을 이어가려고 남겼다."
+  },
+  "channels": [
+    {
+      "name": "본블로그",
+      "kind": "blog",
+      "id": "ekdowna735",
+      "media": "실명 블로그"
+    },
+    {
+      "name": "익명블",
+      "kind": "blog",
+      "id": "hanisa_jysang",
+      "media": "익명 블로그"
+    },
+    {
+      "name": "노출 카페",
+      "kind": "cafe",
+      "id": "fncad",
+      "club_id": "25103732",
+      "menu_id": "568",
+      "media": "익명 카페"
+    },
+    {
+      "name": "NB블",
+      "kind": "blog",
+      "id": "daptimex12",
+      "media": "실명 블로그"
+    }
+  ],
+  "keywords": [
+    {
+      "keyword": "분당리체안한의원",
+      "sections": [
+        "본블로그"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "여드름한의원찾는기준3가지",
+      "sections": [
+        "본블로그",
+        "익명블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "여드름 생활 관리법",
+      "sections": [
+        "본블로그"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "여드름 한방 치료 VS 양방 치료",
+      "sections": [
+        "본블로그",
+        "익명블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "여드름약을 끊으면 다시 여드름이 올라오는 이유",
+      "sections": [
+        "본블로그",
+        "익명블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "분당여드름압출",
+      "sections": [
+        "본블로그"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "분당구한의원",
+      "sections": [
+        "본블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "분당편평사마귀제거",
+      "sections": [
+        "본블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "수내여드름한의원",
+      "sections": [
+        "본블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서현피부한의원",
+      "sections": [
+        "본블로그",
+        "NB블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "수내여드름피부과",
+      "sections": [
+        "본블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서현여드름피부과",
+      "sections": [
+        "본블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "익명으로 글을 쓰는 이유",
+      "sections": [
+        "익명블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "분당여드름",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "분당여드름피부과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서현한의원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "서현역한의원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "분당한의원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "수내한의원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "수내피부과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "분당여드름관리",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "분당한의원추천",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "판교한의원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "정자한의원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "성남피부과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "정자역피부과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "분당여드름한의원",
+      "sections": [
+        "노출 카페",
+        "NB블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "수내동피부과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "분당피부과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "성남시한의원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "분당편평사마귀",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "수내동한의원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "정자동한의원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "백현동한의원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서현피부과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서현역피부과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "분당여드름피부과추천",
+      "sections": [
+        "NB블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "서현여드름관리",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "분당여드름치료",
+      "sections": [
+        "NB블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "서현여드름",
+      "sections": [
+        "NB블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "서현역여드름",
+      "sections": [
+        "NB블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "서현여드름한의원",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서현역여드름한의원",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "수내피부한의원",
+      "sections": [
+        "NB블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "수내여드름",
+      "sections": [
+        "NB블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "분당피부한의원",
+      "sections": [
+        "NB블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "성남여드름",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "수내동여드름",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서현편평사마귀",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "수내편평사마귀",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "판교여드름한의원",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "백현동피부과",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "용인여드름피부과",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "정자여드름치료",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서현역여드름치료",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서현여드름치료",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서현한의원추천",
+      "sections": [
+        "NB블"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "정자역여드름한의원",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "분당여드름한약",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "용인여드름한의원",
+      "sections": [
+        "NB블"
+      ],
+      "published": false
+    }
+  ]
+}

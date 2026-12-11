@@ -1,0 +1,292 @@
+"""업체 노션 '키워드 기획안'에서 긁어 둔 핵심 키워드로 순위 표 행을 만든다.
+
+경욱 님 지시(2026-12-11):
+- 블로그 글 제목에서 키워드를 뽑지 않고, 업체 노션 페이지('내 워크스페이스' → 업체 페이지 →
+  '키워드 기획안' → '00월 키워드 기획안')에 적힌 **발행할 키워드**를 맨 왼쪽 `핵심 키워드` 열에
+  그대로 쓴다.
+- 키워드마다 우리가 발행하는 매체 줄을 두고, 그 매체(실명 블로그 / 익명 블로그 / 익명 카페 /
+  실명 카페)에서 노출되면 순위를, 아니면 `미노출`을 적는다.
+
+노션은 GitHub Actions 안에서 읽을 수 없다(연결 토큰이 워크플로에 없다). 그래서 기획안 원문은
+노션에서 한 번 긁어 `plans/<업체>-<회차>.json` 으로 저장해 두고, 트래커는 그 파일을 읽는다.
+기획안이 바뀌면(주차가 넘어가거나 매체가 바뀌면) 그 파일만 다시 만들면 된다.
+
+파일 형식:
+
+```json
+{
+  "client": "riche",
+  "cycle": "2026-12",
+  "source": {"page_id": "...", "toggle": "12월 키워드 기획안(내부용)", "fetched_at": "2026-12-11"},
+  "channels": [
+    {"name": "본블로그", "kind": "blog", "id": "ekdowna735", "media": "실명 블로그"},
+    {"name": "노출 카페", "kind": "cafe", "id": "fncad", "club_id": "25103732",
+     "menu_id": "568", "media": "익명 카페"}
+  ],
+  "keywords": [
+    {"keyword": "분당여름한의원", "sections": ["본블로그"], "published": true}
+  ]
+}
+```
+
+`channels` 는 기획안의 매체 묶음(본블로그 / 익명블 / 노출 카페 / NB블)과 우리 채널을 잇는 설정이다.
+`media` 는 아직 글을 못 찾았을 때 보여 줄 기본 구분이고, 글을 찾으면 그 글의 화자로 다시 정한다.
+"""
+
+import json
+import logging
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from .archive import Row, has_rank, norm_keyword
+from .media import (
+    Target,
+    channel_label,
+    declared_class,
+    media_label,
+    parse_target,
+    same_media,
+)
+
+LOG = logging.getLogger(__name__)
+PLAN_DIR = Path(__file__).with_name("plans")
+
+MEDIA_CLASSES = ("실명 블로그", "익명 블로그", "실명 카페", "익명 카페")
+
+
+class PlanError(RuntimeError):
+    """기획안 파일을 읽을 수 없거나 형식이 맞지 않다."""
+
+
+@dataclass(frozen=True)
+class PlanChannel:
+    name: str
+    kind: str  # "blog" | "cafe"
+    channel_id: str
+    media: str = ""
+    club_id: str = ""
+    menu_id: str = ""
+
+    @property
+    def key(self):
+        return (self.kind, self.channel_id.lower())
+
+    def as_target(self) -> Target:
+        host = "cafe.naver.com" if self.kind == "cafe" else "blog.naver.com"
+        return Target(self.kind, self.channel_id.lower(), "", f"https://{host}/{self.channel_id}")
+
+    def board(self) -> dict:
+        """제휴 카페 게시판 설정(`cafe_boards` 와 같은 모양)."""
+        return {"owner": self.channel_id, "club_id": self.club_id, "menu_id": self.menu_id}
+
+
+@dataclass
+class KeywordPlan:
+    client: str
+    cycle: str
+    source: dict
+    channels: list
+    keywords: list
+    path: str = ""
+
+    def labels(self, config: dict) -> dict:
+        return {channel.key: plan_label(channel, config) for channel in self.channels}
+
+    def cafe_boards(self) -> list:
+        return [channel.board() for channel in self.channels
+                if channel.kind == "cafe" and channel.club_id and channel.menu_id]
+
+
+def _norm(text) -> str:
+    return re.sub(r"\s+", "", str(text or ""))
+
+
+def load_plan(path, client_key: str = "", cycle: str = "") -> KeywordPlan:
+    """기획안 JSON 을 읽는다. 형식이 틀리면 PlanError 로 멈춘다(엉뚱한 행을 만들지 않는다)."""
+    plan_path = Path(path)
+    if not plan_path.is_absolute():
+        if str(path).startswith("unified_rank_tracker"):
+            plan_path = PLAN_DIR.parent.parent / plan_path
+        else:
+            plan_path = PLAN_DIR / plan_path
+    try:
+        raw = json.loads(plan_path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise PlanError(f"키워드 기획안 파일이 없습니다: {path}") from exc
+    except ValueError as exc:
+        raise PlanError(f"키워드 기획안 JSON 을 읽지 못했습니다({path}): {exc}") from exc
+    if not isinstance(raw, dict):
+        raise PlanError(f"키워드 기획안 형식이 아닙니다: {path}")
+    channels = []
+    for item in raw.get("channels") or []:
+        if not isinstance(item, dict):
+            continue
+        kind = str(item.get("kind") or "").strip().lower()
+        channel_id = str(item.get("id") or "").strip()
+        if kind not in ("blog", "cafe") or not channel_id:
+            raise PlanError(f"기획안 채널 설정이 모자랍니다(킨드/아이디): {item}")
+        media = str(item.get("media") or "").strip()
+        if media and media not in MEDIA_CLASSES:
+            raise PlanError(f"기획안 채널 매체 구분이 올바르지 않습니다: {item}")
+        channels.append(PlanChannel(name=str(item.get("name") or channel_id), kind=kind,
+                                    channel_id=channel_id, media=media,
+                                    club_id=str(item.get("club_id") or ""),
+                                    menu_id=str(item.get("menu_id") or "")))
+    if not channels:
+        raise PlanError(f"기획안에 채널이 없습니다: {path}")
+    keywords = []
+    seen = set()
+    for item in raw.get("keywords") or []:
+        keyword = str((item or {}).get("keyword") or "").strip() if isinstance(item, dict) else str(item).strip()
+        if not keyword or _norm(keyword) in seen:
+            continue
+        seen.add(_norm(keyword))
+        entry = dict(item) if isinstance(item, dict) else {"keyword": keyword}
+        entry["keyword"] = keyword
+        entry.setdefault("sections", [])
+        keywords.append(entry)
+    if not keywords:
+        raise PlanError(f"기획안에 키워드가 없습니다: {path}")
+    plan = KeywordPlan(client=str(raw.get("client") or ""), cycle=str(raw.get("cycle") or ""),
+                       source=dict(raw.get("source") or {}), channels=channels,
+                       keywords=keywords, path=str(plan_path))
+    if client_key and plan.client and plan.client != client_key:
+        raise PlanError(f"기획안 업체({plan.client})가 실행 업체({client_key})와 다릅니다: {path}")
+    if cycle and plan.cycle and plan.cycle != cycle:
+        raise PlanError(f"기획안 회차({plan.cycle})가 이번 회차({cycle})와 다릅니다: {path}")
+    return plan
+
+
+def plan_label(channel: PlanChannel, config: dict) -> str:
+    """매체 칸 표기. 채널에 고정 구분이 없으면 기획안의 기본 구분을 쓴다."""
+    target = channel.as_target()
+    if declared_class(target, config) or not channel.media:
+        return media_label(target, config)
+    name = channel_label(target, config)
+    return f"{channel.media} / {name}" if name else channel.media
+
+
+def channel_key_of(target, channels) -> tuple | None:
+    """검색 결과 글 주소가 기획안 어느 채널의 글인지 찾는다. 카페는 숫자 아이디도 같은 채널로 본다."""
+    if target is None:
+        return None
+    kind = str(getattr(target, "kind", "") or "")
+    owner = str(getattr(target, "owner", "") or "").lower()
+    if not kind or not owner:
+        return None
+    for channel in channels or ():
+        if channel.kind != kind:
+            continue
+        if kind == "blog" and owner == channel.channel_id.lower():
+            return channel.key
+        if kind == "cafe" and owner in (channel.channel_id.lower(),
+                                        str(channel.club_id or "").lower()):
+            return channel.key
+    return None
+
+
+def plan_pool(plan: KeywordPlan, dates, channel_info: dict, config: dict, client: dict,
+              lookback_days: int = 0, discover=None, discover_cafe=None) -> dict:
+    """기획안 채널의 이번 회차 글 목록 `{글 키: Post}`.
+
+    검색 결과에서 우리 글을 링크로 바로 알아보고(특히 공용 카페·공용 블로그), 행의 발행일도
+    채우려고 실행 전에 채널 글 목록을 한 번 읽는다.
+    """
+    from .discover import discover_cafe_posts, discover_posts
+
+    discover = discover or discover_posts
+    discover_cafe = discover_cafe or discover_cafe_posts
+    lexicon = client.get("keyword_lexicon") or []
+    by_owner = {channel.owner: channel for channel in (channel_info.get("channels") or [])}
+    blog_channels = [by_owner[channel.channel_id.lower()] for channel in plan.channels
+                     if channel.kind == "blog" and channel.channel_id.lower() in by_owner]
+    posts = []
+    if blog_channels:
+        posts.extend(discover(
+            blog_channels, set(), dates, [], config,
+            brands=channel_info.get("brands") or (),
+            other_brands=channel_info.get("other_brands") or (),
+            no_speaker=channel_info.get("no_speaker", False),
+            core_keywords=channel_info.get("core_keywords") or (),
+            speakers=channel_info.get("speakers") or {},
+            max_per_channel=40, max_body=60, max_new=500, list_count=40,
+            lexicon=lexicon, lookback_days=lookback_days, target_keywords=()))
+    boards = plan.cafe_boards()
+    if boards:
+        posts.extend(discover_cafe(
+            boards, set(), dates, [], config, max_new=300,
+            title_keywords=_cafe_keywords(channel_info, lexicon),
+            lexicon=lexicon, lookback_days=lookback_days, target_keywords=()))
+    pool = {post.target.key: post for post in posts}
+    # 카페 글 주소가 슬러그(fncad)가 아니라 숫자 아이디(25103732)로 와도 같은 글로 찾게 한다.
+    for post in posts:
+        target = post.target
+        if target.kind != "cafe":
+            continue
+        for channel in plan.channels:
+            if (channel.kind == "cafe" and channel.club_id
+                    and target.owner == channel.channel_id.lower()):
+                pool[("cafe", channel.club_id.lower(), target.post)] = post
+    LOG.info("[기획안] 채널 글 %d건(게시판 %d개)을 미리 확인했습니다.", len(posts), len(boards))
+    return pool
+
+
+def _cafe_keywords(channel_info: dict, lexicon) -> list:
+    words = list(lexicon or [])
+    for group in (channel_info.get("core_keywords") or (), channel_info.get("brands") or (),
+                  (channel_info.get("speakers") or {}).get("real") or ()):
+        for word in group:
+            text = str(word or "").strip()
+            if text and text not in words:
+                words.append(text)
+    return words
+
+
+def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict) -> list:
+    """키워드 × 기획안 채널로 행을 만들고, 지난 실행의 순위·링크·발행일을 이어받는다."""
+    labels = plan.labels(config)
+    pool = {}
+    for order, row in enumerate(existing_rows or []):
+        pool.setdefault(norm_keyword(row.keyword), []).append((order, row))
+    used = set()
+    rows = []
+    for entry in plan.keywords:
+        keyword = entry["keyword"]
+        for channel in plan.channels:
+            label = labels[channel.key]
+            match = None
+            for order, row in pool.get(norm_keyword(keyword), []):
+                if order in used:
+                    continue
+                if same_media(label, row.media, config):
+                    match = row
+                    used.add(order)
+                    break
+            if match is not None:
+                rows.append(Row(keyword, match.date, match.media or label, match.url,
+                                dict(match.ranks),
+                                target=parse_target(match.url) if match.url else None,
+                                channel=channel.key))
+            else:
+                rows.append(Row(keyword, None, label, "", {}, channel=channel.key))
+    # 기획안에서 빠졌지만 순위 기록이 남은 행은 지우지 않고 그 키워드 묶음 뒤에 남긴다.
+    carried = 0
+    for order, row in enumerate(existing_rows or []):
+        if order in used or not has_rank(row):
+            continue
+        new_row = Row(row.keyword, row.date, row.media, row.url, dict(row.ranks),
+                      target=parse_target(row.url) if row.url else None)
+        position = None
+        wanted = norm_keyword(row.keyword)
+        for idx, built in enumerate(rows):
+            if norm_keyword(built.keyword) == wanted:
+                position = idx + 1
+        if position is None:
+            rows.append(new_row)
+        else:
+            rows.insert(position, new_row)
+        carried += 1
+    LOG.info("[기획안] 행 %d건 구성(키워드 %d개 × 채널 %d개, 남겨 둔 행 %d건)",
+             len(rows), len(plan.keywords), len(plan.channels), carried)
+    return rows

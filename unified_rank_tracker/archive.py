@@ -54,6 +54,7 @@ class Row:
     ranks: dict = field(default_factory=dict)
     target: Target | None = None
     detected: bool = False  # 검색 결과에서 자동으로 찾아 추가한 행인지
+    channel: tuple | None = None  # 기획안 모드에서 이 행이 맡은 채널 ("blog", "ekdowna735")
 
 
 def norm_keyword(keyword: str) -> str:

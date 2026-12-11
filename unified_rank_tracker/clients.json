@@ -597,6 +597,7 @@
       "speakers": {
         "real": [
           "리체안",
+          "상지영",
           "상원장"
         ],
         "anon": []
@@ -605,11 +606,25 @@
       "renewal_day": 1,
       "brands": [
         "리체안",
+        "상지영",
         "상원장"
       ],
       "channel_ids": [
-        "hanisa_jysang"
-      ]
+        "hanisa_jysang",
+        "ekdowna735",
+        "daptimex12"
+      ],
+      "cafe_boards": [
+        {
+          "owner": "fncad",
+          "club_id": "25103732",
+          "menu_id": "568",
+          "media": "익명 카페"
+        }
+      ],
+      "keyword_plan": {
+        "path": "unified_rank_tracker/plans/riche-2026-12.json"
+      }
     }
   ],
   "blog_types": {
