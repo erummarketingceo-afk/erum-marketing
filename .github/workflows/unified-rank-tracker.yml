@@ -50,6 +50,23 @@ jobs:
       - name: 의존성 설치
         run: python -m pip install -r unified_rank_tracker/requirements.txt
 
+      - name: 기준일(KST)
+        id: day
+        shell: bash
+        env:
+          BASE_DATE: ${{ inputs.date }}
+        run: |
+          if [[ -n "${BASE_DATE// /}" ]]; then day="$BASE_DATE"; else day="$(TZ=Asia/Seoul date +%F)"; fi
+          echo "day=$day" >> "$GITHUB_OUTPUT"
+
+      # 그날 검색을 마친 키워드 기록. 차단 복구 재시도(rank-retry.yml)가 이어받는다.
+      - name: 오늘 검색 진행 기록 불러오기
+        uses: actions/cache/restore@v4
+        with:
+          path: rank-progress
+          key: rank-progress-${{ steps.day.outputs.day }}-${{ github.run_id }}
+          restore-keys: rank-progress-${{ steps.day.outputs.day }}-
+
       - name: 순위 수집 및 시트 기록
         shell: bash
         env:
@@ -61,9 +78,17 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           SKIP_COLLECT: ${{ inputs.skip_collect }}
         run: |
-          extra=(--client "${CLIENT:-all}")
+          mkdir -p rank-progress
+          extra=(--client "${CLIENT:-all}" --progress-dir rank-progress)
           if [[ -n "${BASE_DATE// /}" ]]; then extra+=(--date "$BASE_DATE"); fi
           if [[ -n "${LIMIT// /}" ]]; then extra+=(--limit "$LIMIT"); fi
           if [[ "$DRY_RUN" == "true" ]]; then extra+=(--dry-run); fi
           if [[ "$SKIP_COLLECT" == "true" ]]; then extra+=(--skip-collect); fi
           python -u -m unified_rank_tracker.main "${extra[@]}"
+
+      - name: 오늘 검색 진행 기록 저장
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: rank-progress
+          key: rank-progress-${{ steps.day.outputs.day }}-${{ github.run_id }}
