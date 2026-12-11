@@ -1,0 +1,404 @@
+{
+  "client": "aechir",
+  "cycle": "2026-11",
+  "source": {
+    "page_id": "2b62ca3f-154a-803a-9b73-dba5a1461f90",
+    "toggle_id": "4172ca3f-154a-80e2-8905-d155f9bc0aeb",
+    "toggle": "10~11월 키워드 기획안(내부용)",
+    "url": "https://app.notion.com/2b62ca3f154a803a9b73dba5a1461f90#4172ca3f154a80e28905d155f9bc0aeb",
+    "fetched_at": "2026-12-11",
+    "note": "제목과 달리 본문 발행 범위는 11/16~12/15. 비교용 과거 글 링크는 등록하지 않음. 기존 회차 카페 글은 유지하고 신규 실발행이 검증된 공식 블로그 글만 추가."
+  },
+  "channels": [
+    {
+      "name": "공식 블로그",
+      "kind": "blog",
+      "id": "ulsanaechir",
+      "media": "실명 블로그"
+    },
+    {
+      "name": "죽본맘",
+      "kind": "cafe",
+      "id": "fncad"
+    },
+    {
+      "name": "뷰룸 카페",
+      "kind": "cafe",
+      "id": "rapiesta"
+    }
+  ],
+  "keywords": [
+    {
+      "keyword": "울산울쎄라",
+      "sections": [
+        "죽본맘",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224490387069"
+      ]
+    },
+    {
+      "keyword": "울산써마지",
+      "sections": [
+        "죽본맘",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224492048034"
+      ]
+    },
+    {
+      "keyword": "울산피부과잘하는곳",
+      "sections": [
+        "죽본맘",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224493713043"
+      ]
+    },
+    {
+      "keyword": "울산리프팅",
+      "sections": [
+        "죽본맘",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224497253902"
+      ]
+    },
+    {
+      "keyword": "울산레이저제모",
+      "sections": [
+        "공식 블로그",
+        "죽본맘"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224490347594",
+        "https://blog.naver.com/ulsanaechir/224491973156"
+      ]
+    },
+    {
+      "keyword": "울산제모",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "울산남구피부과",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224494463267"
+      ]
+    },
+    {
+      "keyword": "울산삼산동피부과",
+      "sections": [
+        "공식 블로그",
+        "죽본맘"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224496166651"
+      ]
+    },
+    {
+      "keyword": "울산슈링크",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224498767668"
+      ]
+    },
+    {
+      "keyword": "울산올리지오",
+      "sections": [
+        "공식 블로그",
+        "죽본맘"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224498775160"
+      ]
+    },
+    {
+      "keyword": "울산온다리프팅",
+      "sections": [
+        "공식 블로그",
+        "죽본맘"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224498790891"
+      ]
+    },
+    {
+      "keyword": "울산수염제모",
+      "sections": [
+        "공식 블로그",
+        "죽본맘"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224491983166",
+        "https://blog.naver.com/ulsanaechir/224500160287"
+      ]
+    },
+    {
+      "keyword": "울산남자레이저제모",
+      "sections": [
+        "죽본맘",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224501673377"
+      ]
+    },
+    {
+      "keyword": "울산동구피부과",
+      "sections": [
+        "죽본맘",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224501680963"
+      ]
+    },
+    {
+      "keyword": "울산무거동피부과",
+      "sections": [
+        "죽본맘",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224503181543"
+      ]
+    },
+    {
+      "keyword": "울산리쥬란",
+      "sections": [
+        "뷰룸 카페",
+        "공식 블로그",
+        "죽본맘"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224496172547"
+      ]
+    },
+    {
+      "keyword": "울산슈링크유니버스",
+      "sections": [
+        "뷰룸 카페",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224494911738"
+      ]
+    },
+    {
+      "keyword": "울산포텐자",
+      "sections": [
+        "뷰룸 카페",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224498784495"
+      ]
+    },
+    {
+      "keyword": "울산포텐자피부과",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224499596009"
+      ]
+    },
+    {
+      "keyword": "울산이마필러",
+      "sections": [
+        "뷰룸 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "울산쥬베룩",
+      "sections": [
+        "뷰룸 카페",
+        "죽본맘",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224504280959"
+      ]
+    },
+    {
+      "keyword": "울산엑소좀",
+      "sections": [
+        "공식 블로그",
+        "뷰룸 카페"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224493668056"
+      ]
+    },
+    {
+      "keyword": "울산물광주사",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224499597695"
+      ]
+    },
+    {
+      "keyword": "울산프락셀",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224499599251"
+      ]
+    },
+    {
+      "keyword": "울산레이저토닝",
+      "sections": [
+        "뷰룸 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "울산기미",
+      "sections": [
+        "뷰룸 카페",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224503194635"
+      ]
+    },
+    {
+      "keyword": "울산기미치료",
+      "sections": [
+        "뷰룸 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "울산여드름",
+      "sections": [
+        "뷰룸 카페",
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224507743435"
+      ]
+    },
+    {
+      "keyword": "울산여드름피부과",
+      "sections": [
+        "뷰룸 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "울산흉터치료",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224499600872"
+      ]
+    },
+    {
+      "keyword": "울산 피코토닝 잘하는 곳",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224488892336"
+      ]
+    },
+    {
+      "keyword": "울산톡신 디스포트",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224488872402"
+      ]
+    },
+    {
+      "keyword": "울산 울쎄라피 프라임",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224493683844"
+      ]
+    },
+    {
+      "keyword": "울산 피부과 선택",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224491989365"
+      ]
+    },
+    {
+      "keyword": "울산 인모드",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224494905114"
+      ]
+    },
+    {
+      "keyword": "울산 에시르의원",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/ulsanaechir/224497242428"
+      ],
+      "branding": true,
+      "aliases": [
+        "울산 에시르의원"
+      ]
+    }
+  ]
+}
