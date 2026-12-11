@@ -142,7 +142,7 @@ class BuildPlanRowsTest(unittest.TestCase):
         plan = load_plan(write_plan(PLAN))
         self.assertEqual(build_plan_rows(plan, [], CONFIG), [])
 
-    def test_uses_sections_and_actual_posts_not_plan_published_flag(self):
+    def test_uses_actual_blog_title_even_when_plan_section_is_cafe(self):
         plan = load_plan(write_plan(PLAN))
         cafe = Target("cafe", "fncad", "1", "https://cafe.naver.com/fncad/1")
         blog = Target("blog", "ekdowna735", "2", "https://blog.naver.com/ekdowna735/2")
@@ -153,6 +153,7 @@ class BuildPlanRowsTest(unittest.TestCase):
                  outside.key: Post(when, "분당여드름", outside, "", 0)}
         rows = build_plan_rows(plan, [], CONFIG, posts=posts)
         self.assertEqual([(r.keyword, r.channel, r.url) for r in rows], [
+            ("분당여드름", ("blog", "ekdowna735"), outside.url),
             ("분당여드름", ("cafe", "fncad"), cafe.url),
             ("수내여드름한의원", ("blog", "ekdowna735"), blog.url),
         ])
@@ -443,6 +444,52 @@ class PlanFlowTest(unittest.TestCase):
             ("여드름한의원", "12/03", "미노출"), ("여드름한의원", "12/04", "3위"),
             ("서현 여드름 피부과", "12/07", "5위"), ("서현 여드름", "12/07", "2위"),
         ])
+
+
+    def test_wrong_targets_are_removed_without_fabricating_ranks(self):
+        keywords = [
+            {"keyword": "여드름한의원", "sections": ["본블로그", "익명블"]},
+            {"keyword": "분당여드름한의원", "sections": ["노출 카페"]},
+            {"keyword": "수내여드름한의원", "sections": ["본블로그"]},
+        ]
+        path = write_plan(dict(PLAN, keywords=keywords))
+        self.addCleanup(Path(path).unlink)
+        day = date(2026, 12, 11)
+        today = DATALABELS.index("12/11") + 3
+        yesterday = DATALABELS.index("12/10") + 3
+        links = [parse_target("https://blog.naver.com/" + value) for value in (
+            "ekdowna735/224502447120", "hanisa_jysang/224507693651",
+            "ekdowna735/223923969458", "ekdowna735/224500111111")]
+        posts = {links[0].key: Post(date(2026, 12, 3), "여드름한의원", links[0], "", 0),
+                 links[1].key: Post(date(2026, 12, 7), "분당여드름한의원", links[1], "", 0)}
+        media = "실명 블로그 / ekdowna735"
+        for skip in (False, True):
+            with self.subTest(skip_collect=skip):
+                cells = []
+                for keyword, when in [("여드름한의원", "12/03"), ("", "12/07"),
+                                      ("수내여드름한의원", "2025-07-06"), ("", "12/05")]:
+                    row = [keyword, when, media] + [""] * len(DATALABELS)
+                    row[today] = "오류"
+                    cells.append(row)
+                cells[-1][yesterday] = "7위"
+                fake = PlanFakeSheets(cells)
+                fake.hyperlinks = lambda *_: {i + 2: link.url for i, link in enumerate(links)}
+                client = self._client(path)
+                with mock.patch.object(tracker_main, "fetch_entries",
+                                       side_effect=tracker_main.BlockedError("HTTP 403")) as search,                         mock.patch.object(tracker_main, "plan_pool", return_value=posts),                         mock.patch.object(tracker_main, "cached_title", side_effect=lambda target: {
+                            links[2].post: "수내역피부과 좁쌀여드름 압출 후",
+                            links[3].post: "분당여드름한의원 알아보기",
+                        }.get(target.post, "")):
+                    summary = tracker_main.run_client(client, {"clients": [client], **CONFIG}, day,
+                                                      fake, flow_args(skip_collect=skip, no_titles=False))
+                self.assertEqual(search.call_count, 0 if skip else 3)
+                self.assertEqual(summary["rank_status"], "skipped" if skip else "failed")
+                self.assertEqual(bool(summary.get("error")), not skip)
+                self.assertEqual([(r[0], r[1], r[today], r[yesterday]) for r in fake.written()], [
+                    ("여드름한의원", "12/03", "오류", ""),
+                    ("분당여드름한의원", "12/07", "" if skip else "오류", ""),
+                    ("수내여드름한의원", "12/05", "오류", "7위"),
+                ])
 
 
 class PlannedPrefixAndCardTest(unittest.TestCase):

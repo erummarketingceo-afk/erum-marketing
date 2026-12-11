@@ -312,7 +312,7 @@ def finding_publish_date(target, channels):
 
 
 def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
-                    date_lookup=None) -> list:
+                    date_lookup=None, title_lookup=None) -> list:
     """현재 회차의 직접 타겟만 미리 편성하고, 기존 링크는 재검증을 위해 읽는다."""
     labels = plan.labels(config)
     aliases = plan.aliases()
@@ -320,6 +320,13 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
     groups = {entry["keyword"]: [] for entry in plan.keywords}
     sections = {entry["keyword"]: entry["sections"] for entry in plan.keywords}
     channels = {channel.key: channel for channel in plan.channels}
+    def direct_target(keyword, channel):
+        # 블로그는 실제 제목을 우선한다. 기획안 매체 칸은 예정 구분이며 제목과 다른 곳에 발행될 수 있다.
+        return bool(keyword in sections and channel and
+                    (channel.kind == "blog" or channel.name in sections[keyword]))
+
+    planned_phrases = [phrase for entry in plan.keywords
+                       for phrase in [entry["keyword"], *entry.get("aliases", [])]]
     discovered, seen = {}, set()
     for post in (posts or {}).values():
         key = plan_post_key(post.target, plan.channels)
@@ -343,18 +350,29 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
         when = (post.date if post else None) or row.date
         if when is None and channel:
             when = date_lookup(target, channel)
-        direct = bool(post and channel and aliases.get(norm_keyword(post.keyword)) == keyword
-                      and channel.name in sections.get(keyword, ()))
+        verified_keyword = post.keyword if post else ""
+        target_checked = bool(post)
+        if not post and channel and channel.kind == "blog" and title_lookup:
+            from .discover import derive_keyword
+
+            title = title_lookup(target)
+            if title:
+                target_checked = True
+                verified_keyword = derive_keyword(title, target_keywords=planned_phrases,
+                                                    planned_prefix_only=True)
+        direct = bool(aliases.get(norm_keyword(verified_keyword)) == keyword
+                      and direct_target(keyword, channel))
         groups.setdefault(keyword, []).append(
             Row(keyword, when, (post.media if post else "") or row.media,
-                row.url, dict(row.ranks), target=target, channel=channel.key if direct else None))
+                row.url, dict(row.ranks), target=target, channel=channel.key if direct else None,
+                target_checked=target_checked))
 
     for channel in plan.channels:
         for key, post in discovered.items():
             if key[:2] != channel.key:
                 continue
             keyword = aliases.get(norm_keyword(post.keyword))
-            if channel.name not in sections.get(keyword, ()) or (keyword, key) in seen:
+            if not direct_target(keyword, channel) or (keyword, key) in seen:
                 continue
             groups[keyword].append(Row(keyword, post.date, post.media or labels[channel.key],
                                        post.target.url, {}, target=post.target, channel=channel.key))

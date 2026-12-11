@@ -57,7 +57,10 @@ def build_message(summaries, day, run_url: str = "") -> str:
     summaries = list(summaries or [])
     if len(summaries) == 1:
         item = summaries[0]
-        head = f"[{item.get('client', '?')}] {day.month}/{day.day} 순위 수집 완료"
+        status = ("순위 수집 실패" if item.get("error") else
+                  "발행 목록 정리 (순위 조회 안 함)" if item.get("rank_status") == "skipped" else
+                  "순위 수집 완료")
+        head = f"[{item.get('client', '?')}] {day.month}/{day.day} {status}"
         lines = [head, _client_line(item)]
         if item.get("cafe_filled"):
             lines.append(f"카페 본문으로 판별 {item['cafe_filled']}건")

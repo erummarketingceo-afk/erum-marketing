@@ -486,8 +486,8 @@ def record_plan_results(plan, keyword, rows, indexes, findings, effective, speak
     return added
 
 
-def finish_plan_rows(plan, rows, checked, day, *, full_run):
-    """재검색에서 잡히지 않은 잘못 묶인 당일 행만 정리하고 다른 날의 기록은 보존한다."""
+def finish_plan_rows(plan, rows, checked, day, *, full_run, keep_current_ranks=False):
+    """직접 발행, 확인된 교차 노출 또는 과거 순위 기록이 있는 행만 남긴다."""
     order = {norm_keyword(entry["keyword"]): index for index, entry in enumerate(plan.keywords)}
     kept = []
     for row in rows:
@@ -498,8 +498,11 @@ def finish_plan_rows(plan, rows, checked, day, *, full_run):
             row.ranks.pop(day, None)
             if not historical:
                 continue
-        if key in checked and row.ranks.get(day) == "미노출" and row.channel is None and not historical:
-            LOG.info("[기획안 정리] 검색어=%s / 현재 미노출, 발행 타겟 아님 / %s", row.keyword, row.url)
+        confirmed = (key in checked or keep_current_ranks) and re.fullmatch(
+            r"\d+\s*위", str(row.ranks.get(day, "")).strip())
+        if ((full_run or key in checked) and row.channel is None and not historical and not confirmed
+                and (row.target_checked or row.target is None or row.ranks.get(day) == "미노출")):
+            LOG.info("[기획안 정리] 검색어=%s / 직접 타겟 아님, 확인된 노출 없음 / %s", row.keyword, row.url)
             continue
         kept.append(row)
     return sorted(kept, key=lambda row: order.get(norm_keyword(row.keyword), len(order)))
@@ -626,7 +629,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     if plan is not None:
         # 순위와 무관하게 실제 발행이 확인된 키워드와 매체만 먼저 구성한다.
         pool = plan_pool(plan, dates, channel_info, effective, client, lookback_days=lookback)
-        rows = build_plan_rows(plan, existing, effective, posts=pool)
+        rows = build_plan_rows(plan, existing, effective, posts=pool, title_lookup=title_reader)
     else:
         archive_values = read_archive_values(sheets, sheet_id)
         archive_posts = read_archive_posts(archive_values, day, config=effective)
@@ -706,6 +709,15 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     if args.skip_collect or getattr(args, "seed_history", False):
         LOG.info("[%s] 수집 생략(%s). 글 목록만 정리합니다.", name,
                  "--skip-collect" if args.skip_collect else "--seed-history")
+        if plan is not None and args.skip_collect and not getattr(args, "seed_history", False):
+            summary["rank_status"] = "skipped"
+            if pool or not existing:
+                rows = finish_plan_rows(plan, rows, set(), day, full_run=True, keep_current_ranks=True)
+            else:
+                # 원문 목록을 확보하지 못했을 때 기존 발행 타겟을 지우지 않는다.
+                summary["error"] = "원문 글 목록 미확인: 기존 시트 유지"
+                return summary
+            summary["오류"] = sum(row.ranks.get(day) == "오류" for row in rows)
         summary["rows"] = len(rows)
         write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
         remember(rows)
@@ -868,8 +880,13 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
 
     if plan is not None:
         rows = finish_plan_rows(plan, rows, checked_plan, day,
-                                full_run=not args.limit and not getattr(args, "only_errors", False))
+                                full_run=bool(pool) and not args.limit
+                                and not getattr(args, "only_errors", False))
         summary["미노출"] = sum(row.ranks.get(day) == "미노출" for row in rows)
+        summary["오류"] = sum(row.ranks.get(day) == "오류" for row in rows)
+        if group_items and not checked_plan:
+            summary["rank_status"] = "failed"
+            summary["error"] = "검색 결과를 확인한 키워드가 없음(차단 또는 판독 실패)"
 
     # 새로 붙은 행까지 반영한 최종 행 수를 남긴다(텔레그램 요약이 실제보다 적게 적히던 문제).
     summary["rows"] = len(rows)
@@ -939,7 +956,10 @@ def main(argv=None) -> int:
     failures = 0
     for client in clients:
         try:
-            summaries.append(run_client(client, config, day, sheets, args))
+            result = run_client(client, config, day, sheets, args)
+            summaries.append(result)
+            if result.get("error"):
+                failures += 1
         except Exception as exc:  # noqa: BLE001 - 한 업체가 실패해도 나머지는 계속 돈다
             failures += 1
             LOG.exception("[%s] 작업 실패: %s", client["name"], exc)
@@ -963,7 +983,7 @@ def main(argv=None) -> int:
     if args.summary_out:
         with open(args.summary_out, "w", encoding="utf-8") as handle:
             json.dump(summaries, handle, ensure_ascii=False, indent=2)
-    if not args.no_notify:
+    if not args.no_notify and not args.skip_collect:
         environment = dict(os.environ)
         if getattr(args, "notify_chat", None):
             environment["TELEGRAM_CHAT_ID"] = str(args.notify_chat)
