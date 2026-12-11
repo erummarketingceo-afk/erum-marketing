@@ -468,7 +468,8 @@ def write_table(sheets: SheetClient, sheet_id: str, tab_title: str, dates: list,
         write_rows(sheets, sheet_id, fresh["sheet_id"], dates, rows, **kwargs)
 
 
-def record_plan_results(plan, keyword, rows, indexes, findings, effective, speakers, day, summary):
+def record_plan_results(plan, keyword, rows, indexes, findings, effective, speakers, day, summary,
+                        cycle_start=None):
     """검색 카드에서 실제 확인한 글 번호에만 순위를 쓰고 누락된 우리 글을 붙인다."""
     def key_of(target):
         return (plan_post_key(target, plan.channels) or target.key) if target and target.post else None
@@ -513,6 +514,11 @@ def record_plan_results(plan, keyword, rows, indexes, findings, effective, speak
             LOG.warning("[기획안 검증] 검색어=%s / %s위 / %s 발행일 미확인: 새 행 보류",
                         keyword, finding.rank, target.url)
             continue
+        if cycle_start is not None and when < cycle_start:
+            # 지난 회차 글(예: 8월 글)이 검색에 보여도 이번 달 표에는 넣지 않는다.
+            LOG.info("[기획안 검증] 검색어=%s / %s / 회차 전 글(%s)이라 제외",
+                     keyword, target.url, when.isoformat())
+            continue
         media = row_media(target, effective, speakers, finding.text, post.media if post else "")
         if not media:
             media = media_label(target, effective)
@@ -527,15 +533,31 @@ def record_plan_results(plan, keyword, rows, indexes, findings, effective, speak
     return added
 
 
-def finish_plan_rows(plan, rows, checked, day, *, full_run, keep_current_ranks=False):
+def finish_plan_rows(plan, rows, checked, day, *, full_run, keep_current_ranks=False,
+                     cycle_start=None):
     """기획안 키워드의 직접 발행, 확인된 교차 노출 또는 과거 순위 기록이 있는 행만 남긴다.
 
     기획안에 없는 검색어는 지난 순위 기록이 있어도 정리한다(2026-12-11 지시: 기획안 키워드만 추적).
+    회차 시작 전 글의 교차 노출 행은 지운다(8월 글이 12월 표에 들어오던 문제).
+    브랜딩 칼럼은 기획안이 지정한 글만 남기고 순위 칸을 비워 표 맨 아래로 보낸다.
     """
     order = {norm_keyword(entry["keyword"]): index for index, entry in enumerate(plan.keywords)}
+    branding = plan.branding_keys()
     kept = []
     for row in rows:
         key = norm_keyword(row.keyword)
+        if key in branding:
+            if row.channel is None:
+                LOG.info("[기획안 정리] 브랜딩 칼럼 지정 글 아님=%s / %s", row.keyword, row.url)
+                continue
+            row.ranks = {}
+            kept.append(row)
+            continue
+        if (cycle_start is not None and row.channel is None and row.date is not None
+                and row.date < cycle_start):
+            LOG.info("[기획안 정리] 검색어=%s / 회차 전 글(%s) / %s", row.keyword,
+                     row.date.isoformat(), row.url)
+            continue
         historical = any(d != day and re.fullmatch(r"\d+\s*위", str(value).strip())
                          for d, value in row.ranks.items())
         if full_run and key not in order:
@@ -548,7 +570,8 @@ def finish_plan_rows(plan, rows, checked, day, *, full_run, keep_current_ranks=F
             LOG.info("[기획안 정리] 검색어=%s / 직접 타겟 아님, 확인된 노출 없음 / %s", row.keyword, row.url)
             continue
         kept.append(row)
-    return sorted(kept, key=lambda row: order.get(norm_keyword(row.keyword), len(order)))
+    return sorted(kept, key=lambda row: (norm_keyword(row.keyword) in branding,
+                                         order.get(norm_keyword(row.keyword), len(order))))
 
 
 def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args) -> dict:
@@ -769,7 +792,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         if plan is not None and args.skip_collect and not getattr(args, "seed_history", False):
             summary["rank_status"] = "skipped"
             if pool or not existing:
-                rows = finish_plan_rows(plan, rows, set(), day, full_run=True, keep_current_ranks=True)
+                rows = finish_plan_rows(plan, rows, set(), day, full_run=True, keep_current_ranks=True,
+                                        cycle_start=dates[0] - timedelta(days=lookback))
             else:
                 # 원문 목록을 확보하지 못했을 때 기존 발행 타겟을 지우지 않는다.
                 summary["error"] = "원문 글 목록 미확인: 기존 시트 유지"
@@ -783,9 +807,11 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     # 검색 결과 판별에 쓸 글 풀: 이번 회차 밖의 글도 포함한다(기획안 모드는 채널 글 목록).
     group_keys = OrderedDict()
     if plan is not None:
-        # 발행 타겟 행이 없는 기획안 검색어도 실제 교차 노출을 확인한다.
+        # 발행 타겟 행이 없는 기획안 검색어도 실제 교차 노출을 확인한다. 브랜딩 칼럼은 검색하지 않는다.
         for entry in plan.keywords:
             keyword = entry["keyword"]
+            if entry.get("branding"):
+                continue
             group_keys.setdefault(norm_keyword(keyword), keyword)
     else:
         for row in rows:
@@ -856,7 +882,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             added_here = 0
             if plan is not None:
                 added_here = record_plan_results(plan, keyword, rows, indexes, findings,
-                                                 effective, speakers, day, summary)
+                                                 effective, speakers, day, summary,
+                                                 cycle_start=dates[0] - timedelta(days=lookback))
                 checked_plan.add(norm)
             else:
                 for idx in indexes:
@@ -946,7 +973,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     if plan is not None:
         rows = finish_plan_rows(plan, rows, checked_plan, day,
                                 full_run=bool(pool) and not args.limit
-                                and not getattr(args, "only_errors", False))
+                                and not getattr(args, "only_errors", False),
+                                cycle_start=dates[0] - timedelta(days=lookback))
         summary["미노출"] = sum(row.ranks.get(day) == "미노출" for row in rows)
         summary["오류"] = sum(row.ranks.get(day) == "오류" for row in rows)
         if group_items and not checked_plan:
@@ -959,8 +987,10 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     remember(rows)
     if progress_dir and not args.dry_run:
         done = set((progress or {}).get("checked") or ()) | checked_plan
+        unranked = plan.branding_keys() if plan is not None else set()
         complete = all(norm in done for norm in group_keys) and not any(
-            str(row.ranks.get(day) or "") in ("", "오류") for row in rows)
+            str(row.ranks.get(day) or "") in ("", "오류") for row in rows
+            if norm_keyword(row.keyword) not in unranked)
         save_progress(progress_dir, client["key"], day, done, complete)
         summary["complete"] = complete
         summary["was_complete"] = bool(progress and progress.get("complete"))

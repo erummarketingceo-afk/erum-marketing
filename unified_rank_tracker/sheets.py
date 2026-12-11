@@ -598,7 +598,8 @@ def read_existing_rows(client: SheetClient, sheet_id: str, tab_title: str, today
 
 
 GRID_BORDER = {"style": "SOLID", "color": {"red": 0.80, "green": 0.82, "blue": 0.85}}
-OUTER_BORDER = {"style": "SOLID_MEDIUM",
+# 키워드 묶음 구분선은 얇은 검정 실선(2026-12-11 지시: 굵은 선이 너무 두껍다).
+OUTER_BORDER = {"style": "SOLID",
                 "colorStyle": {"rgbColor": {"red": 0.0, "green": 0.0, "blue": 0.0}}}
 
 
