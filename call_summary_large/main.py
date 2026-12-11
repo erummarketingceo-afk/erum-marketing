@@ -29,7 +29,6 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 
 SCOPES = ["https://www.googleapis.com/auth/drive"]
-OWNER_EMAIL = "kippsr3@gmail.com"
 COMPACT_SUFFIX = "__compact"
 
 # 로컬 파이프라인과 같은 기준 시각(UTC). 이보다 오래된 파일은 건드리지 않는다.
