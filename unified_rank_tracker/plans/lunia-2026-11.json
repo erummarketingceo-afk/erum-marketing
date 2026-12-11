@@ -7,7 +7,7 @@
     "toggle": "11/16~12/14 키워드 기획안",
     "url": "https://app.notion.com/2bc2ca3f154a8044883fcafbf37ca5e9#4152ca3f154a80889d09ccc7691db12f",
     "fetched_at": "2026-12-11",
-    "note": "카페 40편은 기획안의 뷰룸/죽본맘 계획으로 기록. 아직 귀속이 확인되지 않은 카페 글은 발행행이나 미노출로 추정하지 않음. 공식 블로그 실발행 9건을 별도로 확인."
+    "note": "공식 블로그 9건과 전용 죽본맘 및 뷰룸 의료 게시판에 공개된 기획안 대응 글을 연결했다. 카페 일상글과 발행 미확인 글 제외."
   },
   "channels": [
     {
@@ -15,6 +15,22 @@
       "kind": "blog",
       "id": "risfy1977",
       "media": "실명 블로그"
+    },
+    {
+      "name": "죽본맘",
+      "kind": "cafe",
+      "id": "fncad",
+      "club_id": "25103732",
+      "menu_id": "512",
+      "media": "익명 카페"
+    },
+    {
+      "name": "뷰룸",
+      "kind": "cafe",
+      "id": "rapiesta",
+      "club_id": "24023575",
+      "menu_id": "660",
+      "media": "익명 카페"
     }
   ],
   "keywords": [
@@ -24,7 +40,11 @@
         "뷰룸",
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/497164",
+        "https://cafe.naver.com/rapiesta/194492"
+      ]
     },
     {
       "keyword": "경산수염제모",
@@ -32,14 +52,20 @@
         "죽본맘",
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194598"
+      ]
     },
     {
       "keyword": "수성구써마지",
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194513"
+      ]
     },
     {
       "keyword": "경산리쥬란",
@@ -56,7 +82,8 @@
       ],
       "published": true,
       "posts": [
-        "https://blog.naver.com/risfy1977/224482422255"
+        "https://blog.naver.com/risfy1977/224482422255",
+        "https://cafe.naver.com/rapiesta/194529"
       ]
     },
     {
@@ -78,7 +105,8 @@
       ],
       "published": true,
       "posts": [
-        "https://blog.naver.com/risfy1977/224483903086"
+        "https://blog.naver.com/risfy1977/224483903086",
+        "https://cafe.naver.com/rapiesta/194540"
       ]
     },
     {
@@ -86,14 +114,20 @@
       "sections": [
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/496966"
+      ]
     },
     {
       "keyword": "대구젠틀맥스",
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194547"
+      ]
     },
     {
       "keyword": "경산필러",
@@ -107,14 +141,20 @@
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194574"
+      ]
     },
     {
       "keyword": "경산피코토닝",
       "sections": [
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/496865"
+      ]
     },
     {
       "keyword": "경산스킨보톡스",
@@ -124,7 +164,8 @@
       ],
       "published": true,
       "posts": [
-        "https://blog.naver.com/risfy1977/224490331222"
+        "https://blog.naver.com/risfy1977/224490331222",
+        "https://cafe.naver.com/rapiesta/194579"
       ]
     },
     {
@@ -132,7 +173,10 @@
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194588"
+      ]
     },
     {
       "keyword": "경산여드름",
@@ -146,14 +190,20 @@
       "sections": [
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/496557"
+      ]
     },
     {
       "keyword": "영남대피부과",
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194607"
+      ]
     },
     {
       "keyword": "시지보톡스",
@@ -167,7 +217,10 @@
       "sections": [
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/497289"
+      ]
     },
     {
       "keyword": "경산문신제거",
@@ -177,7 +230,8 @@
       ],
       "published": true,
       "posts": [
-        "https://blog.naver.com/risfy1977/224500100459"
+        "https://blog.naver.com/risfy1977/224500100459",
+        "https://cafe.naver.com/rapiesta/194646"
       ]
     },
     {
@@ -185,56 +239,80 @@
       "sections": [
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/497457"
+      ]
     },
     {
       "keyword": "대구스킨부스터",
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194664"
+      ]
     },
     {
       "keyword": "대구동구보톡스",
       "sections": [
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/497606"
+      ]
     },
     {
       "keyword": "대구입술필러잘하는곳",
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194683"
+      ]
     },
     {
       "keyword": "신매브라질리언레이저제모",
       "sections": [
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/496262"
+      ]
     },
     {
       "keyword": "사월역 피부과",
       "sections": [
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/497747"
+      ]
     },
     {
       "keyword": "대구여드름흉터피부과",
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194691"
+      ]
     },
     {
       "keyword": "대구슈링크잘하는병원",
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194711"
+      ]
     },
     {
       "keyword": "대구레디어스 추천",
@@ -244,7 +322,8 @@
       ],
       "published": true,
       "posts": [
-        "https://blog.naver.com/risfy1977/224507720997"
+        "https://blog.naver.com/risfy1977/224507720997",
+        "https://cafe.naver.com/fncad/498012"
       ]
     },
     {
@@ -252,42 +331,60 @@
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194721"
+      ]
     },
     {
       "keyword": "대구동구레이저제모",
       "sections": [
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/498171"
+      ]
     },
     {
       "keyword": "경산흑자",
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194726"
+      ]
     },
     {
       "keyword": "대구리투오잘하는곳",
       "sections": [
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/498337"
+      ]
     },
     {
       "keyword": "신매역 피부과",
       "sections": [
         "죽본맘"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/498386"
+      ]
     },
     {
       "keyword": "대구제모피부과",
       "sections": [
         "뷰룸"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194730"
+      ]
     },
     {
       "keyword": "대구레이저토닝",
