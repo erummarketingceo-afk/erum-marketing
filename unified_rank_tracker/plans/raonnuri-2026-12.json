@@ -1,0 +1,205 @@
+{
+  "client": "raonnuri",
+  "cycle": "2026-12",
+  "source": {
+    "page_id": "4232ca3f-154a-80cf-8486-d832a5af93ec",
+    "page_title": "라온누리치과 키워드 기획안",
+    "toggle": "12월 키워드 기획안(내부용)",
+    "url": "https://www.notion.so/4232ca3f154a80cf8486d832a5af93ec",
+    "fetched_at": "2026-12-11",
+    "note": "익명 칼럼 노출 카페 25개 키워드(취소선=발행 완료). 익명블 10건은 브랜딩 칼럼과 치료사례 주제라 검색 키워드가 아니어서 뺐다. 카페 글은 죽본맘 567번 게시판(글쓴이 익명의 치과의사). 발행 기간 11/27~12/31이라 회차 시작(12/05) 전 글도 post_lookback_days로 포함."
+  },
+  "channels": [
+    {
+      "name": "익명블",
+      "kind": "blog",
+      "id": "saqina654",
+      "media": "익명 블로그"
+    },
+    {
+      "name": "노출 카페",
+      "kind": "cafe",
+      "id": "fncad",
+      "club_id": "25103732",
+      "menu_id": "567",
+      "media": "익명 카페"
+    }
+  ],
+  "keywords": [
+    {
+      "keyword": "오산치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "병점치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "오산임플란트",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "병점역치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "오산역임플란트",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": true
+    },
+    {
+      "keyword": "오산세교치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "오산치과추천",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "세마역치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "오산대역치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "오산역치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "병점임플란트",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "병점동치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "궐동치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "오산시치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "오산 원동치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "오산 대원동치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서동탄역치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "진안동치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "병점치과병원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "동탄역임플란트",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "병점치과추천",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "오산치과병원",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "2동탄치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "동탄2치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "오산대치과",
+      "sections": [
+        "노출 카페"
+      ],
+      "published": false
+    }
+  ]
+}
