@@ -49,7 +49,7 @@ STD_TOP5_BG = {"red": 0.8, "green": 0.8745098, "blue": 0.7137255}      # 1~5위 
 STD_MISSING_BG = {"red": 0.89411765, "green": 0.89411765, "blue": 0.89411765}  # 미노출 회색
 STD_HEADER_BG = HEADER_BG
 STD_LAST_ROW = 1000
-STD_WIDTHS = ((0, 150), (1, 150), (2, 210))
+STD_WIDTHS = ((0, 200), (1, 150), (2, 210))
 STD_DATE_WIDTH = 52
 
 
@@ -165,10 +165,10 @@ def format_requests(sheet_gid: int, positions: dict, width: int) -> list:
                        "gridProperties": {"frozenRowCount": header_row, "frozenColumnCount": 3}},
         "fields": "gridProperties.frozenRowCount,gridProperties.frozenColumnCount"}})
 
-    for col, pixels in (("A", 150), ("B", 150), ("C", 210)):
+    for column, pixels in STD_WIDTHS:
         requests.append({"updateDimensionProperties": {
             "range": {"sheetId": sheet_gid, "dimension": "COLUMNS",
-                      "startIndex": ord(col) - 65, "endIndex": ord(col) - 64},
+                      "startIndex": column, "endIndex": column + 1},
             "properties": {"pixelSize": pixels}, "fields": "pixelSize"}})
     requests.append({"updateDimensionProperties": {
         "range": {"sheetId": sheet_gid, "dimension": "COLUMNS",
