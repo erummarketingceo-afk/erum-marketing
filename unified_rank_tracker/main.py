@@ -57,7 +57,7 @@ from .layout import normalize_cycle_tab
 from .master import MASTER_SHEET_ID, MASTER_TAB, channels_from_declared, read_channels
 from .media import (apply_cafe_contract, is_mixed, media_label, normalize_class,
                     parse_target, same_media)
-from .plan import build_plan_rows, load_plan, plan_pool, plan_post_key
+from .plan import build_plan_rows, finding_publish_date, load_plan, plan_pool, plan_post_key
 from .speakers import ANON, REAL, found_speaker, speaker_class, speaker_phrases
 from .sheets import (
     SheetClient,
@@ -386,7 +386,7 @@ def add_new_posts(posts, dates, channel_info, effective, args, extra_known=(),
     return found
 
 
-def error_value(rows, indexes, day) -> tuple:
+def error_value(rows, indexes, day, *, keep_existing=True) -> tuple:
     """차단·읽기 실패한 키워드 묶음에 `오류`를 적는다.
 
     오늘 칸에 이미 값(순위·미노출)이 있으면 지우지 않고 그대로 둔다. 나중에 다시 돌렸을 때
@@ -397,7 +397,7 @@ def error_value(rows, indexes, day) -> tuple:
     marked = kept = 0
     for idx in indexes:
         current = str(rows[idx].ranks.get(day) or "")
-        if current and current != "오류":
+        if keep_existing and current and current != "오류":
             kept += 1
             continue
         rows[idx].ranks[day] = "오류"
@@ -425,6 +425,84 @@ def write_table(sheets: SheetClient, sheet_id: str, tab_title: str, dates: list,
         sheets.clear_cache()
         fresh = find_tab(sheets.metadata(sheet_id), tab_title) or tab
         write_rows(sheets, sheet_id, fresh["sheet_id"], dates, rows, **kwargs)
+
+
+def record_plan_results(plan, keyword, rows, indexes, findings, effective, speakers, day, summary):
+    """검색 카드에서 실제 확인한 글 번호에만 순위를 쓰고 누락된 우리 글을 붙인다."""
+    def key_of(target):
+        return (plan_post_key(target, plan.channels) or target.key) if target and target.post else None
+
+    best = {}
+    for finding in findings.values():
+        key = key_of(finding.target)
+        if key and (key not in best or finding.rank < best[key].rank):
+            best[key] = finding
+
+    existing = set()
+    for idx in indexes:
+        row = rows[idx]
+        key = key_of(row.target)
+        finding = best.get(key)
+        if key:
+            existing.add(key)
+        if finding is None:
+            row.ranks[day] = "미노출"
+            continue
+        row.ranks[day] = rank_label(finding.rank)
+        row.media = row_media(row.target, effective, speakers, finding.text, row.media) or row.media
+        if row.channel is None or row.date is None:
+            verified_date = (finding.post.date if finding.post else None) or finding_publish_date(
+                row.target, plan.channels)
+            if verified_date:
+                row.date = verified_date
+            else:
+                LOG.warning("[기획안 검증] 기존 글의 원문 발행일 재확인 실패: %s", row.url)
+        LOG.info("[기획안 검증] 검색어=%s / %s / %s / %s",
+                 keyword, row.ranks[day], row.url, "발행 타겟" if row.channel else "교차 노출")
+        summary["ranked"] += 1
+
+    added = 0
+    for key, finding in best.items():
+        if key in existing:
+            continue
+        post = finding.post
+        target = post.target if post else finding.target
+        when = (post.date if post else None) or finding_publish_date(target, plan.channels)
+        if when is None:
+            LOG.warning("[기획안 검증] 검색어=%s / %s위 / %s 발행일 미확인: 새 행 보류",
+                        keyword, finding.rank, target.url)
+            continue
+        media = row_media(target, effective, speakers, finding.text, post.media if post else "")
+        if not media:
+            media = media_label(target, effective)
+        row = Row(keyword, when, media, target.url, {day: rank_label(finding.rank)},
+                  target=target, detected=True)
+        insert_after_group(rows, keyword, row)
+        added += 1
+        summary["added"] += 1
+        summary["ranked"] += 1
+        LOG.info("[기획안 검증] 검색어=%s / %s / %s / 교차 노출 새 행",
+                 keyword, row.ranks[day], row.url)
+    return added
+
+
+def finish_plan_rows(plan, rows, checked, day, *, full_run):
+    """재검색에서 잡히지 않은 잘못 묶인 당일 행만 정리하고 다른 날의 기록은 보존한다."""
+    order = {norm_keyword(entry["keyword"]): index for index, entry in enumerate(plan.keywords)}
+    kept = []
+    for row in rows:
+        key = norm_keyword(row.keyword)
+        historical = any(d != day and re.fullmatch(r"\d+\s*위", str(value).strip())
+                         for d, value in row.ranks.items())
+        if full_run and key not in order:
+            row.ranks.pop(day, None)
+            if not historical:
+                continue
+        if key in checked and row.ranks.get(day) == "미노출" and row.channel is None and not historical:
+            LOG.info("[기획안 정리] 검색어=%s / 현재 미노출, 발행 타겟 아님 / %s", row.keyword, row.url)
+            continue
+        kept.append(row)
+    return sorted(kept, key=lambda row: order.get(norm_keyword(row.keyword), len(order)))
 
 
 def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args) -> dict:
@@ -611,7 +689,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         except Exception as exc:  # noqa: BLE001 - 이력이 없어도 트래커는 돌아야 한다
             LOG.warning("[%s] 수집 이력을 남기지 못했습니다: %s", name, exc)
 
-    if not rows:
+    if not rows and plan is None:
         LOG.info("[%s] 이번 회차에 옮길 글이 없습니다. 시트만 정리하고 끝냅니다.", name)
         write_table(sheets, sheet_id, tab_title_actual, dates, [], **write_common)
         return summary
@@ -635,9 +713,15 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
 
     # 검색 결과 판별에 쓸 글 풀: 이번 회차 밖의 글도 포함한다(기획안 모드는 채널 글 목록).
     group_keys = OrderedDict()
-    for row in rows:
-        if plan is None or row.channel is not None:
+    if plan is not None:
+        # 발행 타겟 행이 없는 기획안 검색어도 실제 교차 노출을 확인한다.
+        for entry in plan.keywords:
+            keyword = entry["keyword"]
+            group_keys.setdefault(norm_keyword(keyword), keyword)
+    else:
+        for row in rows:
             group_keys.setdefault(norm_keyword(row.keyword), row.keyword)
+    checked_plan = set()
     group_items = list(group_keys.items())
     if args.limit:
         group_items = group_items[: args.limit]
@@ -648,7 +732,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         for norm, keyword in group_items:
             cells = [str(row.ranks.get(day) or "") for row in rows
                      if norm_keyword(row.keyword) == norm]
-            if any(cell in ("", "오류") for cell in cells):
+            if (plan is not None and not cells) or any(cell in ("", "오류") for cell in cells):
                 wanted.append((norm, keyword))
         LOG.info("[%s] 오류·빈칸 키워드 %d개만 다시 조회합니다(전체 %d개).",
                  name, len(wanted), len(group_items))
@@ -662,8 +746,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
 
     blocked_streak = 0
     for order, (norm, keyword) in enumerate(group_items):
-        indexes = [idx for idx, row in enumerate(rows) if norm_keyword(row.keyword) == norm
-                   and (plan is None or row.channel is not None)]
+        indexes = [idx for idx, row in enumerate(rows) if norm_keyword(row.keyword) == norm]
         ours = {}
         for idx in indexes:
             target = rows[idx].target
@@ -673,9 +756,18 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             rows[idx].ranks.setdefault(day, "")
         started = time.monotonic()
         try:
-            entries = fetch_entries(keyword)
+            entries = fetch_entries(keyword, strict=True) if plan is not None else fetch_entries(keyword)
+            match_pool = pool
+            if plan is not None:
+                # 기존 링크가 있어도 아래 실제 카드에 등장한 경우에만 순위를 인정한다.
+                match_pool = dict(pool)
+                for idx in indexes:
+                    row = rows[idx]
+                    if plan_post_key(row.target, plan.channels):
+                        # 시트의 월/일은 연도가 잘릴 수 있으므로 기존 링크만 신뢰한다.
+                        match_pool.setdefault(row.target.key, Post(None, row.keyword, row.target, row.media, 0))
             findings = detect_findings(
-                entries, pool, channel_info["blog_ids"], channel_info["cafe_ids"],
+                entries, match_pool, channel_info["blog_ids"], channel_info["cafe_ids"],
                 channel_info["brands"],
                 shared_blog_ids=channel_info["shared_blog_ids"],
                 shared_cafe_ids=channel_info["shared_cafe_ids"],
@@ -687,24 +779,9 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             speakers = channel_info.get("speakers") or {}
             added_here = 0
             if plan is not None:
-                # 다른 글/게시판이 노출돼도 기존 링크와 발행일에 섞지 않는다.
-                best = {}
-                for finding in findings.values():
-                    key = plan_post_key(finding.target, plan.channels)
-                    if key and (key not in best or finding.rank < best[key].rank):
-                        best[key] = finding
-                for idx in indexes:
-                    row = rows[idx]
-                    key = plan_post_key(row.target, plan.channels)
-                    finding = best.get(key)
-                    if finding is None:
-                        row.ranks[day] = "미노출"
-                        summary["미노출"] += 1
-                        continue
-                    row.ranks[day] = rank_label(finding.rank)
-                    row.media = row_media(row.target, effective, speakers,
-                                          finding.text, row.media) or row.media
-                    summary["ranked"] += 1
+                added_here = record_plan_results(plan, keyword, rows, indexes, findings,
+                                                 effective, speakers, day, summary)
+                checked_plan.add(norm)
             else:
                 for idx in indexes:
                     target = rows[idx].target
@@ -762,19 +839,17 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         except BlockedError as exc:
             blocked_streak += 1
             LOG.error("[%s][%d/%d] %s 차단/재시도 실패: %s", name, order + 1, len(group_items), keyword, exc)
-            marked, kept = error_value(rows, indexes, day)
+            marked, kept = error_value(rows, indexes, day, keep_existing=plan is None)
             summary["오류"] += marked
             summary["kept"] += kept
             summary["errors"].append(f"{keyword}: 차단")
             if blocked_streak >= MAX_CONSECUTIVE_BLOCKS:
                 LOG.error("[%s] 연속 %d회 차단으로 남은 키워드는 조회하지 않고 '오류'로 적습니다.",
                           name, blocked_streak)
-                for _, rest_keyword in group_items[order + 1:]:
-                    rest_norm = norm_keyword(rest_keyword)
+                for rest_norm, _ in group_items[order + 1:]:
                     rest_indexes = [idx for idx, row in enumerate(rows)
-                                    if norm_keyword(row.keyword) == rest_norm
-                                    and (plan is None or row.channel is not None)]
-                    marked, kept = error_value(rows, rest_indexes, day)
+                                    if norm_keyword(row.keyword) == rest_norm]
+                    marked, kept = error_value(rows, rest_indexes, day, keep_existing=plan is None)
                     summary["오류"] += marked
                     summary["kept"] += kept
                 summary["errors"].append(f"연속 차단으로 중단(남은 {len(group_items) - order - 1}건 오류)")
@@ -782,7 +857,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         except Exception as exc:  # noqa: BLE001 - 키워드 단위로 남기고 계속
             blocked_streak = 0
             LOG.warning("[%s][%d/%d] %s 읽기 실패: %s", name, order + 1, len(group_items), keyword, exc)
-            marked, kept = error_value(rows, indexes, day)
+            marked, kept = error_value(rows, indexes, day, keep_existing=plan is None)
             summary["오류"] += marked
             summary["kept"] += kept
             summary["errors"].append(f"{keyword}: {exc}")
@@ -790,6 +865,11 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         if order + 1 < len(group_items):
             wait = max(0.0, random.uniform(args.delay_min, args.delay_max) - elapsed)
             time.sleep(wait)
+
+    if plan is not None:
+        rows = finish_plan_rows(plan, rows, checked_plan, day,
+                                full_run=not args.limit and not getattr(args, "only_errors", False))
+        summary["미노출"] = sum(row.ranks.get(day) == "미노출" for row in rows)
 
     # 새로 붙은 행까지 반영한 최종 행 수를 남긴다(텔레그램 요약이 실제보다 적게 적히던 문제).
     summary["rows"] = len(rows)
