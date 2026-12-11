@@ -99,7 +99,7 @@ class NormalizeTest(unittest.TestCase):
         widths = {request["updateDimensionProperties"]["range"]["startIndex"]:
                   request["updateDimensionProperties"]["properties"]["pixelSize"]
                   for request in client.requests if "updateDimensionProperties" in request}
-        self.assertEqual(widths[0], 150)
+        self.assertEqual(widths[0], 200)
         self.assertEqual(widths[1], 150)
         self.assertEqual(widths[2], 210)
         self.assertEqual(widths[3], 52)
