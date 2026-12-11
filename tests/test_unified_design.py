@@ -104,6 +104,14 @@ class NormalizeTest(unittest.TestCase):
         self.assertEqual(widths[2], 210)
         self.assertEqual(widths[3], 52)
 
+    def test_established_tab_keeps_keyword_borders_during_collection(self):
+        modern = [list(STANDARD_HEADER) + ["12/05", "12/06"], OLD_TAB[2]]
+        client = FakeClient(modern)
+        normalize_cycle_tab(client, "s", "12~1월", date(2026, 12, 10), DATES)
+        for request in client.requests:
+            if "repeatCell" in request:
+                self.assertNotIn("borders", request["repeatCell"]["fields"])
+
     def test_dry_run_writes_nothing(self):
         client = FakeClient(OLD_TAB)
         summary = normalize_cycle_tab(client, "s", "12~1월", date(2026, 12, 10), DATES, dry_run=True)
@@ -113,3 +121,4 @@ class NormalizeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

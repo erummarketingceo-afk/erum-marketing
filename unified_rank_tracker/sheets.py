@@ -598,7 +598,8 @@ def read_existing_rows(client: SheetClient, sheet_id: str, tab_title: str, today
 
 
 GRID_BORDER = {"style": "SOLID", "color": {"red": 0.80, "green": 0.82, "blue": 0.85}}
-OUTER_BORDER = {"style": "SOLID", "color": {"red": 0.0, "green": 0.0, "blue": 0.0}}
+OUTER_BORDER = {"style": "SOLID_MEDIUM",
+                "colorStyle": {"rgbColor": {"red": 0.0, "green": 0.0, "blue": 0.0}}}
 
 
 def keyword_group_ranges(rows, start_row: int = 1) -> list:
@@ -654,13 +655,18 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
         return
     width = max(3 + len(dates), last_col or 0)
     values = []
+    reference_date = dates[0] if dates else None
     for row in rows:
+        published = date_label(row.date) if row.date else ""
+        # 오래된 글의 발행 연도가 다음 실행에서 달라지지 않도록 보존한다.
+        if row.date and parse_date(published, reference_date) != row.date:
+            published = row.date.isoformat()
         media_cell = {"userEnteredValue": {"stringValue": row.media}}
         if row.url:
             media_cell["textFormatRuns"] = [{"startIndex": 0, "format": {"link": {"uri": row.url}}}]
         cells = [
             {"userEnteredValue": {"stringValue": row.keyword}},
-            {"userEnteredValue": {"stringValue": date_label(row.date) if row.date else ""}},
+            {"userEnteredValue": {"stringValue": published}},
             media_cell,
         ]
         for day in dates:
@@ -724,26 +730,13 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
         }
     }
     merges = []
-    idx = 0
-    while idx < len(rows):
-        kw = rows[idx].keyword
-        end = idx + 1
-        while end < len(rows) and rows[end].keyword == kw:
-            end += 1
-        if kw and end - idx >= 2:
-            merges.append({
-                "mergeCells": {
-                    "range": {
-                        "sheetId": tab_gid,
-                        "startRowIndex": start_row - 1 + idx,
-                        "endRowIndex": start_row - 1 + end,
-                        "startColumnIndex": 0,
-                        "endColumnIndex": 1,
-                    },
-                    "mergeType": "MERGE_ALL",
-                }
-            })
-        idx = end
+    for first, last in keyword_group_ranges(rows, start_row):
+        if first == last:
+            continue
+        merges.append({"mergeCells": {
+            "range": {"sheetId": tab_gid, "startRowIndex": first - 1,
+                      "endRowIndex": last, "startColumnIndex": 0, "endColumnIndex": 1},
+            "mergeType": "MERGE_ALL"}})
 
     client.batch_update(sheet_id, requests + [center] + merges
                         + border_requests(tab_gid, rows, start_row, width, total_rows))
@@ -788,3 +781,4 @@ def media_validation_request(tab_gid: int, last_row: int = 1000) -> dict:
             },
         }
     }
+

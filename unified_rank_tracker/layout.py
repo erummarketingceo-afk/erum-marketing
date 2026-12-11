@@ -208,7 +208,7 @@ def normalize_cycle_tab(client: SheetClient, sheet_id: str, tab_title: str, toda
     조건부 서식(파란 배경), 셀 색이 그대로 남아 온결치과와 달라진다. 그래서
     1) 표 머리글 위의 옛 줄을 지워 머리글을 1행으로 올리고
     2) 옛 조건부 서식을 모두 지운 뒤
-    3) 흰 데이터 배경 + 연한 회색 격자로 되돌리고
+    3) 데이터 배경을 흰색으로 되돌리고 옛 탭만 연한 회색 격자로 초기화하고
     4) 머리글(핵심 키워드 / 발행일 / 매체·링크 + 날짜)을 다시 쓰고
     5) 1~5위 초록 / 미노출 회색을 표 첫 데이터 행부터 다시 건다.
 
@@ -224,6 +224,7 @@ def normalize_cycle_tab(client: SheetClient, sheet_id: str, tab_title: str, toda
     if table is None:
         raise RuntimeError(f"'{tab_title}' 탭에서 순위 표 머리글을 찾지 못했습니다.")
     header_row = table["header_row"]
+    legacy_layout = header_row != 1 or values[0][:3] != list(STANDARD_HEADER)
     width = max(3 + len(dates), table["last_col"], 4)
     summary = {"tab": tab_title, "old_header_row": header_row, "deleted_rows": 0,
                "rules_deleted": int(tab.get("conditional_rules") or 0), "applied": False}
@@ -237,18 +238,18 @@ def normalize_cycle_tab(client: SheetClient, sheet_id: str, tab_title: str, toda
     for _ in range(int(tab.get("conditional_rules") or 0)):
         requests.append({"deleteConditionalFormatRule": {"sheetId": gid, "index": 0}})
 
-    # 옛 셀 배경·테두리를 모두 걷어내고 흰 바탕 + 연한 회색 격자로 만든다.
+    # 수집이 오래 걸리거나 중단되어도 기존 키워드 박스가 지워지지 않게 한다.
+    data_format = {"backgroundColor": WHITE, "horizontalAlignment": "CENTER",
+                   "verticalAlignment": "MIDDLE", "textFormat": {"bold": False}}
+    data_fields = "backgroundColor,horizontalAlignment,verticalAlignment,textFormat.bold"
+    if legacy_layout:
+        data_format["borders"] = {"top": GRID, "bottom": GRID, "left": GRID, "right": GRID}
+        data_fields += ",borders"
     requests.append({"repeatCell": {
-        "range": {"sheetId": gid, "startRowIndex": 0, "endRowIndex": STD_LAST_ROW,
+        "range": {"sheetId": gid, "startRowIndex": 1, "endRowIndex": STD_LAST_ROW,
                   "startColumnIndex": 0, "endColumnIndex": width},
-        "cell": {"userEnteredFormat": {
-            "backgroundColor": WHITE,
-            "horizontalAlignment": "CENTER",
-            "verticalAlignment": "MIDDLE",
-            "textFormat": {"bold": False},
-            "borders": {"top": GRID, "bottom": GRID, "left": GRID, "right": GRID}}},
-        "fields": "userEnteredFormat(backgroundColor,horizontalAlignment,verticalAlignment,"
-                  "textFormat.bold,borders)"}})
+        "cell": {"userEnteredFormat": data_format},
+        "fields": f"userEnteredFormat({data_fields})"}})
 
     aligned = bool(table["dates"]) and table["dates"][0][1] == dates[0]
     header_cells = [{"userEnteredValue": {"stringValue": label}} for label in STANDARD_HEADER]
@@ -267,14 +268,14 @@ def normalize_cycle_tab(client: SheetClient, sheet_id: str, tab_title: str, toda
         LOG.warning("'%s' 탭 날짜 머리글이 %s 부터가 아니라 %s 부터라 날짜 칸은 그대로 둡니다.",
                     tab_title, date_label(dates[0]),
                     date_label(table["dates"][0][1]) if table["dates"] else "-")
+    header_format = {"backgroundColor": STD_HEADER_BG, "horizontalAlignment": "CENTER",
+                     "verticalAlignment": "MIDDLE", "textFormat": {"bold": True}}
+    if legacy_layout:
+        header_format["borders"] = {"top": GRID, "bottom": GRID, "left": GRID, "right": GRID}
     requests.append({"repeatCell": {
         "range": _grid_range(gid, header_row, header_row, 0, width),
-        "cell": {"userEnteredFormat": {
-            "backgroundColor": STD_HEADER_BG, "horizontalAlignment": "CENTER",
-            "verticalAlignment": "MIDDLE", "textFormat": {"bold": True},
-            "borders": {"top": GRID, "bottom": GRID, "left": GRID, "right": GRID}}},
-        "fields": "userEnteredFormat(backgroundColor,horizontalAlignment,verticalAlignment,"
-                  "textFormat.bold,borders)"}})
+        "cell": {"userEnteredFormat": header_format},
+        "fields": f"userEnteredFormat({data_fields})"}})
 
     requests.append({"updateSheetProperties": {
         "properties": {"sheetId": gid,
@@ -428,3 +429,4 @@ if __name__ == "__main__":
     import sys
 
     sys.exit(main())
+
