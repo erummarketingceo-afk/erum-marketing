@@ -15,7 +15,7 @@ on:
       clients:
         description: '재시도할 업체 키(쉼표로 여러 개, 예: riche,ibian)'
         required: false
-        default: 'riche,raonnuri'
+        default: 'riche,raonnuri,ongyeol'
 
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
         id: day
         shell: bash
         env:
-          CLIENTS: ${{ inputs.clients || vars.RANK_RETRY_CLIENTS || 'riche,raonnuri' }}
+          CLIENTS: ${{ inputs.clients || vars.RANK_RETRY_CLIENTS || 'riche,raonnuri,ongyeol' }}
         run: |
           echo "day=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_OUTPUT"
           echo "clients=${CLIENTS// /}" >> "$GITHUB_OUTPUT"
