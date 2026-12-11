@@ -1,0 +1,43 @@
+name: 대용량 녹음 압축
+
+# 64MB가 넘는 통화/음성 녹음은 로컬 요약 파이프라인이 내려받지 못한다(64MiB 런타임 한도).
+# 이 워크플로가 대신 내려받아 16kHz 모노 mp3(50MB 이하)로 압축해 같은 드라이브 폴더에
+# `{원본이름}__compact.mp3` 로 올리면, 로컬 5분 주기 감시가 그 파일을 전사/요약해 노션에 등록한다.
+
+on:
+  # 30분마다 폴더를 훑어 새 대용량 파일을 찾는다(로컬 쪽에서 즉시 트리거도 한다).
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'scan(폴더 점검) 또는 file(파일 하나) 또는 probe(권한 점검)'
+        default: 'scan'
+      file_id:
+        description: 'file 모드에서 처리할 파일 ID(비우면 scan)'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: call-summary-large
+  cancel-in-progress: false
+
+jobs:
+  compact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      MODE: ${{ inputs.mode }}
+      TARGET_ID: ${{ inputs.file_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 의존성 설치
+        run: python -m pip install --quiet -r call_summary_large/requirements.txt
+      - name: 압축 실행
+        run: python -u -m call_summary_large.main
