@@ -214,11 +214,25 @@ class BuildPlanRowsTest(unittest.TestCase):
             for _ in range(2):
                 self.assertEqual(discover.cached_blog_post_date("daptimex12", "224502825447"),
                                  date(2026, 12, 4))
-        get.assert_called_once_with("https://m.blog.naver.com/daptimex12/224502825447", waits=())
+        get.assert_called_once_with(
+            "https://blog.naver.com/PostView.naver?blogId=daptimex12&logNo=224502825447", waits=())
         self.assertIsNone(discover.post_page_date("<p>2026. 12. 11.</p>"))
         self.assertEqual(discover.post_page_date(
             '<meta property="article:published_time" content="2026-12-03T19:00:00Z">'),
             date(2026, 12, 4))
+
+    def test_backfills_date_from_mobile_if_desktop_is_unavailable(self):
+        from unified_rank_tracker import discover
+
+        discover.clear_cache()
+        self.addCleanup(discover.clear_cache)
+        page = '<span class="se_publishDate">2025. 7. 6. 20:44</span>'
+        with mock.patch.object(discover, "cached_blog_entries", return_value=[]), \
+                mock.patch.object(discover, "_get", side_effect=[RuntimeError("blocked"), page]) as get:
+            self.assertEqual(discover.cached_blog_post_date("ekdowna735", "223923969458"),
+                             date(2025, 7, 6))
+        self.assertEqual(get.call_args_list[-1],
+                         mock.call("https://m.blog.naver.com/ekdowna735/223923969458", waits=()))
 
     def test_rejects_alias_collision(self):
         payload = dict(PLAN, keywords=[{"keyword": "분당여드름", "aliases": ["수내 여드름"]},
@@ -384,3 +398,4 @@ class CafeTitleKeywordTest(unittest.TestCase):
         self.assertTrue(is_business_title("분당여드름관리, 이 3가지만 기억하세요.", keywords))
         self.assertTrue(is_business_title("분당여드름, 압출 전 꼭 물어봐야 하는 2가지", keywords))
         self.assertFalse(is_business_title("혼자서도 고깃집 잘 가시나요?", keywords))
+
