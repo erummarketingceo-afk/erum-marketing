@@ -528,7 +528,10 @@ def record_plan_results(plan, keyword, rows, indexes, findings, effective, speak
 
 
 def finish_plan_rows(plan, rows, checked, day, *, full_run, keep_current_ranks=False):
-    """직접 발행, 확인된 교차 노출 또는 과거 순위 기록이 있는 행만 남긴다."""
+    """기획안 키워드의 직접 발행, 확인된 교차 노출 또는 과거 순위 기록이 있는 행만 남긴다.
+
+    기획안에 없는 검색어는 지난 순위 기록이 있어도 정리한다(2026-12-11 지시: 기획안 키워드만 추적).
+    """
     order = {norm_keyword(entry["keyword"]): index for index, entry in enumerate(plan.keywords)}
     kept = []
     for row in rows:
@@ -536,9 +539,8 @@ def finish_plan_rows(plan, rows, checked, day, *, full_run, keep_current_ranks=F
         historical = any(d != day and re.fullmatch(r"\d+\s*위", str(value).strip())
                          for d, value in row.ranks.items())
         if full_run and key not in order:
-            row.ranks.pop(day, None)
-            if not historical:
-                continue
+            LOG.info("[기획안 정리] 기획안에 없는 검색어=%s / %s", row.keyword, row.url)
+            continue
         confirmed = (key in checked or keep_current_ranks) and re.fullmatch(
             r"\d+\s*위", str(row.ranks.get(day, "")).strip())
         if ((full_run or key in checked) and row.channel is None and not historical and not confirmed
@@ -683,7 +685,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         # 순위와 무관하게 실제 발행이 확인된 키워드와 매체만 먼저 구성한다.
         pool = plan_pool(plan, dates, channel_info, effective, client, lookback_days=lookback)
         rows = build_plan_rows(plan, existing, effective, posts=pool, title_lookup=title_reader,
-                               cycle_start=dates[0] - timedelta(days=lookback))
+                               cycle_start=dates[0] - timedelta(days=lookback),
+                               refresh_blog_dates=True)
     else:
         archive_values = read_archive_values(sheets, sheet_id)
         archive_posts = read_archive_posts(archive_values, day, config=effective)
