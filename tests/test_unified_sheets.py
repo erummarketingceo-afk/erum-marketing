@@ -177,16 +177,32 @@ class WriteRowsTest(unittest.TestCase):
         rows = [Row("망포치과", date(2026, 12, 1), "카페 / fncad", "", {}),
                 Row("망포치과", date(2026, 12, 2), "카페 / fncad", "", {}),
                 Row("수원치과", date(2026, 12, 3), "카페 / fncad", "", {})]
-        write_rows(fake, "s", 11, [date(2026, 12, 1)], rows, blank_rows=4, start_row=10)
+        write_rows(fake, "s", 11, [date(2026, 12, 1)], rows, blank_rows=4, start_row=10,
+                   last_col=34)
+        merges = [r for r in fake.requests if "mergeCells" in r]
+        self.assertEqual(len(merges), 1)
+        self.assertLess(fake.requests.index(merges[0]),
+                        next(i for i, r in enumerate(fake.requests) if "updateBorders" in r))
         borders = [r["updateBorders"] for r in fake.requests if "updateBorders" in r]
         self.assertEqual([(item["range"]["startRowIndex"], item["range"]["endRowIndex"])
                           for item in borders], [(9, 11), (11, 12)])
         for item in borders:
-            self.assertEqual(item["top"]["style"], "SOLID")
-            self.assertEqual(item["top"]["color"], {"red": 0.0, "green": 0.0, "blue": 0.0})
-            self.assertEqual(item["right"]["color"], {"red": 0.0, "green": 0.0, "blue": 0.0})
+            self.assertNotIn("innerHorizontal", item)
+            self.assertNotIn("innerVertical", item)
+            for edge in ("top", "bottom", "left", "right"):
+                self.assertEqual(item[edge]["style"], "SOLID_MEDIUM")
+                self.assertEqual(item[edge]["colorStyle"]["rgbColor"],
+                                 {"red": 0.0, "green": 0.0, "blue": 0.0})
             self.assertEqual(item["range"]["startColumnIndex"], 0)
-            self.assertEqual(item["range"]["endColumnIndex"], 4)
+            self.assertEqual(item["range"]["endColumnIndex"], 34)
+
+    def test_old_post_keeps_its_publish_year(self):
+        fake = FakeSheets()
+        rows = [Row("수내여드름한의원", date(2025, 7, 6), "블로그", "", {})]
+        write_rows(fake, "s", 11, [date(2026, 12, 1)], rows)
+        cells = next(r["updateCells"] for r in fake.requests if "updateCells" in r)
+        self.assertEqual(cells["rows"][0]["values"][1]["userEnteredValue"],
+                         {"stringValue": "2025-07-06"})
 
 
 class KeywordBorderTest(unittest.TestCase):
@@ -223,3 +239,4 @@ class ArchiveTabTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
