@@ -37,6 +37,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import Path
 
 from .archive import Post, Row, norm_keyword
@@ -254,8 +255,54 @@ def plan_pool(plan: KeywordPlan, dates, channel_info: dict, config: dict, client
                     and target.owner == channel.channel_id.lower()):
                 pool[("cafe", channel.club_id.lower(), target.post)] = post
     apply_plan_posts(plan, pool)
+    add_title_keywords(plan, pool, lexicon=lexicon)
     LOG.info("[기획안] 채널 글 %d건(게시판 %d개)을 미리 확인했습니다.", len(posts), len(boards))
     return pool
+
+
+def title_keyword(title, lexicon=()) -> str:
+    """기획안 검색어로 시작하지 않는 우리 블로그 글의 제목 검색어(쉼표, 물음표, ' - ' 앞)."""
+    from .discover import derive_keyword
+
+    keyword = derive_keyword(str(title or ""), [], lexicon)
+    keyword = re.split(r"\s+[-–]\s+", keyword)[0].strip()
+    return keyword if len(norm_keyword(keyword)) >= 2 else ""
+
+
+def add_title_keywords(plan: KeywordPlan, pool: dict, lexicon=(), title_lookup=None) -> list:
+    """기획안 블로그 채널에 올라간 이번 회차 글은 기획안 검색어와 맞지 않아도 빠뜨리지 않는다.
+
+    브랜딩 칼럼, 치료사례처럼 기획안에 주제만 적힌 글은 제목 검색어로 키워드를 만들어
+    기획안 뒤에 붙인다(2026-12-11 지시: 우리 블로그에 발행한 글은 모두 시트에 보여야 한다).
+    """
+    if title_lookup is None:
+        from .discover import cached_title as title_lookup
+    aliases = plan.aliases()
+    channels = {channel.key: channel for channel in plan.channels if channel.kind == "blog"}
+    added = []
+    for key, post in sorted(pool.items(), key=lambda item: (item[1].date or date.min, item[0])):
+        target = post.target
+        channel = channels.get((target.kind, target.owner))
+        if channel is None or aliases.get(norm_keyword(post.keyword)):
+            continue
+        keyword = title_keyword(title_lookup(target), lexicon)
+        if not keyword:
+            LOG.warning("[기획안] 제목 검색어를 정하지 못한 글: %s", target.url)
+            continue
+        if norm_keyword(keyword) not in aliases:
+            plan.keywords.append({"keyword": keyword, "sections": [channel.name],
+                                  "aliases": [], "published": True, "auto": True})
+            aliases[norm_keyword(keyword)] = keyword
+            added.append(keyword)
+        else:
+            entry = next(item for item in plan.keywords
+                         if item["keyword"] == aliases[norm_keyword(keyword)])
+            if channel.name not in entry["sections"]:
+                entry["sections"].append(channel.name)
+        pool[key] = replace(post, keyword=aliases[norm_keyword(keyword)])
+        LOG.info("[기획안] 기획안 밖 발행 글 → 제목 검색어 '%s': %s", aliases[norm_keyword(keyword)],
+                 target.url)
+    return added
 
 
 def apply_plan_posts(plan: KeywordPlan, pool: dict, date_lookup=None) -> None:

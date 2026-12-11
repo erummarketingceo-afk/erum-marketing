@@ -264,9 +264,14 @@ class PlanPoolTest(unittest.TestCase):
             return [Post(date(2026, 12, 8), "y", Target("cafe", "fncad", "499316", "u2"),
                          "익명 카페 / 죽본맘", 0)]
 
-        pool = plan_pool(plan, [date(2026, 12, 1)], channel_info, CONFIG, {"key": "riche"},
-                         discover=fake_discover, discover_cafe=fake_cafe)
+        from unittest import mock as _mock
+
+        with _mock.patch("unified_rank_tracker.discover.cached_title",
+                         return_value="리체안 이야기, 브랜딩 칼럼"):
+            pool = plan_pool(plan, [date(2026, 12, 1)], channel_info, CONFIG, {"key": "riche"},
+                             discover=fake_discover, discover_cafe=fake_cafe)
         self.assertIn(("blog", "ekdowna735", "11"), pool)
+        self.assertEqual(pool[("blog", "ekdowna735", "11")].keyword, "리체안 이야기")
         self.assertIn(("cafe", "fncad", "499316"), pool)
         self.assertIn(("cafe", "25103732", "499316"), pool)
 
@@ -746,12 +751,12 @@ class OngyeolPlanTest(unittest.TestCase):
 
         client = pick_clients(load_config(), "ongyeol")[0]
         plan = load_plan(client["keyword_plan"]["path"], client_key="ongyeol", cycle="2026-12")
-        self.assertEqual(len(plan.keywords), 37)
+        self.assertEqual(len(plan.keywords), 39)
         self.assertEqual({(c.channel_id, c.menu_id) for c in plan.channels if c.kind == "cafe"},
                          {("cjyeonsu", "963"), ("fncad", "569")})
         self.assertEqual(plan.aliases()[norm_keyword("내가 익명으로 글을 쓰는 이유")],
                          "익명으로 글을 쓰는 이유")
-        self.assertNotIn(norm_keyword("망포역임플란트"), plan.aliases())
+        self.assertEqual(plan.aliases()[norm_keyword("망포역임플란트")], "망포역임플란트")
 
     def test_unplanned_keywords_are_dropped_even_with_history(self):
         from unified_rank_tracker.archive import Row
@@ -777,3 +782,31 @@ class OngyeolPlanTest(unittest.TestCase):
         rows = build_plan_rows(plan, [old], CONFIG, posts={},
                                date_lookup=lambda target, channel: date(2026, 10, 2))
         self.assertEqual(rows[0].date, date(2026, 12, 10))
+
+
+class TitleKeywordTest(unittest.TestCase):
+    def test_unplanned_own_blog_posts_get_title_keywords(self):
+        from unified_rank_tracker.discover import derive_keyword
+        from unified_rank_tracker.plan import add_title_keywords
+
+        plan = load_plan(write_plan(PLAN))
+        titles = {"1": "삼성 임직원분들께 드리는 편지 - 대표원장 배상원",
+                  "2": "수내여드름한의원, 고르는 기준",
+                  "3": "분당여드름 이야기"}
+        pool = {}
+        for no, when in (("1", 11), ("2", 4), ("3", 5)):
+            target = Target("blog", "ekdowna735", no, f"https://blog.naver.com/ekdowna735/{no}")
+            keyword = derive_keyword(titles[no], target_keywords=["분당여드름", "수내여드름한의원"],
+                                     planned_prefix_only=True)
+            pool[target.key] = Post(date(2026, 12, when), keyword, target, "", 0)
+        cafe = Target("cafe", "fncad", "9", "https://cafe.naver.com/fncad/9")
+        pool[cafe.key] = Post(date(2026, 12, 6), "", cafe, "", 0)
+        added = add_title_keywords(plan, pool, title_lookup=lambda target: titles[target.post])
+        self.assertEqual(added, ["삼성 임직원분들께 드리는 편지"])
+        self.assertEqual(plan.keywords[-1]["sections"], ["본블로그"])
+        self.assertEqual(pool[("blog", "ekdowna735", "1")].keyword, "삼성 임직원분들께 드리는 편지")
+        self.assertEqual(pool[("blog", "ekdowna735", "2")].keyword, "수내여드름한의원")
+        self.assertEqual(pool[cafe.key].keyword, "")
+        rows = build_plan_rows(plan, [], CONFIG, posts=pool)
+        self.assertIn(("삼성 임직원분들께 드리는 편지", ("blog", "ekdowna735")),
+                      [(row.keyword, row.channel) for row in rows])
