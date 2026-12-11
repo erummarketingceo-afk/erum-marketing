@@ -36,10 +36,10 @@
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from .archive import Row, norm_keyword
+from .archive import Post, Row, norm_keyword
 from .media import (
     Target,
     channel_label,
@@ -231,11 +231,12 @@ def plan_pool(plan: KeywordPlan, dates, channel_info: dict, config: dict, client
             no_speaker=channel_info.get("no_speaker", False),
             core_keywords=channel_info.get("core_keywords") or (),
             speakers=channel_info.get("speakers") or {},
-            max_per_channel=40, max_body=60, max_new=500, list_count=40,
+            max_per_channel=60, max_body=80, max_new=500, list_count=60,
             lexicon=lexicon, lookback_days=lookback_days,
             target_keywords=[phrase for entry in plan.keywords
                              for phrase in [entry["keyword"], *entry.get("aliases", [])]],
-            planned_prefix_only=True))
+            planned_prefix_only=True,
+            topic_phrases=[alias for entry in plan.keywords for alias in entry.get("aliases", [])]))
     boards = plan.cafe_boards()
     if boards:
         posts.extend(discover_cafe(
@@ -252,8 +253,36 @@ def plan_pool(plan: KeywordPlan, dates, channel_info: dict, config: dict, client
             if (channel.kind == "cafe" and channel.club_id
                     and target.owner == channel.channel_id.lower()):
                 pool[("cafe", channel.club_id.lower(), target.post)] = post
+    apply_plan_posts(plan, pool)
     LOG.info("[기획안] 채널 글 %d건(게시판 %d개)을 미리 확인했습니다.", len(posts), len(boards))
     return pool
+
+
+def apply_plan_posts(plan: KeywordPlan, pool: dict, date_lookup=None) -> None:
+    """기획안에 글 주소를 직접 적은 검색어(`posts`)는 제목과 상관없이 그 글을 직접 타겟으로 둔다.
+
+    제목에 검색어가 들어가지 않은 주제형 글(예: '여드름 한방 치료' 글 제목이
+    '여드름 치료, 피부과와 한의원은 뭐가 다를까?')을 기획안에서 지정할 때 쓴다.
+    """
+    date_lookup = date_lookup or _known_date
+    for entry in plan.keywords:
+        for url in entry.get("posts") or ():
+            target = parse_target(str(url))
+            key = channel_key_of(target, plan.channels)
+            if not (target and target.post and key):
+                LOG.warning("[기획안] '%s' 지정 글이 기획안 채널 글이 아닙니다: %s", entry["keyword"], url)
+                continue
+            post = pool.get(target.key)
+            if post is None:
+                channel = next(item for item in plan.channels if item.key == key)
+                when = date_lookup(target, channel)
+                if when is None:
+                    LOG.warning("[기획안] '%s' 지정 글의 발행일을 확인하지 못했습니다: %s",
+                                entry["keyword"], url)
+                    continue
+                post = Post(when, entry["keyword"], target, "", 0)
+            pool[target.key] = replace(post, keyword=entry["keyword"])
+            LOG.info("[기획안] '%s' 지정 글: %s", entry["keyword"], target.url)
 
 
 def _cafe_keywords(channel_info: dict, lexicon, plan=None) -> list:
@@ -312,7 +341,7 @@ def finding_publish_date(target, channels):
 
 
 def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
-                    date_lookup=None, title_lookup=None) -> list:
+                    date_lookup=None, title_lookup=None, cycle_start=None) -> list:
     """현재 회차의 직접 타겟만 미리 편성하고, 기존 링크는 재검증을 위해 읽는다."""
     labels = plan.labels(config)
     aliases = plan.aliases()
@@ -327,6 +356,12 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
 
     planned_phrases = [phrase for entry in plan.keywords
                        for phrase in [entry["keyword"], *entry.get("aliases", [])]]
+    topics = [alias for entry in plan.keywords for alias in entry.get("aliases", [])]
+
+    def in_cycle(when):
+        # 이번 회차 발행 글만 발행 타겟이다. 지난달 이전 글은 실제 노출이 확인될 때만 남는다.
+        return cycle_start is None or when is None or when >= cycle_start
+
     discovered, seen = {}, set()
     for post in (posts or {}).values():
         key = plan_post_key(post.target, plan.channels)
@@ -359,9 +394,9 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
             if title:
                 target_checked = True
                 verified_keyword = derive_keyword(title, target_keywords=planned_phrases,
-                                                    planned_prefix_only=True)
+                                                    planned_prefix_only=True, topic_phrases=topics)
         direct = bool(aliases.get(norm_keyword(verified_keyword)) == keyword
-                      and direct_target(keyword, channel))
+                      and direct_target(keyword, channel) and in_cycle(when))
         groups.setdefault(keyword, []).append(
             Row(keyword, when, (post.media if post else "") or row.media,
                 row.url, dict(row.ranks), target=target, channel=channel.key if direct else None,
@@ -372,7 +407,8 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
             if key[:2] != channel.key:
                 continue
             keyword = aliases.get(norm_keyword(post.keyword))
-            if not direct_target(keyword, channel) or (keyword, key) in seen:
+            if (not direct_target(keyword, channel) or not in_cycle(post.date)
+                    or (keyword, key) in seen):
                 continue
             groups[keyword].append(Row(keyword, post.date, post.media or labels[channel.key],
                                        post.target.url, {}, target=post.target, channel=channel.key))
