@@ -262,6 +262,33 @@ def single(drive, file_id):
     log(json.dumps({"ok": True, "mode": "file", "compacted": [result] if result else []}, ensure_ascii=False))
 
 
+def fill(drive, spec):
+    """TARGET_ID = `원본ID:빈파일ID`. 원본을 압축해 빈 파일 내용을 교체한다.
+
+    서비스 계정은 저장공간이 없어 새 파일을 만들 수 없다(403 storageQuota).
+    사용자가 미리 만들어 둔 빈 파일의 내용을 바꾸는 방식이면 용량이 파일 주인 계정에
+    잡히므로 새 파일 생성 없이 오디오를 전달할 수 있다.
+    """
+    if ":" not in spec:
+        raise SystemExit("TARGET_ID must be '<sourceId>:<emptyFileId>'")
+    src_id, out_id = spec.split(":", 1)
+    meta = drive.files().get(fileId=src_id, fields="id,name,size,parents", supportsAllDrives=True).execute()
+    workdir = tempfile.mkdtemp()
+    src = os.path.join(workdir, "src_audio")
+    dst = os.path.join(workdir, "out.mp3")
+    download(drive, src_id, src)
+    size_in = os.path.getsize(src)
+    kbps, size_out = compact_audio(src, dst)
+    media = MediaFileUpload(dst, mimetype="audio/mpeg", resumable=True, chunksize=8 * 1024 * 1024)
+    updated = drive.files().update(
+        fileId=out_id, media_body=media, fields="id,name,size", supportsAllDrives=True,
+    ).execute()
+    log(json.dumps({
+        "ok": True, "mode": "fill", "source_size": size_in,
+        "filled_size": int(updated.get("size") or size_out), "kbps": kbps, "out_id": out_id,
+    }, ensure_ascii=False))
+
+
 def main():
     ensure_ffmpeg()
     drive = service()
@@ -269,6 +296,8 @@ def main():
     target_id = (os.environ.get("TARGET_ID") or "").strip()
     if mode == "probe":
         probe(drive)
+    elif mode == "fill" and target_id:
+        fill(drive, target_id)
     elif mode == "file" and target_id:
         single(drive, target_id)
     else:
