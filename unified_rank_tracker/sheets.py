@@ -730,6 +730,20 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
             "fields": "userEnteredFormat(horizontalAlignment,verticalAlignment)",
         }
     }
+    # 긴 핵심 키워드(예: '삼성 임직원분들께 드리는 편지 (브랜딩 칼럼)')가 잘리지 않게 A열은 줄바꿈한다.
+    wrap = {
+        "repeatCell": {
+            "range": {
+                "sheetId": tab_gid,
+                "startRowIndex": start_row - 1,
+                "endRowIndex": 1000,
+                "startColumnIndex": 0,
+                "endColumnIndex": 1,
+            },
+            "cell": {"userEnteredFormat": {"wrapStrategy": "WRAP"}},
+            "fields": "userEnteredFormat.wrapStrategy",
+        }
+    }
     merges = []
     for first, last in keyword_group_ranges(rows, start_row):
         if first == last:
@@ -739,7 +753,7 @@ def write_rows(client: SheetClient, sheet_id: str, tab_gid: int, dates: list, ro
                       "endRowIndex": last, "startColumnIndex": 0, "endColumnIndex": 1},
             "mergeType": "MERGE_ALL"}})
 
-    client.batch_update(sheet_id, requests + [center] + merges
+    client.batch_update(sheet_id, requests + [center, wrap] + merges
                         + border_requests(tab_gid, rows, start_row, width, total_rows))
     LOG.info("시트 기록 완료: %d행 x %d열(늘어난 행 %d)", total_rows, width, max(0, grow))
 
