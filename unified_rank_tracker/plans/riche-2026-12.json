@@ -42,12 +42,14 @@
     {
       "keyword": "분당리체안한의원",
       "sections": [
-        "본블로그"
+        "본블로그",
+        "NB블"
       ],
       "published": true
     },
     {
-      "keyword": "여드름한의원찾는기준3가지",
+      "keyword": "여드름한의원",
+      "aliases": ["여드름한의원찾는기준3가지"],
       "sections": [
         "본블로그",
         "익명블"
@@ -62,7 +64,8 @@
       "published": true
     },
     {
-      "keyword": "여드름 한방 치료 VS 양방 치료",
+      "keyword": "여드름 한방 치료",
+      "aliases": ["여드름 한방 치료 VS 양방 치료"],
       "sections": [
         "본블로그",
         "익명블"
@@ -70,7 +73,8 @@
       "published": true
     },
     {
-      "keyword": "여드름약을 끊으면 다시 여드름이 올라오는 이유",
+      "keyword": "여드름 약",
+      "aliases": ["여드름약을 끊으면 다시 여드름이 올라오는 이유"],
       "sections": [
         "본블로그",
         "익명블"
@@ -128,7 +132,8 @@
       "published": false
     },
     {
-      "keyword": "익명으로 글을 쓰는 이유",
+      "keyword": "익명 글쓰기",
+      "aliases": ["익명으로 글을 쓰는 이유"],
       "sections": [
         "익명블"
       ],

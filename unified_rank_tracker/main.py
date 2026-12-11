@@ -57,7 +57,7 @@ from .layout import normalize_cycle_tab
 from .master import MASTER_SHEET_ID, MASTER_TAB, channels_from_declared, read_channels
 from .media import (apply_cafe_contract, is_mixed, media_label, normalize_class,
                     parse_target, same_media)
-from .plan import build_plan_rows, channel_key_of, load_plan, plan_pool
+from .plan import build_plan_rows, load_plan, plan_pool, plan_post_key
 from .speakers import ANON, REAL, found_speaker, speaker_class, speaker_phrases
 from .sheets import (
     SheetClient,
@@ -546,11 +546,9 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     cafe_filled = 0
     deleted = set()
     if plan is not None:
-        # 기획안 모드: 노션 기획안 키워드를 맨 왼쪽 열에 그대로 쓰고, 키워드마다 우리 발행 매체
-        # (실명·익명 블로그, 실명·익명 카페) 줄을 만들어 그 매체의 노출 순위를 적는다.
-        rows = build_plan_rows(plan, existing, effective)
-        # 검색 결과에서 우리 글을 링크로 알아보고 발행일도 채우려고 채널 글 목록을 미리 읽는다.
+        # 순위와 무관하게 실제 발행이 확인된 키워드와 매체만 먼저 구성한다.
         pool = plan_pool(plan, dates, channel_info, effective, client, lookback_days=lookback)
+        rows = build_plan_rows(plan, existing, effective, posts=pool)
     else:
         archive_values = read_archive_values(sheets, sheet_id)
         archive_posts = read_archive_posts(archive_values, day, config=effective)
@@ -638,7 +636,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     # 검색 결과 판별에 쓸 글 풀: 이번 회차 밖의 글도 포함한다(기획안 모드는 채널 글 목록).
     group_keys = OrderedDict()
     for row in rows:
-        group_keys.setdefault(norm_keyword(row.keyword), row.keyword)
+        if plan is None or row.channel is not None:
+            group_keys.setdefault(norm_keyword(row.keyword), row.keyword)
     group_items = list(group_keys.items())
     if args.limit:
         group_items = group_items[: args.limit]
@@ -663,7 +662,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
 
     blocked_streak = 0
     for order, (norm, keyword) in enumerate(group_items):
-        indexes = [idx for idx, row in enumerate(rows) if norm_keyword(row.keyword) == norm]
+        indexes = [idx for idx, row in enumerate(rows) if norm_keyword(row.keyword) == norm
+                   and (plan is None or row.channel is not None)]
         ours = {}
         for idx in indexes:
             target = rows[idx].target
@@ -687,33 +687,23 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             speakers = channel_info.get("speakers") or {}
             added_here = 0
             if plan is not None:
-                # 기획안 모드: 이 키워드에서 매체별로 가장 높은 우리 글 순위를 그 매체 줄에 적는다.
+                # 다른 글/게시판이 노출돼도 기존 링크와 발행일에 섞지 않는다.
                 best = {}
-                for key, finding in findings.items():
-                    channel_key = channel_key_of(finding.target, plan.channels)
-                    if channel_key is None:
-                        LOG.info("[%s] %s → 기획안 매체 밖 우리 글(건너뜀): %s (%s위)",
-                                 name, keyword, finding.target.url, finding.rank)
-                        continue
-                    current = best.get(channel_key)
-                    if current is None or finding.rank < current.rank:
-                        best[channel_key] = finding
+                for finding in findings.values():
+                    key = plan_post_key(finding.target, plan.channels)
+                    if key and (key not in best or finding.rank < best[key].rank):
+                        best[key] = finding
                 for idx in indexes:
-                    channel_key = rows[idx].channel
-                    finding = best.get(channel_key) if channel_key else None
+                    row = rows[idx]
+                    key = plan_post_key(row.target, plan.channels)
+                    finding = best.get(key)
                     if finding is None:
-                        if channel_key:
-                            rows[idx].ranks[day] = "미노출"
-                            summary["미노출"] += 1
+                        row.ranks[day] = "미노출"
+                        summary["미노출"] += 1
                         continue
-                    rows[idx].ranks[day] = rank_label(finding.rank)
-                    rows[idx].url = finding.target.url
-                    rows[idx].target = finding.target
-                    post = pool.get(finding.target.key)
-                    if post is not None and post.date:
-                        rows[idx].date = post.date
-                    rows[idx].media = row_media(finding.target, effective, speakers,
-                                                finding.text, rows[idx].media) or rows[idx].media
+                    row.ranks[day] = rank_label(finding.rank)
+                    row.media = row_media(row.target, effective, speakers,
+                                          finding.text, row.media) or row.media
                     summary["ranked"] += 1
             else:
                 for idx in indexes:
@@ -782,7 +772,8 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                 for _, rest_keyword in group_items[order + 1:]:
                     rest_norm = norm_keyword(rest_keyword)
                     rest_indexes = [idx for idx, row in enumerate(rows)
-                                    if norm_keyword(row.keyword) == rest_norm]
+                                    if norm_keyword(row.keyword) == rest_norm
+                                    and (plan is None or row.channel is not None)]
                     marked, kept = error_value(rows, rest_indexes, day)
                     summary["오류"] += marked
                     summary["kept"] += kept

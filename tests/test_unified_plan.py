@@ -59,6 +59,8 @@ class LoadPlanTest(unittest.TestCase):
         # 기획안 묶음 순서(본블로그 → 익명블 → 노출 카페 → NB블)를 지킨다.
         self.assertEqual(plan.keywords[0]["keyword"], "분당리체안한의원")
         self.assertEqual(plan.keywords[-1]["keyword"], "용인여드름한의원")
+        self.assertEqual(plan.aliases()["여드름한의원찾는기준3가지"], "여드름한의원")
+        self.assertIn("여드름 생활 관리법", [item["keyword"] for item in plan.keywords])
 
     def test_rejects_wrong_cycle(self):
         path = write_plan(PLAN)
@@ -136,32 +138,42 @@ class ChannelKeyTest(unittest.TestCase):
 
 
 class BuildPlanRowsTest(unittest.TestCase):
-    def test_makes_one_row_per_keyword_and_channel(self):
+    def test_no_posts_means_no_rows_even_for_marked_published_keyword(self):
         plan = load_plan(write_plan(PLAN))
-        rows = build_plan_rows(plan, [], CONFIG)
-        self.assertEqual(len(rows), 6)
-        self.assertEqual([row.keyword for row in rows],
-                         ["분당여드름"] * 3 + ["수내여드름한의원"] * 3)
-        self.assertEqual([row.channel for row in rows],
-                         [("blog", "ekdowna735"), ("blog", "hanisa_jysang"), ("cafe", "fncad")] * 2)
-        self.assertEqual(rows[0].media, "실명 블로그 / ekdowna735")
-        self.assertEqual(rows[2].media, "익명 카페 / 죽본맘")
-        self.assertEqual(rows[2].ranks, {})
+        self.assertEqual(build_plan_rows(plan, [], CONFIG), [])
 
-    def test_carries_past_ranks_and_link_by_media(self):
+    def test_uses_sections_and_actual_posts_not_plan_published_flag(self):
         plan = load_plan(write_plan(PLAN))
+        cafe = Target("cafe", "fncad", "1", "https://cafe.naver.com/fncad/1")
+        blog = Target("blog", "ekdowna735", "2", "https://blog.naver.com/ekdowna735/2")
+        outside = Target("blog", "ekdowna735", "3", "https://blog.naver.com/ekdowna735/3")
+        when = date(2026, 12, 4)
+        posts = {cafe.key: Post(when, "분당여드름", cafe, "", 0),
+                 blog.key: Post(when, "수내여드름한의원", blog, "", 0),
+                 outside.key: Post(when, "분당여드름", outside, "", 0)}
+        rows = build_plan_rows(plan, [], CONFIG, posts=posts)
+        self.assertEqual([(r.keyword, r.channel, r.url) for r in rows], [
+            ("분당여드름", ("cafe", "fncad"), cafe.url),
+            ("수내여드름한의원", ("blog", "ekdowna735"), blog.url),
+        ])
+        self.assertTrue(all(r.date == when for r in rows))
+
+    def test_carries_link_and_rank_under_original_keyword_alias(self):
+        payload = dict(PLAN, keywords=[{"keyword": "분당 여드름", "aliases": ["분당여드름 관리 기준"],
+                                       "sections": ["노출 카페"]}])
+        plan = load_plan(write_plan(payload))
+        when, ranked = date(2026, 12, 7), date(2026, 12, 10)
         existing = [
-            ExistingRow("분당여드름", date(2026, 12, 7), "익명 카페 / 죽본맘",
-                        {date(2026, 12, 10): "3위"}, "https://cafe.naver.com/fncad/498561"),
+            ExistingRow("분당여드름 관리 기준", when, "익명 카페 / 죽본맘",
+                        {ranked: "3위"}, "https://cafe.naver.com/fncad/498561"),
+            ExistingRow("분당여드름 관리 기준", None, "실명 블로그 / ekdowna735", {ranked: "미노출"}),
         ]
         rows = build_plan_rows(plan, existing, CONFIG)
-        cafe_row = rows[2]
-        self.assertEqual(cafe_row.ranks, {date(2026, 12, 10): "3위"})
-        self.assertEqual(cafe_row.url, "https://cafe.naver.com/fncad/498561")
-        self.assertEqual(cafe_row.date, date(2026, 12, 7))
-        self.assertIsNotNone(cafe_row.target)
-        # 다른 매체 줄은 지난 값이 없다.
-        self.assertEqual(rows[0].ranks, {})
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].keyword, "분당 여드름")
+        self.assertEqual(rows[0].ranks, {ranked: "3위"})
+        self.assertEqual(rows[0].url, existing[0].url)
+        self.assertEqual(rows[0].date, when)
 
     def test_keeps_rows_outside_plan_when_they_have_ranks(self):
         plan = load_plan(write_plan(PLAN))
@@ -170,14 +182,31 @@ class BuildPlanRowsTest(unittest.TestCase):
                         {date(2026, 12, 9): "6위"}, "https://blog.naver.com/ekdowna735/1"),
         ]
         rows = build_plan_rows(plan, existing, CONFIG)
-        self.assertEqual(rows[-1].keyword, "옛 키워드")
-        self.assertEqual(rows[-1].ranks, {date(2026, 12, 9): "6위"})
+        self.assertEqual(rows[0].keyword, "옛 키워드")
+        self.assertEqual(rows[0].ranks, {date(2026, 12, 9): "6위"})
+        self.assertIsNone(rows[0].channel)
 
-    def test_row_order_matches_keyword_order_of_plan(self):
-        plan = load_plan(write_plan(PLAN))
-        rows = build_plan_rows(plan, [], CONFIG)
-        self.assertEqual(norm_keyword(rows[0].keyword), "분당여드름")
-        self.assertEqual(norm_keyword(rows[-1].keyword), "수내여드름한의원")
+    def test_backfills_shared_blog_date_from_exact_list_log_number(self):
+        from unified_rank_tracker.discover import BlogEntry
+
+        plan = load_plan("riche-2026-12.json")
+        when, ranked = date(2026, 12, 8), date(2026, 12, 11)
+        url = "https://blog.naver.com/daptimex12/123"
+        existing = [ExistingRow("분당리체안한의원", None, "실명 블로그 / daptimex12", {ranked: "1위"}, url)]
+        neighbors = [BlogEntry("daptimex12", "777", "다른 글", ranked, "u")]
+        found = [BlogEntry("daptimex12", "123", "기존 글", when, url)]
+        with mock.patch("unified_rank_tracker.discover.cached_blog_entries", side_effect=[neighbors, found]) as listing:
+            rows = build_plan_rows(plan, existing, CONFIG, posts={})
+        self.assertEqual(listing.call_args_list, [mock.call("daptimex12", count=40, page=1),
+                                                mock.call("daptimex12", count=40, page=2)])
+        self.assertEqual([(r.date, r.url, r.ranks, r.channel) for r in rows],
+                         [(when, url, {ranked: "1위"}, ("blog", "daptimex12"))])
+
+    def test_rejects_alias_collision(self):
+        payload = dict(PLAN, keywords=[{"keyword": "분당여드름", "aliases": ["수내 여드름"]},
+                                       {"keyword": "수내여드름"}])
+        with self.assertRaises(PlanError):
+            load_plan(write_plan(payload))
 
 
 class PlanPoolTest(unittest.TestCase):
@@ -277,16 +306,20 @@ class PlanFlowTest(unittest.TestCase):
                 "speakers": {"real": ["리체안"], "anon": []}}
 
     def test_plan_mode_fills_keyword_rows_and_ranks_per_media(self):
-        path = write_plan(PLAN)
+        entries_plan = [dict(PLAN["keywords"][0], sections=["노출 카페", "본블로그", "익명블"]),
+                        PLAN["keywords"][1]]
+        path = write_plan(dict(PLAN, keywords=entries_plan))
         fake = PlanFakeSheets([])
         client = self._client(path)
         config = {"clients": [client], **CONFIG}
         day = date(2026, 12, 11)
         cafe_post = Post(date(2026, 12, 7), "분당여드름",
-                         Target("cafe", "fncad", "499316", "u2"), "익명 카페 / 죽본맘", 0)
+                         Target("cafe", "fncad", "499316", "https://cafe.naver.com/fncad/499316"), "익명 카페 / 죽본맘", 0)
+        standby = Target("blog", "ekdowna735", "12", "https://blog.naver.com/ekdowna735/12")
         posts = {
+            standby.key: Post(date(2026, 12, 4), "수내여드름한의원", standby, "실명 블로그 / ekdowna735", 0),
             ("blog", "ekdowna735", "11"): Post(date(2026, 12, 3), "분당여드름",
-                                               Target("blog", "ekdowna735", "11", "u1"),
+                                               Target("blog", "ekdowna735", "11", "https://blog.naver.com/ekdowna735/11"),
                                                "실명 블로그 / ekdowna735", 0),
             ("cafe", "fncad", "499316"): cafe_post,
             ("cafe", "25103732", "499316"): cafe_post,
@@ -305,18 +338,19 @@ class PlanFlowTest(unittest.TestCase):
             summary = tracker_main.run_client(client, config, day, fake, flow_args())
         self.assertTrue(summary["plan"])
         self.assertEqual(summary["plan_keywords"], 2)
-        self.assertEqual(summary["rows"], 6)
+        self.assertEqual(summary["rows"], 3)
         rows = fake.written()
-        self.assertEqual([row[0] for row in rows],
-                         ["분당여드름"] * 3 + ["수내여드름한의원"] * 3)
+        self.assertEqual([row[0] for row in rows], ["분당여드름", "분당여드름", "수내여드름한의원"])
         self.assertEqual([row[2] for row in rows],
-                         ["실명 블로그 / ekdowna735", "익명 블로그 / hanisa_jysang",
-                          "익명 카페 / 죽본맘"] * 2)
+                         ["실명 블로그 / ekdowna735", "익명 카페 / 죽본맘", "실명 블로그 / ekdowna735"])
         today = DATALABELS.index("12/11") + 3
-        self.assertEqual([row[today] for row in rows[:3]], ["2위", "미노출", "6위"])
-        self.assertEqual([row[today] for row in rows[3:]], ["미노출"] * 3)
-        self.assertEqual(rows[0][1], "12/03")
-        self.assertEqual(rows[2][1], "12/07")
+        self.assertEqual([row[today] for row in rows], ["2위", "6위", "미노출"])
+        self.assertEqual([row[1] for row in rows], ["12/03", "12/07", "12/04"])
+        request = [r["updateCells"] for r in fake.requests if "updateCells" in r][-1]
+        self.assertEqual(request["rows"][2]["values"][2]["textFormatRuns"][0]["format"]["link"]["uri"],
+                         standby.url)
+        ranges = [r["mergeCells"]["range"] for r in fake.requests if "mergeCells" in r]
+        self.assertTrue(any(r["startRowIndex"] == 1 and r["endRowIndex"] == 3 for r in ranges))
         Path(path).unlink()
 
 
