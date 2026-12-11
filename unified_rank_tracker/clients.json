@@ -501,7 +501,10 @@
       "renewal_day": 15,
       "brands": [
         "에시르"
-      ]
+      ],
+      "keyword_plan": {
+        "path": "unified_rank_tracker/plans/aechir-2026-11.json"
+      }
     },
     {
       "key": "lunia",
