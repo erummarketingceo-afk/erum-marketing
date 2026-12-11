@@ -518,7 +518,10 @@
       "brands": [
         "루니아",
         "강원장"
-      ]
+      ],
+      "keyword_plan": {
+        "path": "unified_rank_tracker/plans/lunia-2026-11.json"
+      }
     },
     {
       "key": "ongyeol",
