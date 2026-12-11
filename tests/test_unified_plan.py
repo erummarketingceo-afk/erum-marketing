@@ -706,7 +706,10 @@ class RaonnuriPlanTest(unittest.TestCase):
         self.assertEqual(start, date(2026, 12, 5))
         plan = load_plan(client["keyword_plan"]["path"], client_key="raonnuri",
                          cycle=f"{start.year}-{start.month:02d}")
-        self.assertEqual(len(plan.keywords), 35)
+        self.assertEqual(len(plan.keywords), 36)
+        self.assertIn("365laonnuri", client["channel_ids"])
+        official = next(c for c in plan.channels if c.channel_id == "365laonnuri")
+        self.assertEqual(official.media, "실명 블로그")
         anon = [e for e in plan.keywords if "익명블" in e["sections"]]
         self.assertEqual(len(anon), 11)
         self.assertTrue(all(len(e.get("posts", [])) == 1 for e in anon))
@@ -736,13 +739,15 @@ class RaonnuriPlanTest(unittest.TestCase):
         from unified_rank_tracker.plan import apply_plan_posts
 
         blog = {"224494310955": date(2026, 11, 27), "224508305633": date(2026, 12, 8),
-                "224511427859": date(2026, 12, 10)}
+                "224511427859": date(2026, 12, 10),
+                "224494419968": date(2026, 11, 27)}
         apply_plan_posts(plan, pool, date_lookup=lambda target, channel: blog.get(target.post))
         rows = build_plan_rows(plan, [], CONFIG, posts=pool,
                                cycle_start=dates[0] - timedelta(days=lookback))
         picked = {(r.keyword, r.date.day) for r in rows if r.channel is not None}
         self.assertTrue({("익명블 재개 글 (브랜딩 칼럼)", 27), ("오산전체임플란트", 8),
-                         ("오산 앞니 크라운", 10)} <= picked)
+                         ("오산 앞니 크라운", 10), ("임플란트 즉시 식립 (브랜딩 칼럼)", 27)} <= picked)
+        self.assertIn(norm_keyword("임플란트 즉시 식립 (브랜딩 칼럼)"), plan.branding_keys())
 
 
 class OngyeolPlanTest(unittest.TestCase):
