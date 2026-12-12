@@ -27851,6 +27851,11 @@
    "total_posts": 290
   }
  },
+ "last_recover": {
+  "at": "2026-12-12T15:06:50+09:00",
+  "new_comments": 16,
+  "note": "12/11~12/12 낮 누락분 수동 복구 발송, 정기 보고일(last_report_date)은 되돌림"
+ },
  "last_report": {
   "elapsed_sec": 87.2,
   "failed_blogs": [],
@@ -27861,7 +27866,7 @@
    "이비안한의원"
   ]
  },
- "last_report_date": "2026-12-12",
+ "last_report_date": "2026-12-10",
  "last_run_at": "2026-12-12T15:06:50+09:00",
  "telegram": {
   "last_change_at": "2026-12-09T15:10:30+0900",
