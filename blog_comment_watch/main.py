@@ -381,9 +381,12 @@ def comment_lines(comments: list[dict]) -> list[str]:
 
 def build_message(findings: list[dict], failures: list[dict], now: datetime) -> str:
     lines: list[str] = []
+    lines.append(f"{now.month}월 {now.day}일 새 댓글 알림")
 
-    if findings:
-        lines.append(f"{now.month}월 {now.day}일 새 댓글 알림")
+    if not findings:
+        # 새 댓글이 없어도 알림이 왔다는 것을 알 수 있게 한 줄 남긴다.
+        lines.extend(["", "금일 댓글은 없습니다."])
+    else:
         current_vendor = None
         for f in findings:
             if f["vendor"] != current_vendor:
@@ -403,8 +406,7 @@ def build_message(findings: list[dict], failures: list[dict], now: datetime) -> 
                 lines.extend(entries)
 
     if failures:
-        if lines:
-            lines.extend(["", ""])
+        lines.extend(["", ""])
         lines.append("❗ 확인 실패")
         for f in failures:
             lines.append("")
@@ -413,8 +415,6 @@ def build_message(findings: list[dict], failures: list[dict], now: datetime) -> 
             lines.append(where)
             lines.append(f"이유: {f['reason']}")
 
-    if not lines:
-        return ""
     return "\n".join(lines).strip()
 
 
@@ -494,7 +494,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bot-username", default=os.environ.get("TELEGRAM_BOT_USERNAME", "erum_blog_comment_bot"))
     parser.add_argument("--targets", default=str(BASE_DIR / "targets.json"))
     parser.add_argument("--state", default=str(BASE_DIR / "state.json"))
-    parser.add_argument("--force-send-empty", action="store_true", help="새 댓글이 없어도 빈 보고를 보낸다(테스트용)")
+    parser.add_argument(
+        "--recover",
+        action="store_true",
+        help="수동 복구 실행: 보고는 보내되 오늘 보고 완료 표시(last_report_date)는 남기지 않는다",
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -554,13 +558,10 @@ def main(argv: list[str] | None = None) -> int:
         print(text if text else "(새 댓글 없음)")
         print("------------------")
 
-    if not text and not args.force_send_empty:
-        LOG.info("보낼 내용 없음 (새 댓글 0, 확인 실패 %d)", len(failures))
-        if not args.dry_run:
-            state["last_run_at"] = now.isoformat(timespec="seconds")
-            state["last_report_date"] = now.strftime("%Y-%m-%d")
-            save_json(state_path, state)
-        return 0
+    if not text:
+        # build_message 는 항상 한 줄 이상을 만든다. 여기 오면 코드가 깨진 것이므로
+        # 조용히 지나가지 않고 실패로 남긴다.
+        raise SystemExit("보고문이 비어 있습니다(발송 중단).")
 
     if args.dry_run:
         LOG.info("dry-run: state 저장/발송 없음")
@@ -583,7 +584,9 @@ def main(argv: list[str] | None = None) -> int:
 
     state["version"] = 1
     state["last_run_at"] = now.isoformat(timespec="seconds")
-    state["last_report_date"] = now.strftime("%Y-%m-%d")
+    if not args.recover:
+        # 복구 실행은 낮에 돌기 때문에 오늘 보고 완료로 찍으면 밤 9시 정기 보고가 건너뛰어진다.
+        state["last_report_date"] = now.strftime("%Y-%m-%d")
     state["last_report"] = {
         "new_comments": sum(len(f["comments"]) for f in findings),
         "vendors": sorted({f["vendor"] for f in findings}),

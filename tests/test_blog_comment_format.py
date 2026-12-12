@@ -150,18 +150,31 @@ def test_failures_section_after_findings():
     assert "ㅁ온결치과\n365ongyeol\n이유: 접속 실패" in text
 
 
-def test_failures_only_message():
+def test_no_comments_message_says_no_comments():
+    """새 댓글이 없을 때도 빈 보고를 보내지 않고 한 줄 남긴다."""
+    assert main.build_message([], [], NOW) == "12월 9일 새 댓글 알림\n\n금일 댓글은 없습니다."
+
+
+def test_no_comments_with_failures_keeps_no_comment_line():
     text = main.build_message(
         [],
         [{"vendor": "온결치과", "blog_id": "365ongyeol", "url": "", "reason": "HTTP 500"}],
         NOW,
     )
-    assert text.startswith("❗ 확인 실패")
-    assert "이유: HTTP 500" in text
-
-
-def test_empty_message():
-    assert main.build_message([], [], NOW) == ""
+    assert text == "\n".join(
+        [
+            "12월 9일 새 댓글 알림",
+            "",
+            "금일 댓글은 없습니다.",
+            "",
+            "",
+            "❗ 확인 실패",
+            "",
+            "ㅁ온결치과",
+            "365ongyeol",
+            "이유: HTTP 500",
+        ]
+    )
 
 
 def test_html_is_cleaned_inside_comment():
