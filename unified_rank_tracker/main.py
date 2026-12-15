@@ -640,8 +640,9 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     plan_setting = client.get("keyword_plan") or {}
     if plan_setting:
         cycle_label = f"{start.year}-{start.month:02d}"
-        plan = load_plan(plan_setting.get("path") or "", client_key=client["key"],
-                         cycle=cycle_label)
+        # 경로에 `{cycle}` 을 두면 회차마다 그 이름의 파일을 찾는다(기획안 파일은 회차별로 다르다).
+        plan_path = str(plan_setting.get("path") or "").replace("{cycle}", cycle_label)
+        plan = load_plan(plan_path, client_key=client["key"], cycle=cycle_label)
         LOG.info("[%s] 키워드 기획안 '%s': 키워드 %d개 × 매체 %d개", name,
                  plan.source.get("toggle") or plan.path, len(plan.keywords),
                  len(plan.channels))

@@ -503,7 +503,7 @@
         "에시르"
       ],
       "keyword_plan": {
-        "path": "unified_rank_tracker/plans/aechir-2026-11.json"
+        "path": "unified_rank_tracker/plans/aechir-{cycle}.json"
       }
     },
     {
