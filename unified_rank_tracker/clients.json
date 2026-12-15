@@ -499,6 +499,7 @@
       },
       "sheet_id": "1mrjYldweItDYlRnPO9pavMZ4FIr2U8N6mQiOdgm-S0c",
       "renewal_day": 15,
+      "post_lookback_days": 30,
       "brands": [
         "에시르"
       ],
