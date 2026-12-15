@@ -462,6 +462,28 @@ def read_header_dates(client: SheetClient, sheet_id: str, tab_title: str, today)
     return table["dates"] if table else []
 
 
+def ensure_grid_columns(client: SheetClient, sheet_id: str, tab: dict, need: int) -> int:
+    """탭의 열 수가 모자라면 늘린다(모자라면 머리글 쓰기가 400으로 막힌다).
+
+    직전 회차 탭을 복제하면 열 수가 원본에 맞춰지는데(예: 30일 회차 = 33열),
+    다음 회차가 하루 더 길면(12/15~01/14 = 31일 = 34열) 날짜 머리글을 쓸 열이 없어
+    `Attempting to write column: 33, beyond the last requested column of: 32` 오류가 난다
+    (2026-12-15 에시르의원). 열 수를 모르는 탭(테스트 대역)은 그대로 둔다.
+    """
+    have = tab.get("columns")
+    if have is None:
+        return need
+    have = int(have)
+    if have >= need:
+        return have
+    client.batch_update(sheet_id, [{
+        "appendDimension": {"sheetId": tab["sheet_id"], "dimension": "COLUMNS",
+                            "length": need - have}}])
+    LOG.info("'%s' 탭 열을 %d개에서 %d개로 늘렸습니다(회차가 %d열 필요).",
+             tab["title"], have, need, need)
+    return need
+
+
 def ensure_cycle_tab(client: SheetClient, sheet_id: str, title: str, dates: list,
                     dry_run: bool = False) -> dict:
     """회차 탭을 찾고, 없으면 날짜가 맞는 탭을 복제해 만든다."""
@@ -469,6 +491,8 @@ def ensure_cycle_tab(client: SheetClient, sheet_id: str, title: str, dates: list
     found = find_tab(meta, title)
     if found is not None:
         LOG.info("회차 탭 사용: '%s'", found["title"])
+        if dates and not dry_run:
+            ensure_grid_columns(client, sheet_id, found, 3 + len(dates))
         return {"tab": found, "created": False, "meta": meta}
 
     if not dates:
@@ -510,6 +534,7 @@ def ensure_cycle_tab(client: SheetClient, sheet_id: str, title: str, dates: list
     header_row = table["header_row"] if table else 2
     last_col = 3 + len(dates)
     old_last = table["last_col"] if table else last_col
+    ensure_grid_columns(client, sheet_id, new_tab, last_col)
     requests = [_update_header(table, new_tab["sheet_id"], header_row, dates, last_col)]
     if old_last > last_col:
         requests.append({

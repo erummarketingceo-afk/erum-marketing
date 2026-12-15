@@ -65,7 +65,8 @@ class FakeSheets:
             dup = request.get("duplicateSheet")
             if dup:
                 source = next(t for t in self.tabs if t["sheet_id"] == dup["sourceSheetId"])
-                new = {"title": dup["newSheetName"], "sheet_id": 33, "index": dup["insertSheetIndex"]}
+                new = {"title": dup["newSheetName"], "sheet_id": 33, "index": dup["insertSheetIndex"],
+                       "columns": source.get("columns")}
                 self.tabs.insert(dup["insertSheetIndex"], new)
                 for idx, tab in enumerate(self.tabs):
                     tab["index"] = idx
@@ -228,6 +229,49 @@ class KeywordBorderTest(unittest.TestCase):
         requests = border_requests(11, [], 10, 8, 3)
         self.assertEqual(len(requests), 1)
         self.assertIn("repeatCell", requests[0])
+
+
+class GridColumnsTest(unittest.TestCase):
+    """회차가 하루 더 길어 복제한 탭의 열이 모자랄 때 열을 늘리는지(2026-12-15 에시르 사고)."""
+
+    class NarrowSheets(FakeSheets):
+        def __init__(self, cells=None, columns=33):
+            super().__init__(cells)
+            for tab in self.tabs:
+                tab["columns"] = columns
+
+        def batch_update(self, sheet_id, requests):
+            for request in requests:
+                append = request.get("appendDimension")
+                if append and append["dimension"] == "COLUMNS":
+                    tab = next(t for t in self.tabs if t["sheet_id"] == append["sheetId"])
+                    tab["columns"] += append["length"]
+            return super().batch_update(sheet_id, requests)
+
+    def test_narrow_existing_tab_gets_columns_appended(self):
+        fake = self.NarrowSheets({"'12~1월'!A1:ZZ60": simple_tab()})
+        dates = cycle_dates(date(2026, 12, 15), date(2027, 1, 14))
+        self.assertEqual(len(dates), 31)
+        ensure_cycle_tab(fake, "s", "12~1월", dates)
+        appended = [r["appendDimension"] for r in fake.requests if "appendDimension" in r]
+        self.assertEqual(appended, [{"sheetId": 11, "dimension": "COLUMNS", "length": 1}])
+
+    def test_duplicated_tab_gets_columns_before_header_write(self):
+        rows = simple_tab()
+        fake = self.NarrowSheets({"'12~1월'!A1:ZZ60": rows})
+        dates = cycle_dates(date(2026, 12, 15), date(2027, 1, 14))
+        ensure_cycle_tab(fake, "s", "1~2월", dates)
+        appended = [r["appendDimension"] for r in fake.requests if "appendDimension" in r]
+        self.assertEqual(len(appended), 1)
+        self.assertEqual(appended[0]["length"], 1)
+        header = next(r["updateCells"] for r in fake.requests if "updateCells" in r)
+        self.assertEqual(header["range"]["endColumnIndex"], 3 + 31)
+
+    def test_wide_tab_is_left_alone(self):
+        fake = self.NarrowSheets({"'12~1월'!A1:ZZ60": simple_tab()}, columns=40)
+        dates = cycle_dates(date(2026, 12, 15), date(2027, 1, 14))
+        ensure_cycle_tab(fake, "s", "12~1월", dates)
+        self.assertFalse([r for r in fake.requests if "appendDimension" in r])
 
 
 class ArchiveTabTest(unittest.TestCase):
