@@ -66,7 +66,8 @@ def test_huge_table_is_split_into_several_tables():
     assert all(n["type"] == "table" for n in nodes)
     assert all(n["header"] for n in nodes)
     total = sum(len(n["rows"]) for n in nodes)
-    assert total == 201  # 머리글 줄이 세 번 반복된다
+    assert total == 203  # 본문 200행 + 표마다 반복된 머리글 3줄
+    assert all(len(n["rows"]) <= 90 for n in nodes)
 
 
 def test_divider_quote_code():
