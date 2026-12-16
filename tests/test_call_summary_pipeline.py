@@ -164,6 +164,7 @@ def test_already_registered_title_is_skipped(monkeypatch, tmp_path):
     existing = {"call-parent": {"통화 테스트_261216_101010"}}
     result = pipeline.process_one(notion, FakeDrive(), "key", make_item(), existing, str(tmp_path))
     assert result["status"] == "already_registered"
+    assert result["compact"] is False
     assert notion.pages == []
 
 

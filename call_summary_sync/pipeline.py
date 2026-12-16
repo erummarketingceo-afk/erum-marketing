@@ -227,7 +227,9 @@ def process_one(notion, drive, api_key, item, existing_titles, work_dir):
     parent_id = item["_parent_id"]
 
     if title in existing_titles.get(parent_id, set()):
-        return {"file_id": file_id, "status": "already_registered"}
+        # 압축본인데 원본 페이지가 이미 있으면 임시 파일이라 휴지통으로 보낸다.
+        return {"file_id": file_id, "status": "already_registered",
+                "compact": bool(compact_stem(name))}
 
     ext = os.path.splitext(name)[1].lower() or ".m4a"
     local_audio = os.path.join(work_dir, f"{file_id}{ext}")
@@ -388,6 +390,11 @@ def main():
                         pass
             else:
                 skipped.append(result)
+                if result.get("compact"):
+                    try:
+                        drive_api.trash(drive, item["id"])
+                    except Exception:
+                        pass
         except openai_api.BudgetExceeded as exc:
             deferred.append({"file_id": item["id"], "reason": str(exc)})
         except (NotionError, RuntimeError) as exc:
