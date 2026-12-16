@@ -110,6 +110,13 @@ def test_child_page_titles():
     assert api.child_page_titles("p1") == {"통화 아빠_261215_101010", "음성 261210"}
 
 
+def test_create_page_with_block_parent():
+    api = FakeNotion()
+    api.create_page(("block", "col-1"), "제목", nodes_of(1), icon="💬")
+    payload = [c for c in api.calls if c[0] == "POST"][0][2]
+    assert payload["parent"] == {"type": "block_id", "block_id": "col-1"}
+
+
 def test_page_payload_has_title_and_icon():
     api = FakeNotion()
     api.create_page("parent", "제목", nodes_of(1), icon="📞")

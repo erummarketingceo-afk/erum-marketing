@@ -297,7 +297,7 @@ def maybe_client_comke(notion, api_key, name, item, summary):
     in_column = False
     if column_id and config.COMKE_IN_COLUMN:
         try:
-            page = notion.create_page(column_id, client_title, comke_nodes(summary), icon="💬")
+            page = notion.create_page(("block", column_id), client_title, comke_nodes(summary), icon="💬")
             in_column = True
         except NotionError as exc:
             if exc.status not in (400, 403, 404):

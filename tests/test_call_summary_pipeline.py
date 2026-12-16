@@ -21,7 +21,9 @@ class FakeNotion:
 
     def create_page(self, parent, title, nodes, icon=None):
         page_id = f"page-{len(self.pages)}"
-        self.pages.append({"parent": parent, "title": title, "nodes": nodes, "icon": icon, "id": page_id})
+        key = parent[1] if isinstance(parent, (tuple, list)) else parent
+        self.pages.append({"parent": parent, "parent_key": key, "title": title,
+                           "nodes": nodes, "icon": icon, "id": page_id})
         return {"id": page_id, "url": f"https://notion.so/{page_id}"}
 
     def update_page(self, page_id, icon=None, title=None):
@@ -123,7 +125,8 @@ def test_client_call_into_column_when_api_allows(monkeypatch, tmp_path):
     result = pipeline.process_one(notion, FakeDrive(), "key", make_item(), {}, str(tmp_path))
 
     # 컴케 칸을 부모로 쓸 수 있으면 그 자리에 만들고 브라우저 마무리가 필요 없다.
-    assert [p["parent"] for p in notion.pages if p["icon"] == "💬"] == ["col-1"]
+    assert [p["parent_key"] for p in notion.pages if p["icon"] == "💬"] == ["col-1"]
+    assert notion.pages[-1]["parent"] == ("block", "col-1")
     assert result["client_notion"]["in_column"] is True
     assert result["client_notion"]["needs_browser_page"] is False
     assert not [a for a in notion.appends if a["container"] == "col-1"]
@@ -140,7 +143,7 @@ def test_client_call_falls_back_to_temp_page_and_mention(monkeypatch, tmp_path):
     original = notion.create_page
 
     def reject_column(parent, title, nodes, icon=None):
-        if parent == "col-1":
+        if isinstance(parent, (tuple, list)) and parent[1] == "col-1":
             raise pipeline.NotionError("bad parent", 400, '{"message":"parent is not a page"}')
         return original(parent, title, nodes, icon=icon)
 

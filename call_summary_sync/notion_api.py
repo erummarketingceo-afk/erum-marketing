@@ -153,10 +153,20 @@ class Notion:
                     self.append_tree(created["id"], children)
             i += BATCH
 
-    def create_page(self, parent_page_id, title, nodes, icon=None):
-        """하위 페이지를 만들고 본문 블록을 넣는다."""
+    def create_page(self, parent, title, nodes, icon=None):
+        """하위 페이지를 만들고 본문 블록을 넣는다.
+
+        parent는 페이지 id 문자열이거나 `("block", 블록 id)`이다. 노션에서는 컬럼(column)
+        같은 블록 아래에 페이지를 두는 경우 부모를 block_id로 지정해야 한다.
+        """
+        if isinstance(parent, (tuple, list)) and len(parent) == 2 and parent[0] == "block":
+            parent_obj = {"type": "block_id", "block_id": parent[1]}
+        elif isinstance(parent, dict):
+            parent_obj = parent
+        else:
+            parent_obj = {"page_id": parent}
         payload = {
-            "parent": {"page_id": parent_page_id},
+            "parent": parent_obj,
             "properties": {"title": {"title": [{"type": "text", "text": {"content": title[:2000]}}]}},
         }
         if icon:
