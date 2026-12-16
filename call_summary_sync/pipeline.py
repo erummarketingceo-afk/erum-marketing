@@ -4,8 +4,9 @@
 1. 두 드라이브 폴더에서 기준 시각 이후 새 오디오 파일을 찾는다.
 2. 노션 상위 페이지의 하위 페이지 제목과 견줘 이미 등록된 파일은 건너뛴다(중복 방지).
 3. 내려받아 화자 분리 전사 → 요약 → 노션 페이지 생성 → 최신 순 목록 링크 추가.
-4. 전화 통화이고 `진행o` 업체 통화면 그 업체 `컴케` 칸에 임시 페이지와 멘션을 만들고
-   텔레그램으로 알린다(팀원이 바로 보는 독립 페이지 마무리는 브라우저 단계가 맡는다).
+4. 전화 통화이고 `진행o` 업체 통화면 그 업체 `컴케` 칸에 `M/D - 주제` 페이지를 만들고
+   텔레그램으로 알린다. API가 컬럼을 부모로 받지 않으면 업체 페이지 아래 임시 페이지와
+   멘션으로 처리하고, 그때만 브라우저 마무리(독립 페이지 이동)가 필요하다.
 5. 압축본(`*__compact.mp3`)을 처리했으면 원본 대신 처리한 것이므로 휴지통으로 보낸다.
 """
 import datetime
@@ -254,10 +255,10 @@ def process_one(notion, drive, api_key, item, existing_titles, work_dir):
         )
         url = page_url(page)
 
-        # 최신 순 목록 맨 위에 링크 추가
+        # 최신 순 목록 맨 위에 링크 추가(실패해도 페이지는 이미 만들어졌으므로 치명적으로 다루지 않는다)
         after = item.get("_list_after_id")
         if url and after:
-            notion.append_blocks(parent_id, [{
+            link_block = {
                 "object": "block",
                 "type": "bulleted_list_item",
                 "bulleted_list_item": {
@@ -266,10 +267,14 @@ def process_one(notion, drive, api_key, item, existing_titles, work_dir):
                         "text": {"content": title, "link": {"url": url}},
                     }]
                 },
-            }], after=after)
+            }
+            try:
+                notion.append_blocks(parent_id, [link_block], after=after)
+            except NotionError as exc:
+                log({"warn": "list link failed", "status": exc.status})
         existing_titles.setdefault(parent_id, set()).add(title)
 
-        entry = {"file_id": file_id, "status": "created", "notion_url": url}
+        entry = {"file_id": file_id, "status": "created", "notion_url": url, "page_id": page.get("id", "")}
 
         if kind == "call":
             notice = maybe_client_comke(notion, api_key, name, item, summary)
