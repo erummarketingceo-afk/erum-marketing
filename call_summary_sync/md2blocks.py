@@ -24,6 +24,7 @@ TABLE_SEP_RE = re.compile(r"^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 
 MAX_RICH_TEXT_CHARS = 2000
 MAX_RICH_TEXT_ITEMS = 100
+MAX_TABLE_ROWS = 90  # 표 하나에 넣을 최대 행(요청당 100블록 제한 여유)
 
 
 def indent_of(line):
@@ -126,6 +127,8 @@ def rich_text(text):
             if ann.get(key):
                 item["annotations"] = {**item.get("annotations", {}), key: True}
         out.append(item)
+    if len(out) > MAX_RICH_TEXT_ITEMS:
+        print(f"warn: rich_text truncated ({len(out)} > {MAX_RICH_TEXT_ITEMS})", flush=True)
     return out[:MAX_RICH_TEXT_ITEMS]
 
 
@@ -218,7 +221,7 @@ def _parse_sequence(lines, i, indent_floor):
             while i < len(lines) and lines[i].strip().startswith("|"):
                 rows.append(lines[i].strip())
                 i += 1
-            nodes.append(_table_node(rows))
+            nodes.extend(_table_nodes(rows))
             if i == i0:
                 i += 1
             continue
@@ -282,6 +285,24 @@ def _split_container_body(inner_lines):
     if first["type"] == "paragraph":
         return first.get("text", ""), (first.get("children") or []) + blocks[1:]
     return "", blocks
+
+
+def _table_nodes(rows):
+    """표를 노드로 만든다. 한 요청에 100블록까지만 넣을 수 있어 행이 많으면 표를 나는다."""
+    node = _table_node(rows)
+    if node["type"] != "table" or len(node["rows"]) <= MAX_TABLE_ROWS:
+        return [node]
+    header = node["rows"][0] if node["header"] else None
+    body = node["rows"][1:] if node["header"] else node["rows"]
+    step = MAX_TABLE_ROWS - (1 if header else 0)
+    out = []
+    for start in range(0, len(body), step):
+        part = ([header] if header else []) + body[start:start + step]
+        part_node = dict(node)
+        part_node["rows"] = part
+        part_node["header"] = bool(header)
+        out.append(part_node)
+    return out
 
 
 def _table_node(rows):

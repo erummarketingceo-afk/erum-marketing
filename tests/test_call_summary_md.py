@@ -58,6 +58,17 @@ def test_table_block():
     assert block["table"]["children"][1]["table_row"]["cells"][1][0]["text"]["content"] == "10시"
 
 
+def test_huge_table_is_split_into_several_tables():
+    header = "| a | b |\n| --- | --- |"
+    rows = "\n".join(f"| {i} | 값{i} |" for i in range(200))
+    nodes = parse_markdown(header + "\n" + rows)
+    assert len(nodes) == 3
+    assert all(n["type"] == "table" for n in nodes)
+    assert all(n["header"] for n in nodes)
+    total = sum(len(n["rows"]) for n in nodes)
+    assert total == 201  # 머리글 줄이 세 번 반복된다
+
+
 def test_divider_quote_code():
     md = "문단\n\n---\n\n> 인용문\n\n```python\nprint(1)\n```"
     nodes = parse_markdown(md)
