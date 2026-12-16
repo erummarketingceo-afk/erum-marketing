@@ -1,6 +1,6 @@
 # 통화/음성 녹음 자동 요약 (GitHub Actions)
 
-휴대폰 FolderSync가 구글 드라이브 두 폴더에 올린 통화·음성 녹음을 자동으로 전사·요약해
+휴대폰 FolderSync가 구글 드라이브 두 폴더에 올린 통화/음성 녹음을 자동으로 전사, 요약해
 노션에 쌓는 파이프라인. 원래 피클 앱 안에서 5분마다 돌던 것을 GitHub Actions로 옮겨
 **실행마다 피클 사용량(토큰)을 쓰지 않는다.**
 
@@ -25,12 +25,12 @@
 | --- | --- |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | 두 드라이브 폴더에 writer로 공유된 서비스 계정 키 (이미 사용 중) |
 | `NOTION_TOKEN` | 노션 통합 토큰. `📞 통화 녹음 자동 요약`, `🔊 음성 녹음 자동 요약`, `진행o` 컬럼(과 하위 업체 페이지)에 연결되어 있어야 한다 |
-| `OPENAI_API_KEY` | 전사·요약·업체 판별 |
+| `OPENAI_API_KEY` | 전사/요약/업체 판별 |
 | `TELEGRAM_BOT_TOKEN` | 업체 통화 알림, 실패 알림 (이미 사용 중) |
 | `TELEGRAM_CHAT_ID` | 받는 사람 (기본 7870055402) |
 | `OWNER_VOICE_REF_B64` | (선택) 경욱 님 목소리 샘플 mp3의 base64. 없으면 화자 A/B로만 나뉜다 |
 
-`NOTION_TOKEN`·`OPENAI_API_KEY`가 없으면 로그에 `skipped: missing secrets`만 남기고 아무것도 하지 않는다
+`NOTION_TOKEN`, `OPENAI_API_KEY`가 없으면 로그에 `skipped: missing secrets`만 남기고 아무것도 하지 않는다
 (실패로 처리하지 않으므로 알림 폭주 없음).
 
 ## 직접 실행
@@ -55,12 +55,12 @@ gh run list -R erummarketingceo-afk/erum-marketing --workflow call-summary-sync.
 
 | 파일 | 역할 |
 | --- | --- |
-| `pipeline.py` | 전체 흐름, 중복 방지, 노션 등록, 컴케·알림 |
+| `pipeline.py` | 전체 흐름, 중복 방지, 노션 등록, 컴케, 알림 |
 | `drive_api.py` | 서비스 계정으로 드라이브 목록/다운로드/휴지통 |
 | `notion_api.py` | 노션 REST(2025-09-03): 페이지 생성, 블록 추가(`after`), 하위 제목 조회 |
 | `md2blocks.py` | 요약 마크다운 → 노션 블록 JSON (제목/목록/표/토글/콜아웃/인라인 서식) |
 | `openai_api.py` | 화자 분리 전사, 요약, 업체 판별 |
-| `config.py` | 폴더·페이지 ID, 모델, 청크/시간 예산 |
+| `config.py` | 폴더/페이지 ID, 모델, 청크/시간 예산 |
 
 `md2blocks.py`는 `notion pages create --file`이 만들던 블록 구조와 같은 결과를 내도록
 실제 페이지(116개 블록, 하위 항목 포함)와 대조해 검증했다.
