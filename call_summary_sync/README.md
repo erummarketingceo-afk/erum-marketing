@@ -57,7 +57,7 @@ gh run list -R erummarketingceo-afk/erum-marketing --workflow call-summary-sync.
 | --- | --- |
 | `pipeline.py` | 전체 흐름, 중복 방지, 노션 등록, 컴케·알림 |
 | `drive_api.py` | 서비스 계정으로 드라이브 목록/다운로드/휴지통 |
-| `notion_api.py` | 노션 REST(2022-06-28): 페이지 생성, 블록 추가(`position: after`), 하위 제목 조회 |
+| `notion_api.py` | 노션 REST(2025-09-03): 페이지 생성, 블록 추가(`after`), 하위 제목 조회 |
 | `md2blocks.py` | 요약 마크다운 → 노션 블록 JSON (제목/목록/표/토글/콜아웃/인라인 서식) |
 | `openai_api.py` | 화자 분리 전사, 요약, 업체 판별 |
 | `config.py` | 폴더·페이지 ID, 모델, 청크/시간 예산 |

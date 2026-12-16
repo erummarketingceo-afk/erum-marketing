@@ -53,7 +53,9 @@ MIN_FILLED_BYTES = 1024 * 1024
 
 TRANSCRIBE_MODEL = os.environ.get("CALL_SYNC_STT_MODEL", "gpt-4o-transcribe-diarize")
 SUMMARY_MODEL = os.environ.get("CALL_SYNC_SUMMARY_MODEL", "gpt-5.6-sol")
-NOTION_VERSION = os.environ.get("NOTION_VERSION", "2022-06-28")
+# heading_4까지 받아들이고(2024년 추가) `after` 파라미터도 아직 유효한 버전.
+# 2026-03-11부터는 after 대신 position을 써야 하므로 그보다 앞 버전을 고정한다.
+NOTION_VERSION = os.environ.get("NOTION_VERSION", "2025-09-03")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "7870055402").strip()
 
 DRY_RUN = (os.environ.get("CALL_SYNC_DRY_RUN", "") or "").strip().lower() in {"1", "true", "yes"}
