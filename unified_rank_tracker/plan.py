@@ -442,6 +442,7 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
                 or (key is not None and (keyword, key) in specified))
 
     discovered, seen = {}, set()
+    branded_posts = set()
     for post in (posts or {}).values():
         key = plan_post_key(post.target, plan.channels)
         if key and post.date:
@@ -456,6 +457,9 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
         if is_branding(row.keyword) and not is_branding(keyword):
             keyword = row.keyword
         key = plan_post_key(target, plan.channels)
+        if key and is_branding(keyword):
+            # 시트에 사람이 표시한 브랜딩 글을 원문 제목으로 다시 추가하지 않는다.
+            branded_posts.add(key)
         identity = (keyword, key or target.key) if target and target.post else None
         if identity and identity in seen:
             continue
@@ -489,7 +493,7 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
 
     for channel in plan.channels:
         for key, post in discovered.items():
-            if key[:2] != channel.key:
+            if key[:2] != channel.key or key in branded_posts:
                 continue
             keyword = aliases.get(norm_keyword(post.keyword))
             if (not direct_target(keyword, channel) or not in_cycle(post.date, keyword, key)

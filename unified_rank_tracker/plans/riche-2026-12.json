@@ -113,9 +113,13 @@
     {
       "keyword": "분당여드름압출",
       "sections": [
-        "본블로그"
+        "본블로그",
+        "노출 카페"
       ],
-      "published": true
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/500159"
+      ]
     },
     {
       "keyword": "분당구한의원",

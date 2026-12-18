@@ -7,11 +7,11 @@ from types import SimpleNamespace
 from unittest import mock
 
 from unified_rank_tracker import main
-from unified_rank_tracker.archive import Row, is_branding, rows_for_today
+from unified_rank_tracker.archive import Post, Row, is_branding, rows_for_today
 from unified_rank_tracker.daily import incremental_requests, write_incremental
 from unified_rank_tracker.media import parse_target
 from unified_rank_tracker.observations import KST, ObservationStore
-from unified_rank_tracker.plan import load_plan
+from unified_rank_tracker.plan import build_plan_rows, load_plan
 from unified_rank_tracker.sheets import SheetsError, find_table
 
 DAY = date(2026, 12, 16)
@@ -124,6 +124,19 @@ class DailyTests(unittest.TestCase):
             self.assertEqual((result["ranked"], result["pending"], result["excluded"]), (1, 1, 1))
             self.assertEqual(updates(sheets.batch_update.call_args.args[1]), [(3, 4, None), (1, 4, "1위")])
             self.assertFalse(sheets.batch_update.call_args.kwargs["retry"])
+
+    def test_riche_cafe_keyword_and_manual_branding_take_precedence_over_shorter_title(self):
+        plan = load_plan("riche-2026-12.json")
+        link = "https://cafe.naver.com/fncad/500159"
+        target = parse_target(link)
+        keyword = "분당여드름압출"
+        entry = next(i for i in plan.keywords if i["keyword"] == keyword)
+        self.assertIn(link, entry["posts"])
+        self.assertIn(keyword, plan.targets_by_owner()["fncad"])
+        pool = {target.key: Post(DAY, keyword, target, "익명 카페 / 죽본맘", 0)}
+        existing = Row(keyword + " (브랜딩)", DAY, "익명 카페 / 죽본맘", link)
+        rows = build_plan_rows(plan, [existing], {}, posts=pool)
+        self.assertEqual([r.keyword for r in rows], [existing.keyword])
 
     def test_all_december_plans_use_cycle_and_lunia_matches_publication_count(self):
         plans = {}
