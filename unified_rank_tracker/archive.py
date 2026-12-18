@@ -62,6 +62,11 @@ def norm_keyword(keyword: str) -> str:
     return re.sub(r"\s+", "", keyword or "")
 
 
+def is_branding(keyword: str) -> bool:
+    """기획안 여부와 무관하게 A열에 표시한 브랜딩 칼럼은 순위 대상에서 제외한다."""
+    return "브랜딩" in norm_keyword(keyword)
+
+
 def norm_media(media: str) -> str:
     return re.sub(r"\s+", "", media or "")
 
@@ -119,16 +124,22 @@ def group_posts(posts) -> "OrderedDict[str, list]":
 
 def _pick_match(candidates, post, config=None):
     """기존 행 후보에서 이 글의 지난 순위를 이어받을 행의 위치를 고른다."""
-    # 1) 매체 표기가 같고 발행일도 같은 행
+    # 같은 날 같은 채널에 같은 키워드로 두 글을 쓴 경우도 글 번호를 우선한다.
     for idx, (_, candidate) in enumerate(candidates):
+        if candidate.url and parse_target(candidate.url).key == post.target.key:
+            return idx
+    candidates = [(idx, candidate) for idx, (_, candidate) in enumerate(candidates)
+                  if not candidate.url]
+    # 1) 매체 표기가 같고 발행일도 같은 행
+    for idx, candidate in candidates:
         if same_media(candidate.media, post.media, config) and candidate.date == post.date:
             return idx
     # 2) 매체 표기가 같은 행(표기 규칙이 바뀌어도 여기서 이어진다)
-    for idx, (_, candidate) in enumerate(candidates):
+    for idx, candidate in candidates:
         if same_media(candidate.media, post.media, config):
             return idx
     # 3) 발행일이 같은 행이 하나뿐이면 매체 표기가 달라도 이어받는다
-    same_date = [idx for idx, (_, candidate) in enumerate(candidates) if candidate.date == post.date]
+    same_date = [idx for idx, candidate in candidates if candidate.date == post.date]
     if len(same_date) == 1 and len(candidates) == 1:
         return same_date[0]
     return None
@@ -223,5 +234,7 @@ def rows_for_today(rows) -> dict:
     """오늘 하루 순위를 볼 대상: (정규화 키워드) -> [행 인덱스]"""
     targets = OrderedDict()
     for idx, row in enumerate(rows):
+        if is_branding(row.keyword):
+            continue
         targets.setdefault(norm_keyword(row.keyword), []).append(idx)
     return targets

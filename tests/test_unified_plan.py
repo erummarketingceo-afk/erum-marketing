@@ -53,7 +53,9 @@ class LoadPlanTest(unittest.TestCase):
         plan = load_plan("unified_rank_tracker/plans/riche-2026-12.json",
                          client_key="riche", cycle="2026-12")
         self.assertEqual(plan.client, "riche")
-        self.assertEqual(len(plan.channels), 4)
+        self.assertEqual(len(plan.channels), 5)
+        self.assertEqual({channel.channel_id for channel in plan.channels
+                          if channel.media == "익명 블로그"}, {"hanisa_jysang", "khdream7588"})
         self.assertEqual(len(plan.keywords), 60)
         self.assertTrue(all(entry["keyword"] for entry in plan.keywords))
         # 기획안 묶음 순서(본블로그 → 익명블 → 노출 카페 → NB블)를 지킨다.
@@ -706,7 +708,9 @@ class RaonnuriPlanTest(unittest.TestCase):
         self.assertEqual(start, date(2026, 12, 5))
         plan = load_plan(client["keyword_plan"]["path"], client_key="raonnuri",
                          cycle=f"{start.year}-{start.month:02d}")
-        self.assertEqual(len(plan.keywords), 36)
+        self.assertEqual(len(plan.keywords), 37)
+        self.assertIn(norm_keyword("365라온누리치과 2주년 송년회 (브랜딩 칼럼)"),
+                      plan.branding_keys())
         self.assertIn("365laonnuri", client["channel_ids"])
         official = next(c for c in plan.channels if c.channel_id == "365laonnuri")
         self.assertEqual(official.media, "실명 블로그")

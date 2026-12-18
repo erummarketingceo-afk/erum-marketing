@@ -85,7 +85,7 @@ class SheetClient:
                     status = int(status)
                 except (TypeError, ValueError):
                     status = None
-                if status is None or status < 500:
+                if status is None or (status < 500 and status != 429):
                     raise
                 last = exc
                 LOG.warning("%s 서버 오류(%s). 다시 시도합니다: %s", what, status, exc)
@@ -202,11 +202,14 @@ class SheetClient:
                           f"--values-json={json.dumps(rows, ensure_ascii=False)}",
                           "--input", input_mode])
 
-    def batch_update(self, sheet_id: str, requests: list) -> dict:
+    def batch_update(self, sheet_id: str, requests: list, *, retry=True) -> dict:
         if not requests:
             return {}
         self.clear_cache()  # 쓰기 뒤에는 다시 읽어야 한다(탭 복제 등).
         if self.backend == "google":
+            if not retry:
+                return self._google().spreadsheets().batchUpdate(
+                    spreadsheetId=sheet_id, body={"requests": requests}).execute()
             return self._google_call(
                 lambda: self._google().spreadsheets().batchUpdate(
                     spreadsheetId=sheet_id, body={"requests": requests}).execute(),
@@ -536,6 +539,13 @@ def ensure_cycle_tab(client: SheetClient, sheet_id: str, title: str, dates: list
     old_last = table["last_col"] if table else last_col
     ensure_grid_columns(client, sheet_id, new_tab, last_col)
     requests = [_update_header(table, new_tab["sheet_id"], header_row, dates, last_col)]
+    # 새 회차의 날짜와 빈 본문을 같은 요청에서 적용한다. 수집이 중간에 끊겨도
+    # 복제한 이전 달의 순위가 이번 달의 기입값으로 취급되지 않는다.
+    body = {"sheetId": new_tab["sheet_id"], "startRowIndex": header_row,
+            "startColumnIndex": 0, "endColumnIndex": max(old_last, last_col)}
+    requests.append({"unmergeCells": {"range": dict(body, endColumnIndex=1)}})
+    requests.append({"repeatCell": {"range": body, "cell": {},
+                                    "fields": "userEnteredValue,textFormatRuns"}})
     if old_last > last_col:
         requests.append({
             "updateCells": {

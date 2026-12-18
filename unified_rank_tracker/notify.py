@@ -49,6 +49,10 @@ def _client_line(client: dict) -> str:
     line += (f" / 노출 {client.get('ranked', 0)}"
              f" / 미노출 {client.get('미노출', 0)}"
              f" / 오류 {client.get('오류', 0)}")
+    if client.get("pending"):
+        line += f" / 미수집 {client['pending']}"
+    if client.get("excluded"):
+        line += f" / 브랜딩 제외 {client['excluded']}"
     return line
 
 
@@ -58,6 +62,7 @@ def build_message(summaries, day, run_url: str = "") -> str:
     if len(summaries) == 1:
         item = summaries[0]
         status = ("순위 수집 실패" if item.get("error") else
+                  "순위 수집 미완료" if item.get("complete") is False or item.get("오류") else
                   "발행 목록 정리 (순위 조회 안 함)" if item.get("rank_status") == "skipped" else
                   "순위 수집 완료")
         head = f"[{item.get('client', '?')}] {day.month}/{day.day} {status}"
@@ -70,7 +75,9 @@ def build_message(summaries, day, run_url: str = "") -> str:
         if item.get("sheet_id"):
             lines.extend(["", f"시트: {url}"])
     else:
-        lines = [f"{day.month}/{day.day} 8개 업체 순위 수집 완료", ""]
+        partial = any(s.get("error") or s.get("오류") or s.get("complete") is False for s in summaries)
+        status = "일부 미완료" if partial else "완료"
+        lines = [f"{day.month}/{day.day} {len(summaries)}개 업체 순위 수집 {status}", ""]
         lines.extend(_client_line(item) for item in summaries)
         failed = [item.get("client") for item in summaries if item.get("error")]
         if failed:

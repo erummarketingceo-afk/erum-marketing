@@ -172,20 +172,25 @@ def list_blog_entries(blog_id: str, count: int = 20, page: int = 1) -> list:
     5개만 돌려줘서 이번 달 글 대부분을 놓쳤다(2026-12-11 리체안). 30개를 넘게 원하면
     30개씩 여러 쪽을 읽는다.
     """
-    if count > LIST_PAGE_SIZES[-1]:
-        per = LIST_PAGE_SIZES[-1]
-        pages = -(-count // per)
-        entries, seen = [], set()
-        for number in range((page - 1) * pages + 1, page * pages + 1):
-            chunk = _list_page(blog_id, per, number)
-            fresh = [entry for entry in chunk if entry.log_no not in seen]
-            seen.update(entry.log_no for entry in fresh)
-            entries.extend(fresh)
-            if len(chunk) < per or not fresh:
-                break
-        return entries[:count]
-    per = next(size for size in LIST_PAGE_SIZES if size >= count)
-    return _list_page(blog_id, per, page)[:count]
+    if count <= 0 or page < 1:
+        return []
+    per = next((size for size in LIST_PAGE_SIZES if size >= count), LIST_PAGE_SIZES[-1])
+    # 40개씩 읽을 때 두 번째 묶음은 네이버 2쪽의 11번째 글부터 시작한다.
+    # API 쪽 수를 반올림해 건너뛰면 공용 블로그의 41~60번째 글이 누락된다.
+    start = (page - 1) * count
+    first, offset = divmod(start, per)
+    last = (start + count - 1) // per
+    entries, seen = [], set()
+    for index in range(first, last + 1):
+        chunk = _list_page(blog_id, per, index + 1)
+        for entry in chunk[offset:]:
+            if entry.log_no not in seen:
+                seen.add(entry.log_no)
+                entries.append(entry)
+        if len(chunk) < per:
+            break
+        offset = 0
+    return entries[:count]
 
 
 def _list_page(blog_id: str, count: int, page: int) -> list:

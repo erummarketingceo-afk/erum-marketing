@@ -15,7 +15,7 @@ MANY = ONE + [{"client": "송하림 세무사", "sheet_id": "1otGtJ", "rows": 5,
 class MessageTest(unittest.TestCase):
     def test_single_client_message(self):
         text = notify.build_message(ONE, DAY, run_url="https://github.com/x/y/actions/runs/1")
-        self.assertIn("[365온결치과] 12/10 순위 수집 완료", text)
+        self.assertIn("[365온결치과] 12/10 순위 수집 미완료", text)
         self.assertIn("행 43", text)
         self.assertIn("새 글 3", text)
         self.assertIn("노출 12", text)
@@ -29,7 +29,7 @@ class MessageTest(unittest.TestCase):
 
     def test_multi_client_message_lists_each_and_failures(self):
         text = notify.build_message(MANY, DAY)
-        self.assertIn("8개 업체 순위 수집 완료", text)
+        self.assertIn("3개 업체 순위 수집 일부 미완료", text)
         self.assertIn("송하림 세무사: 행 5", text)
         self.assertIn("이비안한의원: 실패", text)
         self.assertIn("실패: 이비안한의원", text)

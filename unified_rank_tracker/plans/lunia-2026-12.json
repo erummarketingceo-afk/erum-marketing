@@ -1,0 +1,309 @@
+{
+  "client": "lunia",
+  "cycle": "2026-12",
+  "source": {
+    "page_id": "2bc2ca3f-154a-81f1-b350-d84c74f2ef60",
+    "page_title": "루니아 경산점 키워드 기획안",
+    "toggle": "12~1월 키워드 기획안(내부용)",
+    "url": "https://app.notion.com/p/2bc2ca3f154a81f1b350d84c74f2ef60",
+    "fetched_at": "2026-12-16",
+    "note": "12/15~1/14 일반 30건과 상위노출 보장 10건을 첫 등장 순서대로 36개 검색어로 묶었다. 매니저 작성분은 12/16 경산리프팅 원문과 기획안 링크로 확인한 공식 블로그에서 탐색한다. 발행 표시 4건만 원문 주소를 연결했다. 죽본맘의 경산레이저제모와 수성구리프팅은 이번 회차 지정 글이며 원문 작성일은 각각 12/08, 12/09이다."
+  },
+  "channels": [
+    {
+      "name": "공식 블로그",
+      "kind": "blog",
+      "id": "risfy1977",
+      "media": "실명 블로그"
+    },
+    {
+      "name": "죽본맘",
+      "kind": "cafe",
+      "id": "fncad",
+      "club_id": "25103732",
+      "menu_id": "512",
+      "media": "익명 카페"
+    },
+    {
+      "name": "뷰룸",
+      "kind": "cafe",
+      "id": "rapiesta",
+      "club_id": "24023575",
+      "menu_id": "660",
+      "media": "익명 카페"
+    }
+  ],
+  "keywords": [
+    {
+      "keyword": "경산피부과의원",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194841"
+      ]
+    },
+    {
+      "keyword": "경산레이저제모",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/498824"
+      ]
+    },
+    {
+      "keyword": "경산리프팅",
+      "sections": [
+        "공식 블로그",
+        "죽본맘"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/risfy1977/224518882887"
+      ]
+    },
+    {
+      "keyword": "수성구리프팅",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/fncad/499030"
+      ]
+    },
+    {
+      "keyword": "수성구리쥬란",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산리쥬란",
+      "sections": [
+        "죽본맘",
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산여드름피부과",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산피부과",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산스킨부스터",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false,
+      "aliases": [
+        "경산스킨부스터(쥬베룩)"
+      ]
+    },
+    {
+      "keyword": "수성구보톡스",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산필러",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산보톡스",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산쥬베룩",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산수염제모",
+      "sections": [
+        "공식 블로그",
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "수성구피부과",
+      "sections": [
+        "죽본맘",
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산피부과추천",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "수성구레이저제모",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구 경산 세르프",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산여드름",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산피코토닝",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구 경산 쥬베룩볼륨",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산여드름흉터",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산남자레이저제모",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산기미제거",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산턱보톡스",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "시지피부과추천",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산입술필러",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산스킨보톡스",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산제모",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구 경산 실리프팅",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산젠틀맥스프로플러스",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산팔자필러",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산리투오",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구 경산 레디어스",
+      "sections": [
+        "공식 블로그"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "대구 경산 써마지",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "경산기미",
+      "sections": [
+        "죽본맘"
+      ],
+      "published": false
+    }
+  ]
+}

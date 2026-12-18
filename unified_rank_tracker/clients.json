@@ -466,7 +466,7 @@
       ],
       "post_lookback_days": 8,
       "keyword_plan": {
-        "path": "unified_rank_tracker/plans/raonnuri-2026-12.json"
+        "path": "unified_rank_tracker/plans/raonnuri-{cycle}.json"
       }
     },
     {
@@ -482,6 +482,9 @@
       },
       "sheet_id": "1_V6CdwFGGi5ZjWkCIMhgh9GJmzOUvpgq7op-RDjd0IU",
       "renewal_day": 10,
+      "keyword_plan": {
+        "path": "unified_rank_tracker/plans/shinederma-{cycle}.json"
+      },
       "brands": [
         "샤인더마",
         "전도영",
@@ -499,7 +502,6 @@
       },
       "sheet_id": "1mrjYldweItDYlRnPO9pavMZ4FIr2U8N6mQiOdgm-S0c",
       "renewal_day": 15,
-      "post_lookback_days": 30,
       "brands": [
         "에시르"
       ],
@@ -524,7 +526,7 @@
         "강원장"
       ],
       "keyword_plan": {
-        "path": "unified_rank_tracker/plans/lunia-2026-11.json"
+        "path": "unified_rank_tracker/plans/lunia-{cycle}.json"
       }
     },
     {
@@ -574,7 +576,7 @@
         }
       ],
       "keyword_plan": {
-        "path": "unified_rank_tracker/plans/ongyeol-2026-12.json"
+        "path": "unified_rank_tracker/plans/ongyeol-{cycle}.json"
       },
       "channels": [
         {
@@ -634,6 +636,7 @@
       ],
       "channel_ids": [
         "hanisa_jysang",
+        "khdream7588",
         "ekdowna735",
         "daptimex12"
       ],
@@ -646,7 +649,7 @@
         }
       ],
       "keyword_plan": {
-        "path": "unified_rank_tracker/plans/riche-2026-12.json"
+        "path": "unified_rank_tracker/plans/riche-{cycle}.json"
       }
     }
   ],
@@ -659,7 +662,8 @@
     "nailchampion": "실명블로그",
     "risfy1977": "실명블로그",
     "ekdowna735": "실명블로그",
-    "hanisa_jysang": "실명블로그",
+    "hanisa_jysang": "익명블로그",
+    "khdream7588": "익명블로그",
     "hrhrhrhrhr09": "실명블로그",
     "scoreii59": "실명블로그",
     "drfenfox": "익명블로그",
@@ -668,7 +672,9 @@
     "yulya_minayeva_94": "익명블로그",
     "daptimex12": "익명블로그"
   },
+  "shared_board_owners": ["rapiesta"],
   "cafe_names": {
+    "rapiesta": "뷰룸",
     "cjyeonsu": "충주시닷컴",
     "fncad": "죽본맘",
     "remonterrace": "레몬테라스"

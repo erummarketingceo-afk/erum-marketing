@@ -1,6 +1,8 @@
 import unittest
 from datetime import date, datetime, timedelta, timezone
+from unittest import mock
 
+from unified_rank_tracker import discover
 from unified_rank_tracker.discover import (
     BlogEntry,
     classify,
@@ -56,6 +58,30 @@ class TitleTest(unittest.TestCase):
     def test_derive_keyword_is_short(self):
         keyword = derive_keyword("가" * 60)
         self.assertLessEqual(len(keyword), 30)
+
+
+class BlogPaginationTest(unittest.TestCase):
+    @staticmethod
+    def page(blog_id, count, page):
+        start = (page - 1) * count
+        return [entry(i, "분당피부한의원", day=4, blog=blog_id)
+                for i in range(start + 1, min(start + count, 115) + 1)]
+
+    def test_logical_pages_are_contiguous_even_when_api_page_size_differs(self):
+        with mock.patch.object(discover, "_list_page", side_effect=self.page):
+            for size in (12, 30, 40, 60):
+                with self.subTest(size=size):
+                    posts = [item for page in range(1, 115 // size + 3)
+                             for item in discover.list_blog_entries("daptimex12", size, page)]
+                    self.assertEqual([int(item.log_no) for item in posts], list(range(1, 116)))
+
+    def test_dap_publication_date_found_between_logical_pages(self):
+        discover.clear_cache()
+        self.addCleanup(discover.clear_cache)
+        with mock.patch.object(discover, "_list_page", side_effect=self.page), \
+                mock.patch.object(discover, "_get", side_effect=AssertionError("unexpected post lookup")):
+            for log_no in ("41", "60", "101", "115"):
+                self.assertEqual(discover.cached_blog_post_date("daptimex12", log_no), date(2026, 12, 4))
 
 
 class ClassifyTest(unittest.TestCase):
@@ -148,10 +174,6 @@ class DiscoverTest(unittest.TestCase):
         self.assertEqual(posts, [])
 
     def test_shared_blog_is_listed_once_for_many_clients(self):
-        from unittest import mock
-
-        from unified_rank_tracker import discover
-
         discover.clear_cache()
         calls = []
 
@@ -162,7 +184,8 @@ class DiscoverTest(unittest.TestCase):
                               url=f"https://blog.naver.com/{blog_id}/1")]
 
         channel = Channel(owner="daptimex12", kind="blog", mode="공용")
-        with mock.patch.object(discover, "list_blog_entries", side_effect=fake_list):
+        with mock.patch.object(discover, "list_blog_entries", side_effect=fake_list), \
+                mock.patch.object(discover, "post_text", return_value=""):
             for _ in range(3):
                 discover.discover_posts([channel], set(), DATES, [], CONFIG,
                                         no_speaker=False)

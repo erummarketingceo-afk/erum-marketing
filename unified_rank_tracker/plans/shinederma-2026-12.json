@@ -1,0 +1,192 @@
+{
+  "client": "shinederma",
+  "cycle": "2026-12",
+  "source": {
+    "page_title": "샤인더마 키워드 기획안",
+    "toggle": "12월 키워드 기획안(내부용)",
+    "fetched_at": "2026-12-16",
+    "note": "12/10~1/8 블로그 2건과 카페 18건을 기획안 순서대로 수록했다. 채널 미지정 블로그 글은 두 전용 채널에서 찾는다. 발행시트와 원문 목록에서 12/10~12/15 뷰룸 4건과 공식 블로그 2건을 확인했다. 원고 참고 링크와 회차 전 글은 제외했다."
+  },
+  "channels": [
+    {
+      "name": "공식 블로그 11",
+      "kind": "blog",
+      "id": "shinederma11",
+      "media": "실명 블로그"
+    },
+    {
+      "name": "공식 블로그 12",
+      "kind": "blog",
+      "id": "shinederma12",
+      "media": "실명 블로그"
+    },
+    {
+      "name": "뷰룸",
+      "kind": "cafe",
+      "id": "rapiesta",
+      "club_id": "24023575",
+      "menu_id": "660"
+    }
+  ],
+  "keywords": [
+    {
+      "keyword": "왕십리스킨부스터",
+      "sections": [
+        "공식 블로그 11",
+        "공식 블로그 12"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "청량리리투오",
+      "sections": [
+        "공식 블로그 11",
+        "공식 블로그 12"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "왕십리피부과",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194731"
+      ]
+    },
+    {
+      "keyword": "왕십리슈링크",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": true,
+      "posts": [
+        "https://cafe.naver.com/rapiesta/194734"
+      ]
+    },
+    {
+      "keyword": "왕십리점제거",
+      "sections": [
+        "공식 블로그 11",
+        "뷰룸"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/shinederma11/224516233908",
+        "https://cafe.naver.com/rapiesta/194783"
+      ]
+    },
+    {
+      "keyword": "상왕십리여드름",
+      "sections": [
+        "공식 블로그 11",
+        "뷰룸"
+      ],
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/shinederma11/224517715990",
+        "https://cafe.naver.com/rapiesta/194842"
+      ]
+    },
+    {
+      "keyword": "성동구울쎄라",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "왕십리리쥬란",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "왕십리수염레이저제모",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "왕십리피부과의원",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "성동구써마지",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "왕십리브라질리언제모",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "청량리보톡스",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "왕십리필러",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "상왕십리역피부과",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "서울 왕십리 힐로웨이브",
+      "sections": [
+        "공식 블로그 12",
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "왕십리레이저제모",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "청량리여드름",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "청량리써마지",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    },
+    {
+      "keyword": "동대문구레이저제모",
+      "sections": [
+        "뷰룸"
+      ],
+      "published": false
+    }
+  ]
+}

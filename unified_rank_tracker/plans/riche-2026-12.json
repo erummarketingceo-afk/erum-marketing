@@ -7,8 +7,8 @@
     "page_title": "리체안 한의원 키워드 기획안",
     "toggle": "12월 키워드 기획안(내부용)",
     "url": "https://app.notion.com/p/2172ca3f154a83e1b355818f9928fb83",
-    "fetched_at": "2026-12-11",
-    "note": "노션 토글 '12월 키워드 기획안(내부용)'의 4묶음(본블로그/익명블/노출 카페/NB블)을 그대로 옮겼다. 하위 항목 중 자리표시자 '치료 사례 1~7', '교체 예정', '메인키워드 재업', '(후보)', 안내문은 뺐다. 취소선(발행 완료) 항목은 순위 추적을 이어가려고 남겼다."
+    "fetched_at": "2026-12-16",
+    "note": "노션 12월 내부용 기획안의 본블로그, 익명블, 노출 카페, NB블에서 핵심 키워드 60개를 정리했다. 치료 사례 번호, 교체 예정, 메인키워드 재업, 후보와 안내 문구는 제외했다. published는 노션 취소선 표시다. 실제 행은 발행이 확인된 글만 만든다. 익명블은 기획안에 명시된 khdream7588과 실제 12월 글이 확인된 hanisa_jysang을 함께 추적한다. NB블의 posts에는 12월 16일까지 확인한 DAP 글을 제목 첫 구절 기준으로 연결했다."
   },
   "channels": [
     {
@@ -21,6 +21,12 @@
       "name": "익명블",
       "kind": "blog",
       "id": "hanisa_jysang",
+      "media": "익명 블로그"
+    },
+    {
+      "name": "익명블",
+      "kind": "blog",
+      "id": "khdream7588",
       "media": "익명 블로그"
     },
     {
@@ -138,7 +144,10 @@
         "본블로그",
         "NB블"
       ],
-      "published": true
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224502643117"
+      ]
     },
     {
       "keyword": "수내여드름피부과",
@@ -251,14 +260,14 @@
       "sections": [
         "노출 카페"
       ],
-      "published": false
+      "published": true
     },
     {
       "keyword": "정자역피부과",
       "sections": [
         "노출 카페"
       ],
-      "published": false
+      "published": true
     },
     {
       "keyword": "분당여드름한의원",
@@ -266,7 +275,10 @@
         "노출 카페",
         "NB블"
       ],
-      "published": true
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224509189991"
+      ]
     },
     {
       "keyword": "수내동피부과",
@@ -287,7 +299,7 @@
       "sections": [
         "노출 카페"
       ],
-      "published": false
+      "published": true
     },
     {
       "keyword": "분당편평사마귀",
@@ -301,7 +313,7 @@
       "sections": [
         "노출 카페"
       ],
-      "published": false
+      "published": true
     },
     {
       "keyword": "정자동한의원",
@@ -343,77 +355,110 @@
       "sections": [
         "NB블"
       ],
-      "published": false
+      "published": false,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224509760093"
+      ]
     },
     {
       "keyword": "분당여드름치료",
       "sections": [
         "NB블"
       ],
-      "published": true
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224510870395"
+      ]
     },
     {
       "keyword": "서현여드름",
       "sections": [
         "NB블"
       ],
-      "published": true
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224510916377"
+      ]
     },
     {
       "keyword": "서현역여드름",
       "sections": [
         "NB블"
       ],
-      "published": true
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224509782413"
+      ]
     },
     {
       "keyword": "서현여드름한의원",
       "sections": [
         "NB블"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224514863751"
+      ]
     },
     {
       "keyword": "서현역여드름한의원",
       "sections": [
         "NB블"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224515417658"
+      ]
     },
     {
       "keyword": "수내피부한의원",
       "sections": [
         "NB블"
       ],
-      "published": true
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224502726737"
+      ]
     },
     {
       "keyword": "수내여드름",
       "sections": [
         "NB블"
       ],
-      "published": true
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224511603145"
+      ]
     },
     {
       "keyword": "분당피부한의원",
       "sections": [
         "NB블"
       ],
-      "published": true
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224502825447"
+      ]
     },
     {
       "keyword": "성남여드름",
       "sections": [
         "NB블"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224516711883"
+      ]
     },
     {
       "keyword": "수내동여드름",
       "sections": [
         "NB블"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224516746120"
+      ]
     },
     {
       "keyword": "서현편평사마귀",
@@ -434,7 +479,10 @@
       "sections": [
         "NB블"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224518833136"
+      ]
     },
     {
       "keyword": "백현동피부과",
@@ -455,7 +503,10 @@
       "sections": [
         "NB블"
       ],
-      "published": false
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224518879147"
+      ]
     },
     {
       "keyword": "서현역여드름치료",
@@ -476,7 +527,10 @@
       "sections": [
         "NB블"
       ],
-      "published": true
+      "published": true,
+      "posts": [
+        "https://blog.naver.com/daptimex12/224504048577"
+      ]
     },
     {
       "keyword": "정자역여드름한의원",

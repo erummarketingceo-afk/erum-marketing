@@ -1,7 +1,30 @@
 # 통합 상위노출 트래커 (unified_rank_tracker)
 
 8개 업체의 네이버 통합검색 상위노출을 재계약일 기준 회차(한 달)로 기록한다.
-GitHub Actions `unified-rank-tracker.yml` 이 3시간 간격(KST 00:15부터)과 수동 실행으로 돈다.
+Windows 작업 스케줄러의 `Erum Unified Rank Tracker`가 매일 한국 시간 09시 15분에 시작한다.
+
+## Windows 운영
+
+- 저장소 루트에서 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\register_tracker.ps1`로 등록한다.
+  로그인된 사용자의 권한으로 실행하며, 시작 시간을 놓친 경우 로그인 3분 뒤 당일 작업을 보충한다.
+- `C:\work\erum-secrets\tracker.env`에 `GOOGLE_SERVICE_ACCOUNT_FILE`, `TELEGRAM_BOT_TOKEN`,
+  `TELEGRAM_CHAT_ID`를 둔다. 서비스 계정 키와 환경 파일은 저장소 밖에 둔다.
+- `scripts\run_tracker.ps1 -Client all`은 업체마다 별도의 프로세스를 순서대로 실행한다.
+  검색 간격은 50~65초다. 중복 실행을 잠그고 12시간까지 허용한다.
+  한 업체의 설정 오류는 나머지 업체에 영향을 주지 않는다. 검색 차단이 지속되면 남은 업체도 중지한다.
+  로그와 종합 결과는 `logs/`에 남기고 텔레그램으로 종합 보고를 한 번 보낸다.
+- 기획안 파일명은 계약 회차의 시작월을 쓴다. 다음 회차 전에 해당 업체의 `plans/<업체>-YYYY-MM.json`을 준비한다.
+  기획안 누락 시 이전 회차의 내용을 복제하지 않고 해당 업체만 오류로 보고한다.
+- 기존 회차는 날짜와 글 주소가 확인된 행을 대상으로 빈칸과 `오류`만 채운다. 순위와 `미노출`은 유지한다.
+  A열에 `브랜딩`이 포함된 행은 병합된 하위 행까지 검색과 재시도에서 제외한다.
+  해당 행의 날짜 열에 있던 순위·미노출·오류만 비우며, 발행일·링크·수식은 보존한다.
+- 같은 날 재실행하면 `rank-progress/observations/`에서 실측 결과를 먼저 읽는다.
+  과거 복구는 환경 변수를 설정한 뒤 아래 명령으로 먼저 검사한다. 실행하려면 `--dry-run`을 뺀다.
+  저장된 날짜·업체·검색어·검색 방식이 일치하는 경우에만 기록한다. 실측 자료가 없으면 빈칸으로 남고 종료 코드는 1이다.
+
+```powershell
+.\.venv\Scripts\python.exe -m unified_rank_tracker.main --client all --date 2026-12-16 --replay-only --progress-dir rank-progress --no-notify --dry-run
+```
 
 ## 시트 구조 (`1번 구조`, 2026-12-09 시범)
 
@@ -247,14 +270,10 @@ python -m unittest discover -s tests -t .                        # 테스트
 - `cycle.py` 회차(재계약일 기준 한 달) 계산
 - `clients.json` 업체·시트·채널·매체 구분 설정
 
-## 403 차단 복구 재시도 (`rank-retry.yml`)
+## 수동 복구
 
-- 네이버는 GitHub Actions 서버 IP를 통째로 막을 때가 있다. 이때는 검색 간격과 상관없이 첫 요청부터 403이 난다.
-- 실행마다 새 서버(새 IP)를 받으므로, KST 10:00~23:50에 10분마다 재시도 실행이 돈다(기본 업체: riche, 저장소 변수 `RANK_RETRY_CLIENTS` 로 변경).
-- 재시도 실행은 시트를 읽기 전에 확인 검색을 1번만 한다. 막혔으면 시트를 건드리지 않고 바로 끝낸다.
-- 통과하면 그날 아직 못 본 키워드와 `오류` 칸만 키워드당 45~65초 간격으로 조회한다. 중간에 한 번 막히면 받은 값만 적고 멈추고, 다음 실행이 이어받는다.
-- 그날 검색을 마친 키워드는 Actions 캐시(`rank-progress-날짜-*`)에 남는다. 모든 키워드를 확인하면 그날은 더 검색하지 않고, 끝낸 실행에서 텔레그램으로 한 번 알린다.
-- 이미 받은 그날 순위는 재시도에서 차단이 겹쳐도 지우지 않는다.
+`rank-retry.yml`은 Windows 작업과 동시에 쓰지 않도록 수동 실행만 허용한다.
+차단 확인 시 검색을 중지한다. 당일 PC에 저장한 검색 결과는 해당 PC에서 복구한다.
 
 ## 기획안 발행 글 찾기 기준 (2026-12-11 보강)
 

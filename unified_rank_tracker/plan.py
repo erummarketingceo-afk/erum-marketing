@@ -40,7 +40,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
-from .archive import Post, Row, norm_keyword
+from .archive import Post, Row, is_branding, norm_keyword
 from .media import (
     Target,
     channel_label,
@@ -60,7 +60,7 @@ BRANDING_SUFFIX = " (브랜딩 칼럼)"
 
 def branding_label(keyword: str) -> str:
     text = str(keyword or "").strip()
-    return text if text.endswith(BRANDING_SUFFIX.strip()) else text + BRANDING_SUFFIX
+    return text if is_branding(text) else text + BRANDING_SUFFIX
 
 
 class PlanError(RuntimeError):
@@ -119,7 +119,8 @@ class KeywordPlan:
 
     def branding_keys(self) -> set:
         """순위를 잡지 않는 브랜딩 칼럼 키워드(정규화)."""
-        return {norm_keyword(entry["keyword"]) for entry in self.keywords if entry.get("branding")}
+        return {norm_keyword(entry["keyword"]) for entry in self.keywords
+                if entry.get("branding") or is_branding(entry["keyword"])}
 
     def labels(self, config: dict) -> dict:
         return {channel.key: plan_label(channel, config) for channel in self.channels}
@@ -135,6 +136,10 @@ def _norm(text) -> str:
 
 def load_plan(path, client_key: str = "", cycle: str = "") -> KeywordPlan:
     """기획안 JSON 을 읽는다. 형식이 틀리면 PlanError 로 멈춘다(엉뚱한 행을 만들지 않는다)."""
+    if "{cycle}" in str(path):
+        if not re.fullmatch(r"\d{4}-(?:0[1-9]|1[012])", cycle):
+            raise PlanError("기획안 회차는 YYYY-MM 형식이어야 합니다.")
+        path = str(path).replace("{cycle}", cycle)
     plan_path = Path(path)
     if not plan_path.is_absolute():
         if str(path).startswith("unified_rank_tracker"):
@@ -179,6 +184,8 @@ def load_plan(path, client_key: str = "", cycle: str = "") -> KeywordPlan:
         entry["keyword"] = keyword
         entry["sections"] = list(entry.get("sections") or [])
         entry["aliases"] = list(entry.get("aliases") or [])
+        if is_branding(keyword):
+            entry["branding"] = True
         keywords.append(entry)
     if not keywords:
         raise PlanError(f"기획안에 키워드가 없습니다: {path}")
@@ -258,6 +265,11 @@ def plan_pool(plan: KeywordPlan, dates, channel_info: dict, config: dict, client
             boards, set(), dates, [], config, max_new=300,
             title_keywords=_cafe_keywords(channel_info, lexicon, plan),
             lexicon=lexicon, lookback_days=lookback_days, target_keywords_by_owner=targets))
+    # 같은 게시판을 여러 업체가 쓸 때 다른 업체의 글을 교차 노출로 오인하지 않는다.
+    allowed = {owner: {norm_keyword(word) for word in words} for owner, words in targets.items()}
+    shared = set(config.get("shared_board_owners") or ())
+    posts = [post for post in posts if post.target.kind != "cafe" or post.target.owner not in shared
+             or norm_keyword(post.keyword) in allowed.get(post.target.owner, set())]
     pool = {post.target.key: post for post in posts}
     # 카페 글 주소가 슬러그(fncad)가 아니라 숫자 아이디(25103732)로 와도 같은 글로 찾게 한다.
     for post in posts:
@@ -420,9 +432,14 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
                        for phrase in [entry["keyword"], *entry.get("aliases", [])]]
     topics = [alias for entry in plan.keywords for alias in entry.get("aliases", [])]
 
-    def in_cycle(when):
-        # 이번 회차 발행 글만 발행 타겟이다. 지난달 이전 글은 실제 노출이 확인될 때만 남는다.
-        return cycle_start is None or when is None or when >= cycle_start
+    # 이번 기획안에서 직접 지정한 글은 실제 작성일을 유지한다. 특히 이전에 작성한
+    # 제휴 카페 글을 이번 회차에 수정 발행한 경우까지 전체 조회 기간을 늘리지 않는다.
+    specified = {(entry["keyword"], plan_post_key(parse_target(url), plan.channels))
+                 for entry in plan.keywords for url in entry.get("posts", [])}
+
+    def in_cycle(when, keyword, key):
+        return (cycle_start is None or when is None or when >= cycle_start
+                or (key is not None and (keyword, key) in specified))
 
     discovered, seen = {}, set()
     for post in (posts or {}).values():
@@ -436,6 +453,8 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
         if not (target and target.post) and not ranked:
             continue
         keyword = aliases.get(norm_keyword(row.keyword), row.keyword)
+        if is_branding(row.keyword) and not is_branding(keyword):
+            keyword = row.keyword
         key = plan_post_key(target, plan.channels)
         identity = (keyword, key or target.key) if target and target.post else None
         if identity and identity in seen:
@@ -462,7 +481,7 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
                 verified_keyword = derive_keyword(title, target_keywords=planned_phrases,
                                                     planned_prefix_only=True, topic_phrases=topics)
         direct = bool(aliases.get(norm_keyword(verified_keyword)) == keyword
-                      and direct_target(keyword, channel) and in_cycle(when))
+                      and direct_target(keyword, channel) and in_cycle(when, keyword, key))
         groups.setdefault(keyword, []).append(
             Row(keyword, when, (post.media if post else "") or row.media,
                 row.url, dict(row.ranks), target=target, channel=channel.key if direct else None,
@@ -473,7 +492,7 @@ def build_plan_rows(plan: KeywordPlan, existing_rows, config: dict, posts=None,
             if key[:2] != channel.key:
                 continue
             keyword = aliases.get(norm_keyword(post.keyword))
-            if (not direct_target(keyword, channel) or not in_cycle(post.date)
+            if (not direct_target(keyword, channel) or not in_cycle(post.date, keyword, key)
                     or (keyword, key) in seen):
                 continue
             groups[keyword].append(Row(keyword, post.date, post.media or labels[channel.key],

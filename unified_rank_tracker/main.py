@@ -31,6 +31,7 @@ from .archive import (
     Row,
     build_rows,
     insert_after_group,
+    is_branding,
     norm_keyword,
     read_archive_posts,
 )
@@ -54,6 +55,8 @@ from .discover import (cached_board_titles, cached_title, derive_keyword, discov
 from .history import post_urls as history_urls
 from .history import read_history, record as record_history, seen_keys
 from .layout import normalize_cycle_tab
+from .daily import missing, write_incremental
+from .observations import ObservationStore
 from .master import MASTER_SHEET_ID, MASTER_TAB, channels_from_declared, read_channels
 from .media import (apply_cafe_contract, is_mixed, media_label, normalize_class,
                     parse_target, same_media)
@@ -220,6 +223,8 @@ def clean_keywords(rows, lexicon, target_keywords=(), title_reader=None) -> int:
     fixed = 0
     for row in rows or ():
         keyword = str(getattr(row, "keyword", "") or "")
+        if is_branding(keyword):
+            continue
         # 한 낱말이거나 두 낱말짜리 짧은 말은 사람이 고른 키워드일 수 있어 건드리지 않는다.
         as_sentence = bool(keyword) and (is_sentence(keyword) or len(keyword.split()) > 2
                                         or len(keyword) > 20)
@@ -469,7 +474,7 @@ def write_table(sheets: SheetClient, sheet_id: str, tab_title: str, dates: list,
 
 
 def record_plan_results(plan, keyword, rows, indexes, findings, effective, speakers, day, summary,
-                        cycle_start=None):
+                        cycle_start=None, keep_existing=False):
     """검색 카드에서 실제 확인한 글 번호에만 순위를 쓰고 누락된 우리 글을 붙인다."""
     def key_of(target):
         return (plan_post_key(target, plan.channels) or target.key) if target and target.post else None
@@ -487,6 +492,9 @@ def record_plan_results(plan, keyword, rows, indexes, findings, effective, speak
         finding = best.get(key)
         if key:
             existing.add(key)
+        if keep_existing and not missing(row.ranks.get(day)):
+            summary["kept"] += 1
+            continue
         if finding is None:
             row.ranks[day] = "미노출"
             continue
@@ -546,8 +554,8 @@ def finish_plan_rows(plan, rows, checked, day, *, full_run, keep_current_ranks=F
     kept = []
     for row in rows:
         key = norm_keyword(row.keyword)
-        if key in branding:
-            if row.channel is None:
+        if key in branding or is_branding(row.keyword):
+            if row.channel is None and key in branding:
                 LOG.info("[기획안 정리] 브랜딩 칼럼 지정 글 아님=%s / %s", row.keyword, row.url)
                 continue
             row.ranks = {}
@@ -601,13 +609,35 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             return idle_summary(name, sheet_id, "blocked_probe")
         time.sleep(random.uniform(args.delay_min, args.delay_max))
 
+    # 기획안이 없을 때 이전 회차의 순위가 새 탭에 복제되는 것을 막는다.
+    published_only = getattr(args, "published_only", False)
+    only_errors = getattr(args, "only_errors", False)
+    incremental = only_errors and published_only
+    replay = getattr(args, "replay_only", False)
+    live_today = getattr(args, "live_today", False)
+    plan = None
+    plan_setting = client.get("keyword_plan") or {}
+    if plan_setting:
+        cycle_label = f"{start.year}-{start.month:02d}"
+        plan = load_plan(plan_setting["path"], client_key=client["key"], cycle=cycle_label)
+        LOG.info("[%s] 기획안 %s, 키워드 %d개", name, cycle_label, len(plan.keywords))
+    store = (ObservationStore(progress_dir, day, client["key"], plan is not None)
+             if progress_dir and only_errors else None)
+    if replay and store is None:
+        raise ValueError("--replay-only requires --progress-dir and --only-errors")
+    if live_today and not replay and day != datetime.now(KST).date():
+        raise SheetsError("KST 기준일이 달라 실시간 검색을 중지했습니다.")
+    if replay and not find_tab(sheets.metadata(sheet_id), title):
+        raise SheetsError("복구할 회차 탭이 없습니다.")
     ensured = ensure_cycle_tab(sheets, sheet_id, title, dates, dry_run=args.dry_run)
     tab = ensured["tab"]
     tab_title_actual = tab["title"]
     # 기존 탭을 그대로 쓰면 옛 머리글·파란 배경·잘못된 조건부 서식이 남는다.
     # 순위를 읽기 전에 온결치과(`26년 12월`)와 같은 디자인으로 맞춰 둔다.
-    design = normalize_cycle_tab(sheets, sheet_id, tab_title_actual, day, dates,
-                                 dry_run=args.dry_run)
+    design = {}
+    if not incremental or ensured["created"]:
+        design = normalize_cycle_tab(sheets, sheet_id, tab_title_actual, day, dates,
+                                     dry_run=args.dry_run)
 
     values = sheets.values(sheet_id, f"'{tab_title_actual}'!A1:ZZ1000")
     table = find_table(values, day)
@@ -635,25 +665,20 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         return cached_title(target)
 
     title_reader = None if getattr(args, "no_titles", False) else read_post_title
-    # 업체에 `keyword_plan` 이 있으면 그 달 기획안 키워드로 행을 만든다(제목에서 키워드를 뽑지 않는다).
-    plan = None
-    plan_setting = client.get("keyword_plan") or {}
-    if plan_setting:
-        cycle_label = f"{start.year}-{start.month:02d}"
-        # 경로에 `{cycle}` 을 두면 회차마다 그 이름의 파일을 찾는다(기획안 파일은 회차별로 다르다).
-        plan_path = str(plan_setting.get("path") or "").replace("{cycle}", cycle_label)
-        plan = load_plan(plan_path, client_key=client["key"], cycle=cycle_label)
-        LOG.info("[%s] 키워드 기획안 '%s': 키워드 %d개 × 매체 %d개", name,
-                 plan.source.get("toggle") or plan.path, len(plan.keywords),
-                 len(plan.channels))
-    cleaned = 0 if plan is not None else clean_keywords(
-        existing_all, lexicon, target_keywords=target_keywords, title_reader=title_reader)
+    if plan is None and not incremental:
+        clean_keywords(existing_all, lexicon, target_keywords=target_keywords, title_reader=title_reader)
     existing = [] if ensured["created"] else existing_all
     blank_rows = len(existing_all)
 
     block = find_channel_block(values, header_row)
     declared_channels = (block["channels"] if block else None) or client.get("channels") or []
     master_channels = load_master(sheets, config, args)
+    if incremental and not master_channels and not getattr(args, "no_master", False):
+        raise SheetsError("마스터 채널을 읽지 못해 순위 기록을 보류합니다.")
+    if published_only:
+        foreign = {(channel.kind, channel.owner) for channel in master_channels
+                   if channel.client and channel.client != client["key"] and not channel.is_shared}
+        existing = [row for row in existing if parse_target(row.url).key[:2] not in foreign]
     if master_channels:
         channel_info = master_channel_config(master_channels, client, config)
         LOG.info("[%s] 마스터 시트 기준 채널 %d개(전용 %d / 공용 %d), 우리 화자 %d개, 다른 업체 화자 %d개%s",
@@ -705,7 +730,12 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     new_posts = []
     cafe_filled = 0
     deleted = set()
-    if plan is not None:
+    if replay:
+        # 과거 복구에 현재 발행 목록과 새로 발견한 글을 섞지 않는다.
+        rows = [Row(r.keyword, r.date, r.media, r.url, dict(r.ranks), target=parse_target(r.url))
+                for r in existing if r.url and r.date and r.date <= day]
+        pool = {}
+    elif plan is not None:
         # 순위와 무관하게 실제 발행이 확인된 키워드와 매체만 먼저 구성한다.
         pool = plan_pool(plan, dates, channel_info, effective, client, lookback_days=lookback)
         rows = build_plan_rows(plan, existing, effective, posts=pool, title_lookup=title_reader,
@@ -714,7 +744,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     else:
         archive_values = read_archive_values(sheets, sheet_id)
         archive_posts = read_archive_posts(archive_values, day, config=effective)
-        rank_posts = posts_from_rows(existing_all, effective)
+        rank_posts = posts_from_rows(existing if published_only else existing_all, effective)
         posts = merge_posts(archive_posts, rank_posts)
         if archive_posts or rank_posts:
             LOG.info("[%s] 발행 글 %d건(발행 시트 %d건, 회차 탭 %d건)", name, len(posts),
@@ -743,6 +773,16 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         # 카페 혼합 행은 순위 조회 전에 본문(+OCR)으로 실명/익명을 먼저 정한다.
         cafe_filled = fill_cafe_speakers(rows, effective, channel_info.get("speakers") or {})
         pool = {post.target.key: post for post in posts}
+    if published_only:
+        rows = [r for r in rows if r.target and r.target.post and r.date and r.date <= day]
+    branding = plan.branding_keys() if plan else set()
+    if plan:
+        branding.update(alias for alias, canonical in plan.aliases().items()
+                        if is_branding(canonical))
+    branding.update(norm_keyword(r.keyword) for r in rows if is_branding(r.keyword))
+    for row in rows:
+        if norm_keyword(row.keyword) in branding:
+            row.ranks.clear()
     master_id = (config.get("master") or {}).get("sheet_id") or MASTER_SHEET_ID
     summary = {"client": name, "sheet_id": sheet_id, "tab": tab_title_actual,
                "cycle": f"{start.isoformat()}~{end.isoformat()}", "created": ensured["created"],
@@ -757,7 +797,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
     start_row = header_row + 1
     write_common = dict(blank_rows=blank_rows, dry_run=args.dry_run,
                         start_row=start_row, last_col=table["last_col"])
-    remember_history = (not args.skip_collect
+    remember_history = not replay and (not args.skip_collect
                         or bool(getattr(args, "seed_history", False))) and not getattr(
                             args, "no_master", False)
 
@@ -773,9 +813,21 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         except Exception as exc:  # noqa: BLE001 - 이력이 없어도 트래커는 돌아야 한다
             LOG.warning("[%s] 수집 이력을 남기지 못했습니다: %s", name, exc)
 
+    def persist(current):
+        if incremental:
+            write_incremental(sheets, sheet_id, tab, day, values, links, current,
+                              plan.aliases() if plan and not replay else {}, args.dry_run)
+        else:
+            write_table(sheets, sheet_id, tab_title_actual, dates, current, **write_common)
+        remember(current)
+
     if not rows and plan is None:
         LOG.info("[%s] 이번 회차에 옮길 글이 없습니다. 시트만 정리하고 끝냅니다.", name)
-        write_table(sheets, sheet_id, tab_title_actual, dates, [], **write_common)
+        if incremental and today_col is not None:
+            persist([])
+        elif not incremental:
+            write_table(sheets, sheet_id, tab_title_actual, dates, [], **write_common)
+        summary["complete"] = True
         return summary
 
     if today_col is None:
@@ -783,8 +835,9 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                   name, tab_title_actual, day.isoformat())
         summary["errors"].append(f"오늘 날짜 열 없음({day.isoformat()})")
         summary["rows"] = len(rows)
-        write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
-        remember(rows)
+        summary["error"] = summary["errors"][-1]
+        if not incremental:
+            persist(rows)
         return summary
 
     if args.skip_collect or getattr(args, "seed_history", False):
@@ -801,26 +854,25 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                 return summary
             summary["오류"] = sum(row.ranks.get(day) == "오류" for row in rows)
         summary["rows"] = len(rows)
-        write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
-        remember(rows)
+        persist(rows)
         return summary
 
     # 검색 결과 판별에 쓸 글 풀: 이번 회차 밖의 글도 포함한다(기획안 모드는 채널 글 목록).
     group_keys = OrderedDict()
-    if plan is not None:
+    if plan is not None and not published_only:
         # 발행 타겟 행이 없는 기획안 검색어도 실제 교차 노출을 확인한다. 브랜딩 칼럼은 검색하지 않는다.
         for entry in plan.keywords:
             keyword = entry["keyword"]
-            if entry.get("branding"):
+            if norm_keyword(keyword) in branding:
                 continue
             group_keys.setdefault(norm_keyword(keyword), keyword)
     else:
         for row in rows:
+            if norm_keyword(row.keyword) in branding:
+                continue
             group_keys.setdefault(norm_keyword(row.keyword), row.keyword)
     checked_plan = set()
     group_items = list(group_keys.items())
-    if args.limit:
-        group_items = group_items[: args.limit]
     # `--only-errors`: 오늘 칸이 비었거나 `오류`인 키워드 묶음만 다시 조회한다.
     # 차단으로 못 받은 칸을 채울 때 검색 요청을 크게 줄여 차단을 다시 사지 않는다.
     if getattr(args, "only_errors", False):
@@ -833,19 +885,20 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             unchecked = plan is not None and not cells and norm not in previously
             if unchecked or any(cell in ("", "오류") for cell in cells):
                 wanted.append((norm, keyword))
+            else:
+                checked_plan.add(norm)
         LOG.info("[%s] 오류·빈칸 키워드 %d개만 다시 조회합니다(전체 %d개).",
                  name, len(wanted), len(group_items))
         group_items = wanted
         if not group_items:
             LOG.info("[%s] 채울 오류 칸이 없어 조회 없이 글 목록만 정리합니다.", name)
-            summary["rows"] = len(rows)
-            write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
-            remember(rows)
-            return summary
+    if args.limit:
+        group_items = group_items[:args.limit]
 
     blocked_streak = 0
     # 재시도 모드는 한 번 막히면 바로 멈추고 다음 실행(새 IP)에 넘긴다.
-    block_limit = 1 if retry_mode else MAX_CONSECUTIVE_BLOCKS
+    # collector는 최초 요청과 60/90초 재시도가 모두 차단되면 BlockedError를 보낸다.
+    block_limit = 1 if retry_mode or incremental else MAX_CONSECUTIVE_BLOCKS
     # 오늘 이미 받아 둔 값은 차단이 겹쳐도 지우지 않는다.
     keep_today = plan is None or bool(getattr(args, "only_errors", False))
     for order, (norm, keyword) in enumerate(group_items):
@@ -858,8 +911,36 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
         for idx in indexes:
             rows[idx].ranks.setdefault(day, "")
         started = time.monotonic()
+        entries = store.read(keyword) if store else None
+        if replay and not entries:
+            LOG.warning("[%s] %s 당일 실측 카드 없음, 보류", name, keyword)
+            continue
+        queried = entries is None
+        if queried and live_today and datetime.now(KST).date() != day:
+            summary["error"] = "기준일 종료로 중단"
+            break
         try:
-            entries = fetch_entries(keyword, strict=True) if plan is not None else fetch_entries(keyword)
+            if queried:
+                entries = fetch_entries(keyword, strict=True) if plan is not None else fetch_entries(keyword)
+                when = datetime.now(KST)
+                if live_today and when.date() != day:
+                    summary["error"] = "자정 이후 응답 제외"
+                    break
+                if store and not args.dry_run:
+                    store.save(keyword, entries, when)
+            if replay:
+                # 등록된 발행 URL과 정확히 일치하는 첫 카드만 사용한다.
+                def identity(target):
+                    return (plan_post_key(target, plan.channels) if plan else None) or target.key
+                ranks = {}
+                for target, _, rank in entries:
+                    ranks.setdefault(identity(target), rank)
+                for idx in indexes:
+                    row = rows[idx]
+                    if missing(row.ranks.get(day)):
+                        row.ranks[day] = rank_label(ranks.get(identity(row.target)))
+                checked_plan.add(norm)
+                continue
             match_pool = pool
             if plan is not None:
                 # 기존 링크가 있어도 아래 실제 카드에 등장한 경우에만 순위를 인정한다.
@@ -884,22 +965,27 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             if plan is not None:
                 added_here = record_plan_results(plan, keyword, rows, indexes, findings,
                                                  effective, speakers, day, summary,
+                                                 keep_existing=only_errors,
                                                  cycle_start=dates[0] - timedelta(days=lookback))
                 checked_plan.add(norm)
             else:
                 for idx in indexes:
                     target = rows[idx].target
+                    if only_errors and not missing(rows[idx].ranks.get(day)):
+                        summary["kept"] += 1
+                        continue
                     finding = findings.get(target.key) if target is not None else None
                     if finding is not None:
                         rows[idx].ranks[day] = rank_label(finding.rank)
                         rows[idx].media = row_media(target, effective, speakers,
                                                     finding.text, rows[idx].media)
                         summary["ranked"] += 1
-                    elif idx in ours_indexes:
+                    elif idx in ours_indexes or (published_only and target and target.post):
                         rows[idx].ranks[day] = "미노출"
                         summary["미노출"] += 1
                 # 2) 이 묶음에 행이 없는 우리 글은 그 키워드 아래에 행으로 추가한다.
-                unclaimed = [idx for idx in indexes if idx not in ours_indexes]
+                unclaimed = [idx for idx in indexes if idx not in ours_indexes
+                             and (not only_errors or missing(rows[idx].ranks.get(day)))]
                 for key, finding in findings.items():
                     if key in ours:
                         continue
@@ -914,7 +1000,11 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
                             finding.text, speakers.get("real") or (),
                             speakers.get("anon") or ()))
                     media = row_media(finding.target, effective, speakers, finding.text, media)
-                    when = post.date if post is not None else day
+                    when = post.date if post is not None else (
+                        finding_publish_date(finding.target, ()) if published_only else day)
+                    if published_only and (not when or when > day or when < dates[0] - timedelta(days=lookback)):
+                        LOG.info("발행일 미확인 또는 회차 밖 교차 글 보류: %s", finding.target.url)
+                        continue
                     claimed = None
                     for idx in unclaimed:
                         if rows[idx].date == when and same_media(rows[idx].media, media, effective):
@@ -949,6 +1039,7 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             summary["kept"] += kept
             summary["errors"].append(f"{keyword}: 차단")
             if blocked_streak >= block_limit:
+                summary["blocked"] = True
                 LOG.error("[%s] 연속 %d회 차단으로 남은 키워드는 조회하지 않고 '오류'로 적습니다.",
                           name, blocked_streak)
                 for rest_norm, _ in group_items[order + 1:]:
@@ -967,11 +1058,11 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
             summary["kept"] += kept
             summary["errors"].append(f"{keyword}: {exc}")
         elapsed = time.monotonic() - started
-        if order + 1 < len(group_items):
+        if queried and order + 1 < len(group_items):
             wait = max(0.0, random.uniform(args.delay_min, args.delay_max) - elapsed)
             time.sleep(wait)
 
-    if plan is not None:
+    if plan is not None and not only_errors:
         rows = finish_plan_rows(plan, rows, checked_plan, day,
                                 full_run=bool(pool) and not args.limit
                                 and not getattr(args, "only_errors", False),
@@ -984,16 +1075,20 @@ def run_client(client: dict, config: dict, day: date, sheets: SheetClient, args)
 
     # 새로 붙은 행까지 반영한 최종 행 수를 남긴다(텔레그램 요약이 실제보다 적게 적히던 문제).
     summary["rows"] = len(rows)
-    write_table(sheets, sheet_id, tab_title_actual, dates, rows, **write_common)
-    remember(rows)
-    if progress_dir and not args.dry_run:
-        done = set((progress or {}).get("checked") or ()) | checked_plan
-        unranked = plan.branding_keys() if plan is not None else set()
-        complete = all(norm in done for norm in group_keys) and not any(
-            str(row.ranks.get(day) or "") in ("", "오류") for row in rows
-            if norm_keyword(row.keyword) not in unranked)
+    persist(rows)
+    active = [r for r in rows if norm_keyword(r.keyword) not in branding]
+    summary["ranked"] = sum(bool(re.fullmatch(r"\d+\s*위", str(r.ranks.get(day, "")))) for r in active)
+    summary["미노출"] = sum(r.ranks.get(day) == "미노출" for r in active)
+    summary["오류"] = sum(r.ranks.get(day) == "오류" for r in active)
+    summary["pending"] = sum(not r.ranks.get(day) for r in active)
+    summary["excluded"] = len(rows) - len(active)
+    done = set((progress or {}).get("checked") or ()) | checked_plan
+    complete = (not summary.get("error") and not summary["errors"]
+                and not summary["오류"] and not summary["pending"]
+                and all(norm in done for norm in group_keys))
+    summary["complete"] = complete
+    if progress_dir and not args.dry_run and not replay:
         save_progress(progress_dir, client["key"], day, done, complete)
-        summary["complete"] = complete
         summary["was_complete"] = bool(progress and progress.get("complete"))
         LOG.info("[%s] 오늘 검색 완료 키워드 %d/%d개%s", name, len(done & set(group_keys)),
                  len(group_keys), " (오늘 수집 완료)" if complete else "")
@@ -1008,7 +1103,7 @@ def main(argv=None) -> int:
     parser.add_argument("--client", default="all", help="업체 키/이름/시트ID (기본: all)")
     parser.add_argument("--date", default=None, help="기준일 YYYY-MM-DD (기본: 오늘 KST)")
     parser.add_argument("--limit", type=int, default=None, help="업체별 최대 키워드 수(시험용)")
-    parser.add_argument("--delay-min", type=float, default=45.0)
+    parser.add_argument("--delay-min", type=float, default=50.0)
     parser.add_argument("--delay-max", type=float, default=65.0)
     parser.add_argument("--backend", default="auto", choices=["auto", "google", "gog"])
     parser.add_argument("--dry-run", action="store_true")
@@ -1019,6 +1114,10 @@ def main(argv=None) -> int:
                              f"(기본 {DEFAULT_MAX_NEW_POSTS}, clients.json 의 max_new_posts 로 업체별 지정)")
     parser.add_argument("--only-errors", action="store_true",
                         help="오늘 칸이 비었거나 오류인 키워드 묶음만 다시 조회(차단 복구용)")
+    parser.add_argument("--published-only", action="store_true", help="발행 글이 있는 키워드만 조회")
+    parser.add_argument("--live-today", action="store_true", help="KST 자정 이후 실시간 검색 중단")
+    parser.add_argument("--replay-only", action="store_true",
+                        help="실시간 검색 없이 당일에 저장한 검색 카드로만 복구")
     parser.add_argument("--all-keywords", action="store_true",
                         help="날짜를 지정한 실행에서도 모든 키워드를 다시 조회한다"
                              "(지정하지 않으면 비었거나 오류인 칸만 조회)")
@@ -1038,15 +1137,19 @@ def main(argv=None) -> int:
     parser.add_argument("--notify-chat", default=None,
                         help="완료 알림을 받을 텔레그램 대화 ID(기본: 개인 Chat ID)")
     args = parser.parse_args(argv)
+    if args.replay_only and (not args.progress_dir or args.retry_mode or args.all_keywords):
+        parser.error("--replay-only requires --progress-dir and cannot probe or refresh")
+    if args.replay_only and (args.skip_collect or args.seed_history):
+        parser.error("--replay-only cannot change publication history")
+    if not args.all_keywords:
+        args.only_errors = args.published_only = True
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    # 날짜를 직접 지정한 백필 실행(`-f date=...`)은 이미 채운 칸을 다시 조회하지 않고
-    # 비었거나 오류인 칸만 채운다. 차단(403)으로 못 받은 칸을 복구할 때 검색 요청을
-    # 크게 줄여 다시 차단에 걸리지 않게 하려는 것이다. `--all-keywords` 로 끈다.
-    if args.date and not args.limit and not args.dry_run and not args.all_keywords:
-        args.only_errors = True
-        logging.warning("날짜 지정 실행이라 비었거나 오류인 키워드만 다시 조회합니다(--all-keywords 로 해제)")
     day = date.fromisoformat(args.date) if args.date else datetime.now(KST).date()
+    if not (args.replay_only or args.skip_collect or args.seed_history):
+        args.live_today = True
+        if day != datetime.now(KST).date():
+            parser.error("다른 날짜는 --replay-only --progress-dir 로 당일 검색 카드만 사용하세요.")
     config = load_config()
     if str(args.client).strip().lower() == "links":
         text = notify.build_links_message(config)
@@ -1072,8 +1175,13 @@ def main(argv=None) -> int:
             summaries.append(result)
             blocked_retry = (getattr(args, "retry_mode", False)
                              and result.get("rank_status") == "failed")
-            if result.get("error") and not blocked_retry:
+            if (result.get("error") or (result.get("complete") is False and not args.limit)) and not blocked_retry:
                 failures += 1
+            if result.get("blocked") and not args.retry_mode:
+                for remaining in clients[len(summaries):]:
+                    summaries.append({"client": remaining["name"], "sheet_id": remaining["sheet_id"],
+                                      "error": "검색 차단으로 미실행"})
+                break
         except Exception as exc:  # noqa: BLE001 - 한 업체가 실패해도 나머지는 계속 돈다
             failures += 1
             LOG.exception("[%s] 작업 실패: %s", client["name"], exc)
@@ -1105,7 +1213,7 @@ def main(argv=None) -> int:
         # 재시도 실행은 그날 수집을 이번에 끝낸 업체만 알린다(10분마다 알림이 쌓이지 않게).
         summaries = [item for item in summaries
                      if item.get("complete") and not item.get("was_complete")]
-    if not args.no_notify and not args.skip_collect and summaries:
+    if not args.no_notify and not args.skip_collect and not args.dry_run and summaries:
         environment = dict(os.environ)
         if getattr(args, "notify_chat", None):
             environment["TELEGRAM_CHAT_ID"] = str(args.notify_chat)
