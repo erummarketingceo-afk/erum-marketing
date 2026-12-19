@@ -27,23 +27,47 @@ jobs:
           DOCUMENT_URL: ${{ inputs.document_url }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, subprocess, tempfile, urllib.error, urllib.request
+
           token = os.environ['BOT_TOKEN']
           chat_id = os.environ['CHAT_ID']
           text = os.environ['TEXT']
           doc = os.environ.get('DOCUMENT_URL', '').strip()
+
           if doc:
-              url = f"https://api.telegram.org/bot{token}/sendDocument"
-              payload = {"chat_id": chat_id, "document": doc, "caption": text}
+              name = os.path.basename(doc.split('?')[0]) or 'file'
+              path = os.path.join(tempfile.mkdtemp(), name)
+              subprocess.run(["curl", "-fsSL", "-o", path, doc], check=True)
+              print("downloaded", name, os.path.getsize(path))
+              res = subprocess.run(
+                  ["curl", "-sS", "-X", "POST",
+                   f"https://api.telegram.org/bot{token}/sendDocument",
+                   "-F", f"chat_id={chat_id}",
+                   "-F", f"caption={text}",
+                   "-F", f"document=@{path}"],
+                  capture_output=True, text=True, check=False)
+              body = res.stdout.strip()
           else:
               url = f"https://api.telegram.org/bot{token}/sendMessage"
               payload = {"chat_id": chat_id, "text": text, "disable_web_page_preview": True}
-          req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
-                                       headers={"Content-Type": "application/json"})
-          with urllib.request.urlopen(req, timeout=60) as resp:
-              out = json.loads(resp.read().decode("utf-8"))
+              req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                           headers={"Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      body = resp.read().decode("utf-8")
+              except urllib.error.HTTPError as e:
+                  body = e.read().decode("utf-8", "replace")
+
+          try:
+              out = json.loads(body)
+          except Exception:
+              print("non-json response:", body[:1000])
+              raise SystemExit(1)
           r = out.get("result", {}) or {}
-          print(json.dumps({"ok": out.get("ok"), "message_id": r.get("message_id"),
+          print(json.dumps({"ok": out.get("ok"), "description": out.get("description"),
+                            "message_id": r.get("message_id"),
                             "document": (r.get("document") or {}).get("file_name"),
                             "size": (r.get("document") or {}).get("file_size")}, ensure_ascii=False))
+          if not out.get("ok"):
+              raise SystemExit(1)
           PY
