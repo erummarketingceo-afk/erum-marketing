@@ -4,12 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       text:
-        description: '보낼 메시지'
+        description: '보낼 메시지 (파일 발송 시 캡션)'
         required: true
       chat_id:
         description: '수신 Chat ID'
         required: false
         default: '7870055402'
+      document_url:
+        description: '파일 URL (비우면 일반 메시지, 넣으면 문서로 발송)'
+        required: false
+        default: ''
 
 jobs:
   send:
@@ -20,16 +24,26 @@ jobs:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ inputs.chat_id }}
           TEXT: ${{ inputs.text }}
+          DOCUMENT_URL: ${{ inputs.document_url }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request
-          url = f"https://api.telegram.org/bot{os.environ['BOT_TOKEN']}/sendMessage"
-          data = json.dumps({
-              "chat_id": os.environ["CHAT_ID"],
-              "text": os.environ["TEXT"],
-              "disable_web_page_preview": True,
-          }).encode("utf-8")
-          req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-          with urllib.request.urlopen(req, timeout=20) as resp:
-              print(resp.read().decode("utf-8"))
+          token = os.environ['BOT_TOKEN']
+          chat_id = os.environ['CHAT_ID']
+          text = os.environ['TEXT']
+          doc = os.environ.get('DOCUMENT_URL', '').strip()
+          if doc:
+              url = f"https://api.telegram.org/bot{token}/sendDocument"
+              payload = {"chat_id": chat_id, "document": doc, "caption": text}
+          else:
+              url = f"https://api.telegram.org/bot{token}/sendMessage"
+              payload = {"chat_id": chat_id, "text": text, "disable_web_page_preview": True}
+          req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                       headers={"Content-Type": "application/json"})
+          with urllib.request.urlopen(req, timeout=60) as resp:
+              out = json.loads(resp.read().decode("utf-8"))
+          r = out.get("result", {}) or {}
+          print(json.dumps({"ok": out.get("ok"), "message_id": r.get("message_id"),
+                            "document": (r.get("document") or {}).get("file_name"),
+                            "size": (r.get("document") or {}).get("file_size")}, ensure_ascii=False))
           PY
