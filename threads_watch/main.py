@@ -1,4 +1,4 @@
-"""365온결치과 스레드(@tooth_bae) 댓글 점검 및 텔레그램 보고.
+"""365온결치과 스레드(@tooth_bae) 댓글 점검 및 보고 파일 저장.
 
 - Meta 공식 Threads API(graph.threads.com)로 @tooth_bae의 글과 댓글을 읽는다.
 - 하루 한 번 GitHub Actions 에서 실행된다.
@@ -6,8 +6,11 @@
   하나도 없는 댓글
 - ② 내 답글 밑 추가 대댓글: 우리가 단 답글에 상대가 새로 단 답글(하위에 우리
   답글이 또 달려 있으면 이미 응대한 것으로 본다)
-을 찾아 게시글·내 답글·상대 댓글 원문·작성자·링크를 묶어 텔레그램으로 보낸다.
-이미 보고한 댓글은 state.json 에 기록해 다시 보내지 않는다.
+을 찾아 게시글·내 답글·상대 댓글 원문·작성자·링크를 threads_watch/latest_report.json
+과 latest_report.md 에 저장한다(하루 한 번 최신 보고로 덮어씀).
+이미 보고한 댓글은 state.json 에 기록해 다시 보고하지 않는다.
+
+텔레그램 발송은 기본으로 하지 않는다. --telegram 를 준 실행에서만 발송한다.
 
 장기 액세스 토큰은 token.json 에 암호화해 두고, 30일이 지나면 refresh 로
 자동 갱신해 다시 기록한다. 암호화 키는 환경변수 THREADS_TOKEN_KEY 가 있으면
@@ -374,9 +377,9 @@ def scan(
 SPACE_RE = re.compile(r"\s+")
 
 
-def shorten(text: str | None, limit: int) -> str:
+def shorten(text: str | None, limit: int | None) -> str:
     t = SPACE_RE.sub(" ", text or "").strip()
-    if len(t) <= limit:
+    if limit is None or len(t) <= limit:
         return t
     return t[: limit - 1].rstrip() + "…"
 
@@ -546,6 +549,205 @@ def split_message(text: str, limit: int) -> list[str]:
     return chunks
 
 
+# ---------------------------------------------------------------- 보고 파일(latest_report)
+
+
+def _kst_iso(ts: str | None) -> str:
+    """Threads 타임스탬프를 KST ISO 문자열로 바꾼다. 읽지 못하면 빈 문자열."""
+    if not ts:
+        return ""
+    try:
+        dt = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S%z").astimezone(KST)
+    except ValueError:
+        try:
+            dt = datetime.fromisoformat(ts).astimezone(KST)
+        except ValueError:
+            return ""
+    return dt.isoformat(timespec="seconds")
+
+
+def _post_record(post: dict, me_username: str) -> dict:
+    return {
+        "id": str(post.get("id") or ""),
+        "username": post.get("username") or me_username,
+        "text": post.get("text") or "",
+        "media_type": post.get("media_type") or "",
+        "created_at": _kst_iso(post.get("timestamp")),
+        "link": post_link(post, me_username),
+    }
+
+
+def _reply_record(reply: dict) -> dict:
+    return {
+        "id": str(reply.get("id") or ""),
+        "text": reply.get("text") or "",
+        "media_type": reply.get("media_type") or "",
+        "created_at": _kst_iso(reply.get("timestamp")),
+        "link": comment_link(reply),
+    }
+
+
+def _comment_record(item: dict, include_my_reply: bool = False) -> dict:
+    c = item.get("comment") or {}
+    rec = {
+        "id": str(c.get("id") or ""),
+        "author": c.get("username") or "",
+        "text": c.get("text") or "",
+        "media_type": c.get("media_type") or "",
+        "created_at": _kst_iso(c.get("timestamp")),
+        "link": comment_link(c),
+    }
+    if include_my_reply:
+        my = item.get("my_reply") or {}
+        if my:
+            rec["my_reply"] = _reply_record(my)
+    return rec
+
+
+def build_report(result: dict, now: datetime, me_username: str = "tooth_bae") -> dict:
+    """scan 결과를 latest_report.json 에 저장할 구조로 만든다.
+
+    새 항목이 없어도 오늘 날짜와 has_new: false 를 담은 빈 보고를 돌려준다.
+    """
+    new_unanswered = result.get("new_unanswered") or []
+    new_followups = result.get("new_followups") or []
+    groups: list[dict] = []
+    index: dict[str, int] = {}
+
+    def add(item: dict, key: str, include_my_reply: bool) -> None:
+        post = item.get("post") or {}
+        pid = str(post.get("id") or "")
+        if pid not in index:
+            index[pid] = len(groups)
+            groups.append(
+                {
+                    "post": _post_record(post, me_username),
+                    "unanswered": [],
+                    "followups": [],
+                }
+            )
+        groups[index[pid]][key].append(_comment_record(item, include_my_reply))
+
+    for item in new_unanswered:
+        add(item, "unanswered", False)
+    for item in new_followups:
+        add(item, "followups", True)
+
+    return {
+        "version": 1,
+        "report_date": now.strftime("%Y-%m-%d"),
+        "generated_at": now.isoformat(timespec="seconds"),
+        "has_new": bool(new_unanswered or new_followups),
+        "unanswered_count": len(new_unanswered),
+        "followup_count": len(new_followups),
+        "total_unanswered": int(result.get("total_unanswered") or 0),
+        "total_followup": int(result.get("total_followups") or 0),
+        "posts_scanned": int(result.get("posts_scanned") or 0),
+        "conversations_checked": int(result.get("conversations_checked") or 0),
+        "errors": list(result.get("errors") or []),
+        "posts": groups,
+    }
+
+
+def _fmt_iso(iso: str | None) -> str:
+    if not iso:
+        return ""
+    try:
+        dt = datetime.fromisoformat(iso)
+    except ValueError:
+        return iso
+    return f"{dt.month}.{dt.day} {dt.hour:02d}:{dt.minute:02d}"
+
+
+def _record_text(rec: dict, comment: bool = True) -> str:
+    """보고 레코드의 원문. 본문이 없는 미디어 항목은 종류로 대신한다."""
+    text = (rec.get("text") or "").strip()
+    if text:
+        return text
+    media = (rec.get("media_type") or "").upper()
+    if comment:
+        label = {
+            "IMAGE": "사진 댓글",
+            "VIDEO": "영상 댓글",
+            "CAROUSEL_ALBUM": "여러 장 사진 댓글",
+            "AUDIO": "오디오 댓글",
+        }.get(media)
+        return f"({label})" if label else "(내용 없음)"
+    label = {
+        "IMAGE": "사진",
+        "VIDEO": "영상",
+        "CAROUSEL_ALBUM": "여러 장 사진",
+        "AUDIO": "오디오",
+    }.get(media or "IMAGE")
+    return f"(본문 없음, {label})"
+
+
+def _md_quote(text: str) -> str:
+    rows = []
+    for line in (text or "").splitlines() or [""]:
+        rows.append(f"  > {line}".rstrip() if line.strip() else "  >")
+    return "\n".join(rows)
+
+
+def build_markdown(report: dict) -> str:
+    """latest_report.md 본문. 항목 원문을 자르지 않고 전부 싣는다."""
+    lines: list[str] = [f"# 365온결치과 스레드 댓글 보고 ({report.get('report_date', '')})", ""]
+    lines.append(f"- 새 미답변 원댓글: {report.get('unanswered_count', 0)}건")
+    lines.append(f"- 새 추가 대댓글: {report.get('followup_count', 0)}건")
+    lines.append(f"- 현재 미답변 원댓글 총 {report.get('total_unanswered', 0)}건")
+    lines.append(
+        f"- 확인한 게시글 {report.get('posts_scanned', 0)}개"
+        f" (대화 {report.get('conversations_checked', 0)}개)"
+    )
+
+    posts = report.get("posts") or []
+    if not report.get("has_new"):
+        lines.extend(["", "새로 확인된 미답변 원댓글은 없습니다.", "새로 달린 추가 대댓글도 없습니다."])
+        no = 0
+    else:
+        no = 0
+        for key, title in (("unanswered", "미답변 원댓글"), ("followups", "내 답글 밑 추가 대댓글")):
+            section_total = sum(len(g.get(key) or []) for g in posts)
+            if not section_total:
+                continue
+            lines.extend(["", f"## {title} ({section_total}건)"])
+            for g in posts:
+                entries = g.get(key) or []
+                if not entries:
+                    continue
+                post = g.get("post") or {}
+                lines.append("")
+                lines.append(f"### ㅁ 게시글 ({_fmt_iso(post.get('created_at'))})")
+                lines.append(_md_quote(_record_text(post, comment=False)))
+                if post.get("link"):
+                    lines.append(post["link"])
+                for rec in entries:
+                    no += 1
+                    author = f"@{rec.get('author')}" if rec.get("author") else "작성자 확인 불가"
+                    lines.append("")
+                    head = f"{no}. {author} ({_fmt_iso(rec.get('created_at'))})"
+                    if rec.get("link"):
+                        head += f" — {rec['link']}"
+                    lines.append(head)
+                    lines.append(_md_quote(_record_text(rec)))
+                    my = rec.get("my_reply") if key == "followups" else None
+                    if my:
+                        lines.append("")
+                        head = f"   내 답글 ({_fmt_iso(my.get('created_at'))})"
+                        if my.get("link"):
+                            head += f" — {my['link']}"
+                        lines.append(head)
+                        lines.append(_md_quote(_record_text(my)))
+
+    errors = report.get("errors") or []
+    if errors:
+        lines.extend(["", f"## ❗ 확인 실패 ({len(errors)}건)"])
+        for e in errors:
+            lines.append(f"- {e}")
+
+    return "\n".join(lines).strip() + "\n"
+
+
 # ---------------------------------------------------------------- 텔레그램
 
 
@@ -583,12 +785,15 @@ def load_access_token(token_path: Path, key_hex: str) -> tuple[str, dict | None]
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="365온결치과 스레드 댓글 텔레그램 보고")
-    parser.add_argument("--dry-run", action="store_true", help="텔레그램으로 보내지 않고 화면에만 출력")
+    parser = argparse.ArgumentParser(description="365온결치과 스레드 댓글 점검 및 보고 파일 저장")
+    parser.add_argument("--dry-run", action="store_true", help="파일/기록을 쓰지 않고 보고문만 화면에 출력")
     parser.add_argument("--full-report", action="store_true", help="이미 보고한 항목까지 현재 미해결 전체를 보고")
     parser.add_argument("--print-report", action="store_true", help="보고문을 stdout 으로 출력")
+    parser.add_argument("--telegram", action="store_true", help="보고문을 텔레그램으로도 발송(기본: 발송 안 함)")
     parser.add_argument("--state", default=str(BASE_DIR / "state.json"))
     parser.add_argument("--token-file", default=str(BASE_DIR / "token.json"))
+    parser.add_argument("--report-json", default=str(BASE_DIR / "latest_report.json"))
+    parser.add_argument("--report-md", default=str(BASE_DIR / "latest_report.md"))
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -632,26 +837,30 @@ def main(argv: list[str] | None = None) -> int:
     except ThreadsAPIError as exc:
         message = f"스레드 댓글 알림 실패: 토큰 확인 오류 ({exc})"
         LOG.error(message)
-        tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-        tg_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-        if tg_token and tg_chat and not args.dry_run:
-            try:
-                send_telegram(tg_token, tg_chat, message)
-            except SystemExit:
-                pass
+        # 텔레그램은 --telegram 를 준 실행에서만 보낸다.
+        if args.telegram and not args.dry_run:
+            tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+            tg_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+            if tg_token and tg_chat:
+                try:
+                    send_telegram(tg_token, tg_chat, message)
+                except SystemExit:
+                    pass
         return 2
 
     result = scan(token, state, me, full_report=args.full_report)
+    report = build_report(result, now)
+    markdown = build_markdown(report)
     text = build_message(result, now)
 
     if args.print_report or args.dry_run:
         print("----- 보고문 -----")
-        print(text if text else "(내용 없음)")
+        print(markdown if markdown else "(내용 없음)")
         print("------------------")
 
     if args.dry_run:
         LOG.info(
-            "dry-run: 발송/기록 안 함 (새 미답변 %d, 새 대댓글 %d, 검사 대화 %d, 오류 %d)",
+            "dry-run: 저장/발송 안 함 (새 미답변 %d, 새 대댓글 %d, 검사 대화 %d, 오류 %d)",
             len(result["new_unanswered"]),
             len(result["new_followups"]),
             result["conversations_checked"],
@@ -659,13 +868,21 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-    tg_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-    if not tg_token or not tg_chat:
-        raise SystemExit("TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 환경변수가 없습니다.")
-
-    send_telegram(tg_token, tg_chat, text)
-    LOG.info("텔레그램 발송 완료 (%d자)", len(text))
+    # 최신 보고 파일 저장: 새 항목이 없어도 오늘 날짜와 has_new: false 로 덮어쓴다.
+    report_path = Path(args.report_json)
+    md_path = Path(args.report_md)
+    save_json(report_path, report)
+    md_tmp = md_path.with_suffix(md_path.suffix + ".tmp")
+    md_tmp.write_text(markdown, encoding="utf-8")
+    md_tmp.replace(md_path)
+    LOG.info(
+        "보고 파일 저장 완료: %s, %s (새 미답변 %d, 새 대댓글 %d, has_new=%s)",
+        report_path.name,
+        md_path.name,
+        report["unanswered_count"],
+        report["followup_count"],
+        report["has_new"],
+    )
 
     # 보고한 항목을 기록
     reported = state["reported"]
@@ -693,6 +910,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if refreshed_now and token_blob is not None:
         save_json(token_path, token_blob)
+
+    # 텔레그램 발송은 --telegram 를 명시한 실행에서만 한다.
+    if args.telegram:
+        tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        tg_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+        if not tg_token or not tg_chat:
+            raise SystemExit("TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 환경변수가 없습니다.")
+        send_telegram(tg_token, tg_chat, text)
+        LOG.info("텔레그램 발송 완료 (%d자)", len(text))
 
     return 0
 
