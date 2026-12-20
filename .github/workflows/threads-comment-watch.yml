@@ -1,0 +1,94 @@
+name: 365온결치과 스레드 댓글 텔레그램 보고
+
+# 하루 한 번(한국시간 오전 10시 32분) @tooth_bae 의 모든 글을 Threads API 로 훑어
+# 미답변 원댓글과 내 답글 밑 추가 대댓글을 텔레그램 개인방(7870055402)으로 보고한다.
+
+on:
+  schedule:
+    # GitHub 크론은 정각에 밀리는 일이 잦아 세 번 걸어 두고, 이미 오늘 보고했으면 뒤 실행은 건너뛴다.
+    - cron: '32 1 * * *'   # KST 10:32 (1차)
+    - cron: '2 2 * * *'    # KST 11:02 (1차가 밀렸을 때)
+    - cron: '32 2 * * *'   # KST 11:32 (2차까지 밀렸을 때)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '텔레그램 발송 없이 로그로만 확인'
+        type: boolean
+        default: false
+      full_report:
+        description: '이미 보고한 항목까지 현재 미해결 전체를 보고'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: threads-comment-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: '7870055402'
+      THREADS_TOKEN_KEY: ${{ secrets.THREADS_TOKEN_KEY }}
+
+    steps:
+      - name: 저장소 받기
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 파이썬 준비
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 오늘 보고를 이미 했는지 확인
+        id: today
+        run: |
+          set -euo pipefail
+          already=false
+          if [[ "${{ github.event_name }}" == "schedule" ]]; then
+            hour=$(TZ=Asia/Seoul date +%-H)
+            if [[ "$hour" -lt 9 || "$hour" -ge 23 ]]; then
+              echo "야간/이른 아침 지연 크론(${hour}시) 건너뜀"
+              already=true
+            else
+              today=$(TZ=Asia/Seoul date +%F)
+              last=$(python3 -c "import json;print(json.load(open('threads_watch/state.json')).get('last_report_date',''))")
+              echo "오늘(KST) ${today} / 마지막 보고 ${last:-없음}"
+              if [[ "$last" == "$today" ]]; then
+                already=true
+              fi
+            fi
+          fi
+          echo "already=${already}" >> "$GITHUB_OUTPUT"
+
+      - name: 댓글 점검 및 텔레그램 보고
+        if: steps.today.outputs.already != 'true'
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          FULL_REPORT: ${{ inputs.full_report }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$DRY_RUN" == "true" ]]; then args+=(--dry-run); fi
+          if [[ "$FULL_REPORT" == "true" ]]; then args+=(--full-report); fi
+          python -u threads_watch/main.py "${args[@]}"
+
+      - name: 확인 기록/토큰 갱신 커밋
+        run: |
+          set -euo pipefail
+          if [[ -z "$(git status --porcelain threads_watch/state.json threads_watch/token.json)" ]]; then
+            echo "바뀐 기록 없음"
+            exit 0
+          fi
+          git config user.name "이룸 스레드봇"
+          git config user.email "erum-blog-bot@users.noreply.github.com"
+          git add threads_watch/state.json threads_watch/token.json
+          git commit -m "스레드 댓글 알림: 확인 기록 $(TZ=Asia/Seoul date +%F)"
+          git push
