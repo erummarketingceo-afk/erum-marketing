@@ -648,15 +648,19 @@
   "18138476254781719": {
    "kind": "followup",
    "date": "2026-12-20"
+  },
+  "17917823376587450": {
+   "kind": "followup",
+   "date": "2026-12-20"
   }
  },
- "last_run_at": "2026-12-20T12:46:28+09:00",
+ "last_run_at": "2026-12-20T13:11:49+09:00",
  "last_report_date": "2026-12-20",
  "last_report": {
-  "unanswered": 77,
-  "followup": 85,
-  "total_unanswered": 77,
-  "total_followup": 85,
+  "unanswered": 0,
+  "followup": 1,
+  "total_unanswered": 68,
+  "total_followup": 82,
   "posts_scanned": 11,
   "conversations_checked": 11,
   "errors": 0

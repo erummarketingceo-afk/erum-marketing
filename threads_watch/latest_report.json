@@ -1,0 +1,43 @@
+{
+ "version": 1,
+ "report_date": "2026-12-20",
+ "generated_at": "2026-12-20T13:11:49+09:00",
+ "has_new": true,
+ "unanswered_count": 0,
+ "followup_count": 1,
+ "total_unanswered": 68,
+ "total_followup": 82,
+ "posts_scanned": 11,
+ "conversations_checked": 11,
+ "errors": [],
+ "posts": [
+  {
+   "post": {
+    "id": "18113675525643700",
+    "username": "tooth_bae",
+    "text": "치과의사 친구 없으면 저랑 친구해요😄\n\n손해 보는 일은 없을 거예요.\n\n원래 스레드 처음 시작하면 답변 더 잘해주는 거 알죠?ㅎㅎ",
+    "media_type": "IMAGE",
+    "created_at": "2026-12-17T12:19:59+09:00",
+    "link": "https://www.threads.com/@tooth_bae/post/DhCMredk4tw"
+   },
+   "unanswered": [],
+   "followups": [
+    {
+     "id": "17917823376587450",
+     "author": "everlove__12",
+     "text": "넘완벽하잖아요!! ㅎ",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-20T13:01:27+09:00",
+     "link": "https://www.threads.com/@everlove__12/post/DhJ_z3SzUaE",
+     "my_reply": {
+      "id": "18211044178377876",
+      "text": "😂 다행히 아직 발톱은 건강합니다 ㅎㅎ",
+      "media_type": "TEXT_POST",
+      "created_at": "2026-12-20T11:53:55+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhJ4FTFGG-S"
+     }
+    }
+   ]
+  }
+ ]
+}
