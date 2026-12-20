@@ -1,7 +1,10 @@
-name: 365온결치과 스레드 댓글 텔레그램 보고
+name: 365온결치과 스레드 댓글 알림
 
 # 하루 한 번(한국시간 오전 10시 32분) @tooth_bae 의 모든 글을 Threads API 로 훑어
-# 미답변 원댓글과 내 답글 밑 추가 대댓글을 텔레그램 개인방(7870055402)으로 보고한다.
+# 미답변 원댓글과 내 답글 밑 추가 대댓글을 threads_watch/latest_report.json 과
+# threads_watch/latest_report.md 에 저장하고 저장소에 커밋한다.
+# 텔레그램 발송은 정기 실행(cron)에서는 하지 않는다. 수동 실행에서 telegram=true 를 준
+# 경우에만 발송한다.
 
 on:
   schedule:
@@ -12,11 +15,15 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: '텔레그램 발송 없이 로그로만 확인'
+        description: '파일/기록 저장 없이 로그로만 확인'
         type: boolean
         default: false
       full_report:
         description: '이미 보고한 항목까지 현재 미해결 전체를 보고'
+        type: boolean
+        default: false
+      telegram:
+        description: '텔레그램으로도 발송(기본 꺼짐, 정기 실행은 항상 꺼짐)'
         type: boolean
         default: false
 
@@ -32,8 +39,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      # TELEGRAM_* 값은 --telegram 수동 실행용이며, TELEGRAM_BOT_TOKEN 은
+      # token.json 암호화 키 파생에도 쓰인다(TELEGRAM_CHAT_ID 기본값은 아래 단계에서만 사용).
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_CHAT_ID: '7870055402'
       THREADS_TOKEN_KEY: ${{ secrets.THREADS_TOKEN_KEY }}
 
     steps:
@@ -68,27 +76,35 @@ jobs:
           fi
           echo "already=${already}" >> "$GITHUB_OUTPUT"
 
-      - name: 댓글 점검 및 텔레그램 보고
+      - name: 댓글 점검 및 보고 파일 저장
         if: steps.today.outputs.already != 'true'
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           FULL_REPORT: ${{ inputs.full_report }}
+          TELEGRAM: ${{ inputs.telegram }}
         run: |
           set -euo pipefail
           args=()
           if [[ "$DRY_RUN" == "true" ]]; then args+=(--dry-run); fi
           if [[ "$FULL_REPORT" == "true" ]]; then args+=(--full-report); fi
+          # 정기 실행(cron)에서는 텔레그램으로 절대 보내지 않는다.
+          if [[ "$TELEGRAM" == "true" && "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            export TELEGRAM_CHAT_ID='7870055402'
+            args+=(--telegram)
+          fi
           python -u threads_watch/main.py "${args[@]}"
 
-      - name: 확인 기록/토큰 갱신 커밋
+      - name: 보고 파일/확인 기록 커밋
+        if: always()
         run: |
           set -euo pipefail
-          if [[ -z "$(git status --porcelain threads_watch/state.json threads_watch/token.json)" ]]; then
+          files=(threads_watch/state.json threads_watch/token.json threads_watch/latest_report.json threads_watch/latest_report.md)
+          if [[ -z "$(git status --porcelain -- "${files[@]}")" ]]; then
             echo "바뀐 기록 없음"
             exit 0
           fi
           git config user.name "이룸 스레드봇"
           git config user.email "erum-blog-bot@users.noreply.github.com"
-          git add threads_watch/state.json threads_watch/token.json
-          git commit -m "스레드 댓글 알림: 확인 기록 $(TZ=Asia/Seoul date +%F)"
+          git add -- "${files[@]}"
+          git commit -m "스레드 댓글 알림: 보고 $(TZ=Asia/Seoul date +%F)"
           git push
