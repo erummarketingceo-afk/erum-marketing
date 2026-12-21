@@ -1,12 +1,12 @@
 {
  "version": 1,
- "report_date": "2026-12-20",
- "generated_at": "2026-12-20T13:11:49+09:00",
+ "report_date": "2026-12-21",
+ "generated_at": "2026-12-21T13:39:34+09:00",
  "has_new": true,
  "unanswered_count": 0,
- "followup_count": 1,
+ "followup_count": 7,
  "total_unanswered": 68,
- "total_followup": 82,
+ "total_followup": 89,
  "posts_scanned": 11,
  "conversations_checked": 11,
  "errors": [],
@@ -23,18 +23,121 @@
    "unanswered": [],
    "followups": [
     {
-     "id": "17917823376587450",
-     "author": "everlove__12",
-     "text": "넘완벽하잖아요!! ㅎ",
+     "id": "17960855511316488",
+     "author": "mmnn.123_4567.89_0",
+     "text": "울지마세여 ㅋ ㅋ ㅋㅋ ㄱ앜",
      "media_type": "TEXT_POST",
-     "created_at": "2026-12-20T13:01:27+09:00",
-     "link": "https://www.threads.com/@everlove__12/post/DhJ_z3SzUaE",
+     "created_at": "2026-12-20T13:15:21+09:00",
+     "link": "https://www.threads.com/@mmnn.123_4567.89_0/post/DhKBZokkgRJ",
      "my_reply": {
-      "id": "18211044178377876",
-      "text": "😂 다행히 아직 발톱은 건강합니다 ㅎㅎ",
+      "id": "17939295174143035",
+      "text": "😂 이가 많이 아프시면 저희 치과로 오세요.\n꼼꼼하게 봐드릴게요 ㅎㅎ",
       "media_type": "TEXT_POST",
-      "created_at": "2026-12-20T11:53:55+09:00",
-      "link": "https://www.threads.com/@tooth_bae/post/DhJ4FTFGG-S"
+      "created_at": "2026-12-20T11:54:27+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhJ4JNKmPae"
+     }
+    },
+    {
+     "id": "18364763842170338",
+     "author": "a0104704ha",
+     "text": "치과 언젠간 가야하는데\n스레드 친구님 보러 가야 겠네쇼\n만날 날 까지  화이팅 입니다",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-20T13:37:52+09:00",
+     "link": "https://www.threads.com/@a0104704ha/post/DhKD-pCiJ9C",
+     "my_reply": {
+      "id": "17922218118519862",
+      "text": "소아과에서 13년이나 근무하셨군요 ㅎㅎ\n따뜻한 경험 나눠 주시고 응원해 주셔서 정말 감사합니다.\n저도 환자분들 마음 잘 헤아리는 치과의사가 되도록 노력할게요!",
+      "media_type": "TEXT_POST",
+      "created_at": "2026-12-20T11:55:58+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhJ4URBGHfo"
+     }
+    },
+    {
+     "id": "17960879340302757",
+     "author": "moolhyang_place",
+     "text": "반갑습니다~ ㅎㅎㅎ",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-20T13:53:43+09:00",
+     "link": "https://www.threads.com/@moolhyang_place/post/DhKFyrHklo_",
+     "my_reply": {
+      "id": "17930301258205093",
+      "text": "같은 수원이시군요 ㅎㅎ\n반갑습니다!",
+      "media_type": "TEXT_POST",
+      "created_at": "2026-12-19T12:10:23+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhHVLAEEXLI"
+     }
+    },
+    {
+     "id": "18110670983368373",
+     "author": "sapna.s0001",
+     "text": "Follow me back please please please 😭",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-20T14:44:05+09:00",
+     "link": "https://www.threads.com/@sapna.s0001/post/DhKLjhrjd_c",
+     "my_reply": {
+      "id": "18067849430531242",
+      "text": "Sure! Nice to meet you :)",
+      "media_type": "TEXT_POST",
+      "created_at": "2026-12-20T13:08:16+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhKAl0GmBF0"
+     }
+    },
+    {
+     "id": "18133252036874562",
+     "author": "cheonan_lifepick",
+     "text": "그래요?",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-20T20:45:33+09:00",
+     "link": "https://www.threads.com/@cheonan_lifepick/post/DhK06_lkzOQ",
+     "my_reply": {
+      "id": "18218431030365415",
+      "text": "😂 상태부터 보고 거품 없이 정직하게 설명해 드릴게요 ㅎㅎ",
+      "media_type": "TEXT_POST",
+      "created_at": "2026-12-20T13:06:02+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhKAVa8mBH6"
+     }
+    },
+    {
+     "id": "18380989927243630",
+     "author": "seoroha_srh",
+     "text": "고마워요 치니!!",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-20T22:32:17+09:00",
+     "link": "https://www.threads.com/@seoroha_srh/post/DhLBI0-EstU",
+     "my_reply": {
+      "id": "17988989534900918",
+      "text": "마음만으로도 정말 감사합니다 ㅎㅎ\n재치료가 길어지면 더 긴장되실 텐데, 꼭 안 아프고 편하게 잘 받으시길 응원할게요!",
+      "media_type": "TEXT_POST",
+      "created_at": "2026-12-20T11:56:34+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhJ4YmnmBWF"
+     }
+    }
+   ]
+  },
+  {
+   "post": {
+    "id": "18133994326875595",
+    "username": "tooth_bae",
+    "text": "첫 스레드 기념으로 자기소개 해볼게ㅎㅎ\n\n나는 수원에서 365일 진료하는\n치과의사 배상원이야\n\n뭐 하나에 꽂히면 끝을 보는 성격이라\n\n충치 하나를 치료하더라도\n더 좋은 재료를 쓰려고 노력하고,\n\n스케일링을 해드려도\n전후사진 촬영해서 안심시켜 드리려 하고 있어\n\n앞으로 치과 치료에 관한 솔직한 이야기부터,\n인간 배상원의 일상까지 풀어볼게ㅎㅎ",
+    "media_type": "IMAGE",
+    "created_at": "2026-12-02T21:19:09+09:00",
+    "link": "https://www.threads.com/@tooth_bae/post/DgcidZZoz28"
+   },
+   "unanswered": [],
+   "followups": [
+    {
+     "id": "18353404798265247",
+     "author": "rdanner98",
+     "text": "I will definitely do so!",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-20T13:17:21+09:00",
+     "link": "https://www.threads.com/@rdanner98/post/DhKBoTiGgMl",
+     "my_reply": {
+      "id": "18034816604872847",
+      "text": "$1000-$1500 even with insurance is really tough 😂\nIf you ever visit Korea, feel free to stop by anytime!",
+      "media_type": "TEXT_POST",
+      "created_at": "2026-12-20T13:09:03+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhKArjomNtx"
      }
     }
    ]

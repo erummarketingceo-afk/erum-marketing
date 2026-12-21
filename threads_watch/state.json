@@ -652,15 +652,43 @@
   "17917823376587450": {
    "kind": "followup",
    "date": "2026-12-20"
+  },
+  "17960855511316488": {
+   "kind": "followup",
+   "date": "2026-12-21"
+  },
+  "18364763842170338": {
+   "kind": "followup",
+   "date": "2026-12-21"
+  },
+  "17960879340302757": {
+   "kind": "followup",
+   "date": "2026-12-21"
+  },
+  "18110670983368373": {
+   "kind": "followup",
+   "date": "2026-12-21"
+  },
+  "18133252036874562": {
+   "kind": "followup",
+   "date": "2026-12-21"
+  },
+  "18380989927243630": {
+   "kind": "followup",
+   "date": "2026-12-21"
+  },
+  "18353404798265247": {
+   "kind": "followup",
+   "date": "2026-12-21"
   }
  },
- "last_run_at": "2026-12-20T13:11:49+09:00",
- "last_report_date": "2026-12-20",
+ "last_run_at": "2026-12-21T13:39:34+09:00",
+ "last_report_date": "2026-12-21",
  "last_report": {
   "unanswered": 0,
-  "followup": 1,
+  "followup": 7,
   "total_unanswered": 68,
-  "total_followup": 82,
+  "total_followup": 89,
   "posts_scanned": 11,
   "conversations_checked": 11,
   "errors": 0
