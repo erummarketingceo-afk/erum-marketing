@@ -1,16 +1,74 @@
 {
  "version": 1,
- "report_date": "2026-12-22",
- "generated_at": "2026-12-22T10:45:39+09:00",
+ "report_date": "2026-12-23",
+ "generated_at": "2026-12-23T10:45:39+09:00",
  "has_new": true,
- "unanswered_count": 3,
- "followup_count": 5,
- "total_unanswered": 71,
+ "unanswered_count": 6,
+ "followup_count": 1,
+ "total_unanswered": 72,
  "total_followup": 92,
- "posts_scanned": 12,
- "conversations_checked": 12,
+ "posts_scanned": 14,
+ "conversations_checked": 14,
  "errors": [],
  "posts": [
+  {
+   "post": {
+    "id": "17899628685621819",
+    "username": "tooth_bae",
+    "text": "양치 끝나고 입안이 뽀득뽀득해질 때까지\n물로 열 번씩 헹구시는 분들 계시죠?\n\n그렇게까지 안 하셔도 돼요ㅎㅎ\n거품은 뱉고 물로는 가볍게만 헹궈 주세요.\n\n너무 여러 번 헹구면\n치약 속 불소도 같이 씻겨 나가거든요.",
+    "media_type": "TEXT_POST",
+    "created_at": "2026-12-22T18:30:48+09:00",
+    "link": "https://www.threads.com/@tooth_bae/post/DhPvF0JDNmk"
+   },
+   "unanswered": [
+    {
+     "id": "18024861860950787",
+     "author": "chorong269",
+     "text": "양치후에 가글사용해도 되나요?",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-22T19:50:26+09:00",
+     "link": "https://www.threads.com/@chorong269/post/DhP4NFVkzLh"
+    },
+    {
+     "id": "18119781284135514",
+     "author": "mediaplanners_official",
+     "text": "원장님, 안녕하세요! ^^ 유튜브와 인스타그램 운영에 도움이 되실 만한 무료 분석 리포트(PDF)를 전달드리고 싶어 DM 남겼습니다. 시간 되실 때 편하게 확인해 주시면 감사하겠습니다!",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-22T20:07:45+09:00",
+     "link": "https://www.threads.com/@mediaplanners_official/post/DhP6L7OGNiF"
+    },
+    {
+     "id": "18021757433753052",
+     "author": "ji___sunlove0411",
+     "text": "저도 양치 끝나고 여러번 행구는데 \n가볍게 행궈야겠네요~ㅎㅎ",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-22T22:12:37+09:00",
+     "link": "https://www.threads.com/@ji___sunlove0411/post/DhQIeexkv3J"
+    }
+   ],
+   "followups": []
+  },
+  {
+   "post": {
+    "id": "18111151112201608",
+    "username": "tooth_bae",
+    "text": "치약 고를 때 제일 먼저 봐야 하는 건\n미백도, 가격도 아니고\n\n'불소 함량'이에요.",
+    "media_type": "TEXT_POST",
+    "created_at": "2026-12-22T13:03:02+09:00",
+    "link": "https://www.threads.com/@tooth_bae/post/DhPJlKEIxJh"
+   },
+   "unanswered": [
+    {
+     "id": "18087079193355830",
+     "author": "dogdaypension",
+     "text": "불소함량이 잴중요한거였구나~~~",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-22T16:13:51+09:00",
+     "link": "https://www.threads.com/@dogdaypension/post/DhPfa0kknb1"
+    }
+   ],
+   "followups": []
+  },
   {
    "post": {
     "id": "18132939088869748",
@@ -22,12 +80,33 @@
    },
    "unanswered": [
     {
-     "id": "18132344962897771",
-     "author": "shellybaek",
-     "text": "뜨끔... 다녀오겠습니당",
+     "id": "18030694313946622",
+     "author": "medi114_star.lord",
+     "text": "이런 잔소리는 11월부터 해주셔야 해요ㅋㅋ 매년 미루다가 연말에 부랴부랴 예약하게 되더라고요. 팔로우하고 갑니다.",
      "media_type": "TEXT_POST",
-     "created_at": "2026-12-21T22:53:05+09:00",
-     "link": "https://www.threads.com/@shellybaek/post/DhNoT_nCKOO"
+     "created_at": "2026-12-22T11:32:55+09:00",
+     "link": "https://www.threads.com/@medi114_star.lord/post/DhO_RN_kac9"
+    }
+   ],
+   "followups": []
+  },
+  {
+   "post": {
+    "id": "18133994326875595",
+    "username": "tooth_bae",
+    "text": "첫 스레드 기념으로 자기소개 해볼게ㅎㅎ\n\n나는 수원에서 365일 진료하는\n치과의사 배상원이야\n\n뭐 하나에 꽂히면 끝을 보는 성격이라\n\n충치 하나를 치료하더라도\n더 좋은 재료를 쓰려고 노력하고,\n\n스케일링을 해드려도\n전후사진 촬영해서 안심시켜 드리려 하고 있어\n\n앞으로 치과 치료에 관한 솔직한 이야기부터,\n인간 배상원의 일상까지 풀어볼게ㅎㅎ",
+    "media_type": "IMAGE",
+    "created_at": "2026-12-02T21:19:09+09:00",
+    "link": "https://www.threads.com/@tooth_bae/post/DgcidZZoz28"
+   },
+   "unanswered": [
+    {
+     "id": "17925311289242624",
+     "author": "dogdaypension",
+     "text": "와~~~멋지다~~~",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-22T16:13:08+09:00",
+     "link": "https://www.threads.com/@dogdaypension/post/DhPfVjuElsv"
     }
    ],
    "followups": []
@@ -41,98 +120,21 @@
     "created_at": "2026-12-17T12:19:59+09:00",
     "link": "https://www.threads.com/@tooth_bae/post/DhCMredk4tw"
    },
-   "unanswered": [
-    {
-     "id": "17920319415515548",
-     "author": "lee_c9004",
-     "text": "ㅋㅋㅋㅋㅋㅋ미남 컬렉터ㅋㅋㅋㅋㅋㅋㅋㅋ",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-17T18:23:38+09:00",
-     "link": "https://www.threads.com/@lee_c9004/post/DhC2S7MkT4U"
-    },
-    {
-     "id": "18036623972686462",
-     "author": "xldkfkleejunyoung",
-     "text": "와우~요즘 의사들 왜 이렇게 잘생긴 분들이 많은거야...",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-21T19:45:48+09:00",
-     "link": "https://www.threads.com/@xldkfkleejunyoung/post/DhNS4QLE3cY"
-    }
-   ],
+   "unanswered": [],
    "followups": [
     {
-     "id": "18109325627565250",
-     "author": "a0104704ha",
-     "text": "치아가 엉망인데\n무서워서 못가고 있어요\n내년초에 도전",
+     "id": "18005211630046689",
+     "author": "xldkfkleejunyoung",
+     "text": "ㅎㅎㅎ치과의사분이랑 친하게 지내도 될려나~ㅋㅋㅋ좀 쑥쓰럽네욤~~ㅎㅎㅎ",
      "media_type": "TEXT_POST",
-     "created_at": "2026-12-21T13:59:16+09:00",
-     "link": "https://www.threads.com/@a0104704ha/post/DhMrOQmk6_g",
+     "created_at": "2026-12-22T11:44:26+09:00",
+     "link": "https://www.threads.com/@xldkfkleejunyoung/post/DhPAlgOHFCm",
      "my_reply": {
-      "id": "17915131098605939",
-      "text": "언제든 편하게 오세요 ㅎㅎ\n저도 그때까지 열심히 진료하고 있겠습니다.",
+      "id": "18258288697309588",
+      "text": "감사합니다 ㅎㅎ\n과찬이셔서 쑥스럽네요.",
       "media_type": "TEXT_POST",
-      "created_at": "2026-12-21T13:51:33+09:00",
-      "link": "https://www.threads.com/@tooth_bae/post/DhMqVuOmGWN"
-     }
-    },
-    {
-     "id": "17999121870065251",
-     "author": "mihyehand",
-     "text": "네넨 슨상님❤️🩷",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-21T18:21:19+09:00",
-     "link": "https://www.threads.com/@mihyehand/post/DhNJNe-EmTm",
-     "my_reply": {
-      "id": "18143595547635287",
-      "text": "망포에 계시군요 ㅎㅎ\n반갑습니다. 지나가실 일 있으면 편하게 들러 주세요!",
-      "media_type": "TEXT_POST",
-      "created_at": "2026-12-20T13:06:59+09:00",
-      "link": "https://www.threads.com/@tooth_bae/post/DhKAcXrGFat"
-     }
-    },
-    {
-     "id": "18125642308998825",
-     "author": "hari52732",
-     "text": "반가워 친구!!",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-21T23:47:17+09:00",
-     "link": "https://www.threads.com/@hari52732/post/DhNuhAezDsH",
-     "my_reply": {
-      "id": "17981303624937352",
-      "text": "네 ㅎㅎ 반갑습니다.\n친하게 지내요!",
-      "media_type": "TEXT_POST",
-      "created_at": "2026-12-19T11:46:11+09:00",
-      "link": "https://www.threads.com/@tooth_bae/post/DhHSZyAEeIE"
-     }
-    },
-    {
-     "id": "18083434196606374",
-     "author": "sapna.s0001",
-     "text": "Follow me back",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-22T06:29:15+09:00",
-     "link": "https://www.threads.com/@sapna.s0001/post/DhOchClE_vv",
-     "my_reply": {
-      "id": "18067849430531242",
-      "text": "Sure! Nice to meet you :)",
-      "media_type": "TEXT_POST",
-      "created_at": "2026-12-20T13:08:16+09:00",
-      "link": "https://www.threads.com/@tooth_bae/post/DhKAl0GmBF0"
-     }
-    },
-    {
-     "id": "18135458161871183",
-     "author": "jinsunmi_0306",
-     "text": "부산인데 근처에 일 있고 싶네 진심 ㅋㅋㅋ",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-22T08:26:18+09:00",
-     "link": "https://www.threads.com/@jinsunmi_0306/post/DhOp6ZLI5GL",
-     "my_reply": {
-      "id": "18382646278212126",
-      "text": "과찬이십니다 ㅎㅎ 감사합니다. 병원은 수원 망포에 있어요. 근처 오실 일 있으면 편하게 들러 주세요.",
-      "media_type": "TEXT_POST",
-      "created_at": "2026-12-18T17:59:46+09:00",
-      "link": "https://www.threads.com/@tooth_bae/post/DhFYXGjEYlz"
+      "created_at": "2026-12-22T11:24:08+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhO-Q2FI450"
      }
     }
    ]
