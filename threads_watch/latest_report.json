@@ -1,14 +1,14 @@
 {
  "version": 1,
- "report_date": "2026-12-23",
- "generated_at": "2026-12-23T10:45:39+09:00",
+ "report_date": "2026-12-24",
+ "generated_at": "2026-12-24T10:45:36+09:00",
  "has_new": true,
- "unanswered_count": 6,
- "followup_count": 1,
- "total_unanswered": 72,
- "total_followup": 92,
- "posts_scanned": 14,
- "conversations_checked": 14,
+ "unanswered_count": 0,
+ "followup_count": 2,
+ "total_unanswered": 70,
+ "total_followup": 93,
+ "posts_scanned": 16,
+ "conversations_checked": 16,
  "errors": [],
  "posts": [
   {
@@ -20,96 +20,24 @@
     "created_at": "2026-12-22T18:30:48+09:00",
     "link": "https://www.threads.com/@tooth_bae/post/DhPvF0JDNmk"
    },
-   "unanswered": [
+   "unanswered": [],
+   "followups": [
     {
-     "id": "18024861860950787",
+     "id": "17924096454495832",
      "author": "chorong269",
-     "text": "양치후에 가글사용해도 되나요?",
+     "text": "아~  그럼 일반치약이랑 가루치약섞어서 사용해도 괜찮은가요?",
      "media_type": "TEXT_POST",
-     "created_at": "2026-12-22T19:50:26+09:00",
-     "link": "https://www.threads.com/@chorong269/post/DhP4NFVkzLh"
-    },
-    {
-     "id": "18119781284135514",
-     "author": "mediaplanners_official",
-     "text": "원장님, 안녕하세요! ^^ 유튜브와 인스타그램 운영에 도움이 되실 만한 무료 분석 리포트(PDF)를 전달드리고 싶어 DM 남겼습니다. 시간 되실 때 편하게 확인해 주시면 감사하겠습니다!",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-22T20:07:45+09:00",
-     "link": "https://www.threads.com/@mediaplanners_official/post/DhP6L7OGNiF"
-    },
-    {
-     "id": "18021757433753052",
-     "author": "ji___sunlove0411",
-     "text": "저도 양치 끝나고 여러번 행구는데 \n가볍게 행궈야겠네요~ㅎㅎ",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-22T22:12:37+09:00",
-     "link": "https://www.threads.com/@ji___sunlove0411/post/DhQIeexkv3J"
+     "created_at": "2026-12-23T11:39:08+09:00",
+     "link": "https://www.threads.com/@chorong269/post/DhRkxjVkwre",
+     "my_reply": {
+      "id": "18064176236562323",
+      "text": "양치 직후보다는 30분 정도 뒤에 쓰시는 게 좋아요 ㅎㅎ\n바로 가글하면 치약의 불소가 씻겨 나가고, 성분이 만나 치아가 착색될 수도 있거든요.",
+      "media_type": "TEXT_POST",
+      "created_at": "2026-12-23T11:24:21+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhRjFQPI8jz"
+     }
     }
-   ],
-   "followups": []
-  },
-  {
-   "post": {
-    "id": "18111151112201608",
-    "username": "tooth_bae",
-    "text": "치약 고를 때 제일 먼저 봐야 하는 건\n미백도, 가격도 아니고\n\n'불소 함량'이에요.",
-    "media_type": "TEXT_POST",
-    "created_at": "2026-12-22T13:03:02+09:00",
-    "link": "https://www.threads.com/@tooth_bae/post/DhPJlKEIxJh"
-   },
-   "unanswered": [
-    {
-     "id": "18087079193355830",
-     "author": "dogdaypension",
-     "text": "불소함량이 잴중요한거였구나~~~",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-22T16:13:51+09:00",
-     "link": "https://www.threads.com/@dogdaypension/post/DhPfa0kknb1"
-    }
-   ],
-   "followups": []
-  },
-  {
-   "post": {
-    "id": "18132939088869748",
-    "username": "tooth_bae",
-    "text": "치과의사 연말 잔소리 하나만 할게요.\n\n올해 스케일링 아직 안 받으셨으면\n12월 31일 전에는 꼭 받으세요.\n\n1월 1일이 되면\n올해 혜택은 그냥 사라지거든요.",
-    "media_type": "TEXT_POST",
-    "created_at": "2026-12-21T18:30:06+09:00",
-    "link": "https://www.threads.com/@tooth_bae/post/DhNKN4qj2Fq"
-   },
-   "unanswered": [
-    {
-     "id": "18030694313946622",
-     "author": "medi114_star.lord",
-     "text": "이런 잔소리는 11월부터 해주셔야 해요ㅋㅋ 매년 미루다가 연말에 부랴부랴 예약하게 되더라고요. 팔로우하고 갑니다.",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-22T11:32:55+09:00",
-     "link": "https://www.threads.com/@medi114_star.lord/post/DhO_RN_kac9"
-    }
-   ],
-   "followups": []
-  },
-  {
-   "post": {
-    "id": "18133994326875595",
-    "username": "tooth_bae",
-    "text": "첫 스레드 기념으로 자기소개 해볼게ㅎㅎ\n\n나는 수원에서 365일 진료하는\n치과의사 배상원이야\n\n뭐 하나에 꽂히면 끝을 보는 성격이라\n\n충치 하나를 치료하더라도\n더 좋은 재료를 쓰려고 노력하고,\n\n스케일링을 해드려도\n전후사진 촬영해서 안심시켜 드리려 하고 있어\n\n앞으로 치과 치료에 관한 솔직한 이야기부터,\n인간 배상원의 일상까지 풀어볼게ㅎㅎ",
-    "media_type": "IMAGE",
-    "created_at": "2026-12-02T21:19:09+09:00",
-    "link": "https://www.threads.com/@tooth_bae/post/DgcidZZoz28"
-   },
-   "unanswered": [
-    {
-     "id": "17925311289242624",
-     "author": "dogdaypension",
-     "text": "와~~~멋지다~~~",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-22T16:13:08+09:00",
-     "link": "https://www.threads.com/@dogdaypension/post/DhPfVjuElsv"
-    }
-   ],
-   "followups": []
+   ]
   },
   {
    "post": {
@@ -123,18 +51,18 @@
    "unanswered": [],
    "followups": [
     {
-     "id": "18005211630046689",
+     "id": "17961268974293952",
      "author": "xldkfkleejunyoung",
-     "text": "ㅎㅎㅎ치과의사분이랑 친하게 지내도 될려나~ㅋㅋㅋ좀 쑥쓰럽네욤~~ㅎㅎㅎ",
+     "text": "ㅎㅎㅎ그럼 편하게 대화해요~ㅎㅎㅎ",
      "media_type": "TEXT_POST",
-     "created_at": "2026-12-22T11:44:26+09:00",
-     "link": "https://www.threads.com/@xldkfkleejunyoung/post/DhPAlgOHFCm",
+     "created_at": "2026-12-23T12:31:53+09:00",
+     "link": "https://www.threads.com/@xldkfkleejunyoung/post/DhRqz5tEw9c",
      "my_reply": {
-      "id": "18258288697309588",
-      "text": "감사합니다 ㅎㅎ\n과찬이셔서 쑥스럽네요.",
+      "id": "18116991593597340",
+      "text": "물론이죠 ㅎㅎ\n편하게 친하게 지내요.",
       "media_type": "TEXT_POST",
-      "created_at": "2026-12-22T11:24:08+09:00",
-      "link": "https://www.threads.com/@tooth_bae/post/DhO-Q2FI450"
+      "created_at": "2026-12-23T11:25:58+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhRjRLoIwwF"
      }
     }
    ]

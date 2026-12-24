@@ -740,17 +740,25 @@
   "18005211630046689": {
    "kind": "followup",
    "date": "2026-12-23"
+  },
+  "17924096454495832": {
+   "kind": "followup",
+   "date": "2026-12-24"
+  },
+  "17961268974293952": {
+   "kind": "followup",
+   "date": "2026-12-24"
   }
  },
- "last_run_at": "2026-12-23T10:45:39+09:00",
- "last_report_date": "2026-12-23",
+ "last_run_at": "2026-12-24T10:45:36+09:00",
+ "last_report_date": "2026-12-24",
  "last_report": {
-  "unanswered": 6,
-  "followup": 1,
-  "total_unanswered": 72,
-  "total_followup": 92,
-  "posts_scanned": 14,
-  "conversations_checked": 14,
+  "unanswered": 0,
+  "followup": 2,
+  "total_unanswered": 70,
+  "total_followup": 93,
+  "posts_scanned": 16,
+  "conversations_checked": 16,
   "errors": 0
  }
 }
