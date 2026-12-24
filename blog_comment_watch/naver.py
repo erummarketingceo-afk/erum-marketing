@@ -25,6 +25,8 @@ HEADERS = {
 
 BLOG_NO_RE = re.compile(r"blogNo\s*=\s*'?(\d+)'?")
 JSONP_RE = re.compile(r"^[^(]*\((.*)\)\s*;?\s*$", re.S)
+EMPTY_BLOG_TEXT = "아직 작성된 글이 없습니다."
+LIST_TEMP_ERROR_TEXT = "일시적으로 목록보기 기능에 장애"
 
 
 class ScoutError(RuntimeError):
@@ -90,6 +92,30 @@ def get_blog_no(blog_id: str) -> str:
     return m.group(1)
 
 
+def _is_empty_blog(blog_id: str, data: dict) -> bool:
+    """글 목록 API 오류가 정말 '글이 하나도 없는 빈 블로그'인지 확인한다.
+
+    글 0개인 공개 블로그도 PostTitleListAsync.naver 가 '일시적으로 목록보기 기능에
+    장애가 발생하였습니다' 오류를 내려 준다. 실제 일시 장애와 구분하려고 블로그 글
+    목록 페이지(PostList.naver)를 한 번 더 읽어 '아직 작성된 글이 없습니다.' 문구가
+    있을 때만 빈 블로그로 본다. 페이지 확인이 실패하면 빈 블로그로 보지 않는다(원래
+    오류 유지).
+    """
+    if data.get("resultCode") != "E":
+        return False
+    if LIST_TEMP_ERROR_TEXT not in str(data.get("resultMessage") or ""):
+        return False
+    url = (
+        "https://blog.naver.com/PostList.naver"
+        f"?blogId={urllib.parse.quote(blog_id)}&widgetTypeCall=true"
+    )
+    try:
+        html = _http_get(url)
+    except ScoutError:
+        return False
+    return EMPTY_BLOG_TEXT in html
+
+
 def get_posts(blog_id: str, count_per_page: int = 30, page: int = 1) -> dict:
     """최근 글 목록. commentCount, addDate 포함."""
     url = (
@@ -106,6 +132,13 @@ def get_posts(blog_id: str, count_per_page: int = 30, page: int = 1) -> dict:
     except json.JSONDecodeError as exc:
         raise ScoutError(f"글 목록 응답 해석 실패({len(text)}자): {text[:120]!r}") from exc
     if data.get("resultCode") != "S":
+        if _is_empty_blog(blog_id, data):
+            # 글이 한 번도 없는 공개 블로그: 댓글 0개로 정상 처리한다.
+            return {
+                "blog_no": (data.get("blog") or {}).get("blogNo", ""),
+                "total_count": 0,
+                "posts": [],
+            }
         raise ScoutError(f"글 목록 응답 이상: {data.get('resultMessage') or data.get('resultCode')}")
     return {
         "blog_no": (data.get("blog") or {}).get("blogNo", ""),
