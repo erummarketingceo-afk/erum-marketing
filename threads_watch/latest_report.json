@@ -1,16 +1,58 @@
 {
  "version": 1,
- "report_date": "2026-12-24",
- "generated_at": "2026-12-24T10:45:36+09:00",
+ "report_date": "2026-12-25",
+ "generated_at": "2026-12-25T10:45:30+09:00",
  "has_new": true,
- "unanswered_count": 0,
+ "unanswered_count": 4,
  "followup_count": 2,
- "total_unanswered": 70,
- "total_followup": 93,
- "posts_scanned": 16,
- "conversations_checked": 16,
+ "total_unanswered": 74,
+ "total_followup": 94,
+ "posts_scanned": 18,
+ "conversations_checked": 18,
  "errors": [],
  "posts": [
+  {
+   "post": {
+    "id": "18426493777082543",
+    "username": "tooth_bae",
+    "text": "잇몸에 여드름 같은 게 났다가\n터져서 다 나았나 싶었는데\n또 그 자리에 난 적 있으세요?\n\n그게 여드름이 아니고\n고름이 빠져나오는 통로일 수 있어요.\n\n지금은 안 아프셔도\n치과에서 원인은 꼭 확인해 보세요.",
+    "media_type": "TEXT_POST",
+    "created_at": "2026-12-24T13:00:25+09:00",
+    "link": "https://www.threads.com/@tooth_bae/post/DhUS3wHjOPU"
+   },
+   "unanswered": [
+    {
+     "id": "17921387058515507",
+     "author": "modu.app",
+     "text": "오오오 예전에 그랬던 적이 있었는데! 자세하게 알려주셔서 감사합니다! 으쌰으쌰!",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-24T13:03:35+09:00",
+     "link": "https://www.threads.com/@modu.app/post/DhUTO-ukjZh"
+    }
+   ],
+   "followups": []
+  },
+  {
+   "post": {
+    "id": "18256773835310885",
+    "username": "tooth_bae",
+    "text": "양치 고수랑 하수는\n칫솔 움직이는 것부터 달라요.\n\n하수는 힘줘서 쓱쓱 크게 닦고\n고수는 살살, 천천히\n잇몸 경계를 따라 닦거든요.",
+    "media_type": "TEXT_POST",
+    "created_at": "2026-12-23T18:32:56+09:00",
+    "link": "https://www.threads.com/@tooth_bae/post/DhSUIZjI-Ro"
+   },
+   "unanswered": [
+    {
+     "id": "17901552249420862",
+     "author": "dogdaypension",
+     "text": "잇몸경계 기억해야겠다~~",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-24T12:21:20+09:00",
+     "link": "https://www.threads.com/@dogdaypension/post/DhUOZl6kqUO"
+    }
+   ],
+   "followups": []
+  },
   {
    "post": {
     "id": "17899628685621819",
@@ -20,24 +62,54 @@
     "created_at": "2026-12-22T18:30:48+09:00",
     "link": "https://www.threads.com/@tooth_bae/post/DhPvF0JDNmk"
    },
-   "unanswered": [],
+   "unanswered": [
+    {
+     "id": "18135223411866728",
+     "author": "dogdaypension",
+     "text": "요거 어디서 들었는데 ㅋㅋ 한국인은 너무 양치질을 잘해서 불소가 남지않는다고 ㅋㅋ",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-24T12:22:47+09:00",
+     "link": "https://www.threads.com/@dogdaypension/post/DhUOkKREoJn"
+    }
+   ],
    "followups": [
     {
-     "id": "17924096454495832",
+     "id": "18122375047818235",
      "author": "chorong269",
-     "text": "아~  그럼 일반치약이랑 가루치약섞어서 사용해도 괜찮은가요?",
+     "text": "선생님 감사합니다",
      "media_type": "TEXT_POST",
-     "created_at": "2026-12-23T11:39:08+09:00",
-     "link": "https://www.threads.com/@chorong269/post/DhRkxjVkwre",
+     "created_at": "2026-12-24T11:37:03+09:00",
+     "link": "https://www.threads.com/@chorong269/post/DhUJVNxk7BB",
      "my_reply": {
-      "id": "18064176236562323",
-      "text": "양치 직후보다는 30분 정도 뒤에 쓰시는 게 좋아요 ㅎㅎ\n바로 가글하면 치약의 불소가 씻겨 나가고, 성분이 만나 치아가 착색될 수도 있거든요.",
+      "id": "18112116545258121",
+      "text": "섞어 쓰시기보다는 따로 번갈아 쓰시는 게 좋아요 ㅎㅎ\n가루치약은 일반 치약보다 연마력이 강할 수 있어서, 같이 쓰면 치아가 마모되거나 시릴 수 있거든요.",
       "media_type": "TEXT_POST",
-      "created_at": "2026-12-23T11:24:21+09:00",
-      "link": "https://www.threads.com/@tooth_bae/post/DhRjFQPI8jz"
+      "created_at": "2026-12-24T11:25:44+09:00",
+      "link": "https://www.threads.com/@tooth_bae/post/DhUICXQI7Z6"
      }
     }
    ]
+  },
+  {
+   "post": {
+    "id": "18132939088869748",
+    "username": "tooth_bae",
+    "text": "치과의사 연말 잔소리 하나만 할게요.\n\n올해 스케일링 아직 안 받으셨으면\n12월 31일 전에는 꼭 받으세요.\n\n1월 1일이 되면\n올해 혜택은 그냥 사라지거든요.",
+    "media_type": "TEXT_POST",
+    "created_at": "2026-12-21T18:30:06+09:00",
+    "link": "https://www.threads.com/@tooth_bae/post/DhNKN4qj2Fq"
+   },
+   "unanswered": [
+    {
+     "id": "17953255023366439",
+     "author": "haehwa_marketing_youngbin_",
+     "text": "완료.",
+     "media_type": "TEXT_POST",
+     "created_at": "2026-12-24T13:16:50+09:00",
+     "link": "https://www.threads.com/@haehwa_marketing_youngbin_/post/DhUUwCwGLcf"
+    }
+   ],
+   "followups": []
   },
   {
    "post": {
@@ -51,12 +123,12 @@
    "unanswered": [],
    "followups": [
     {
-     "id": "17961268974293952",
+     "id": "17923728996546375",
      "author": "xldkfkleejunyoung",
-     "text": "ㅎㅎㅎ그럼 편하게 대화해요~ㅎㅎㅎ",
+     "text": "혹시 실례가 안되신다면 메세지 보내도 될까요??치과의사 선생님이시면 많이 바쁘시겠네요~~손님들도 많으시고",
      "media_type": "TEXT_POST",
-     "created_at": "2026-12-23T12:31:53+09:00",
-     "link": "https://www.threads.com/@xldkfkleejunyoung/post/DhRqz5tEw9c",
+     "created_at": "2026-12-24T12:02:57+09:00",
+     "link": "https://www.threads.com/@xldkfkleejunyoung/post/DhUMS4HE7Hz",
      "my_reply": {
       "id": "18116991593597340",
       "text": "물론이죠 ㅎㅎ\n편하게 친하게 지내요.",
