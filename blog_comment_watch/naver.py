@@ -27,6 +27,19 @@ BLOG_NO_RE = re.compile(r"blogNo\s*=\s*'?(\d+)'?")
 JSONP_RE = re.compile(r"^[^(]*\((.*)\)\s*;?\s*$", re.S)
 EMPTY_BLOG_TEXT = "아직 작성된 글이 없습니다."
 LIST_TEMP_ERROR_TEXT = "일시적으로 목록보기 기능에 장애"
+# 댓글 API가 success:false 로 돌려주는 일시적 서버 오류 문구(소문자 비교).
+COMMENT_TEMP_ERROR_TEXTS = (
+    "vertxexception",
+    "back-end server error",
+    "backend server error",
+    "server error",
+    "timeout",
+    "timed out",
+    "일시적",
+    "잠시 후",
+)
+# 1차 실패 뒤 1초, 2차 실패 뒤 2초 기다렸다가 다시 요청한다(총 3회 시도).
+COMMENT_RETRY_DELAYS = (1, 2)
 
 
 class ScoutError(RuntimeError):
@@ -223,20 +236,40 @@ def _comment_url(blog_no: str, log_no: str, page: int, page_size: int = 50) -> s
     return f"https://apis.naver.com/commentBox/cbox/web_naver_list_jsonp.json?{query}"
 
 
+def _is_transient_comment_error(message: str) -> bool:
+    text = message.lower()
+    return any(token in text for token in COMMENT_TEMP_ERROR_TEXTS)
+
+
 def get_comments_page(blog_id: str, blog_no: str, log_no: str, page: int = 1) -> dict:
-    """댓글 한 페이지. 최신 댓글이 앞에 온다."""
-    url = _comment_url(blog_no, log_no, page)
+    """댓글 한 페이지. 최신 댓글이 앞에 온다.
+
+    네이버 댓글 API가 일시적 서버 오류(VertxException, Back-end server error 등)를
+    success:false 로 돌려주면 1초, 2초 기다렸다가 최대 2회 다시 요청한다.
+    """
     referer = f"https://blog.naver.com/{blog_id}/{log_no}"
-    text = _http_get(url, referer=referer)
-    try:
-        data = json.loads(_strip_jsonp(text))
-    except json.JSONDecodeError as exc:
-        raise ScoutError("댓글 응답 해석 실패") from exc
-    if not data.get("success"):
+    attempts = len(COMMENT_RETRY_DELAYS) + 1
+    for attempt in range(attempts):
+        url = _comment_url(blog_no, log_no, page)
+        text = _http_get(url, referer=referer)
+        try:
+            data = json.loads(_strip_jsonp(text))
+        except json.JSONDecodeError as exc:
+            raise ScoutError("댓글 응답 해석 실패") from exc
+        if data.get("success"):
+            break
         message = str(data.get("message") or "")
         if "게시중단" in message or "삭제" in message:
             # 게시중단/삭제된 글은 댓글을 볼 수 없다. 확인 실패가 아니라 '볼 댓글 없음'으로 본다.
             return {"comments": [], "total_pages": 1, "closed": True}
+        if _is_transient_comment_error(message) and attempt < attempts - 1:
+            wait = COMMENT_RETRY_DELAYS[attempt]
+            LOG.warning(
+                "댓글 API 일시 오류 %s/%s (시도 %d/%d): %s -> %d초 뒤 재시도",
+                blog_no, log_no, attempt + 1, attempts, message, wait,
+            )
+            _sleep(wait)
+            continue
         raise ScoutError(f"댓글 응답 오류: {message or data.get('code')}")
     result = data.get("result") or {}
     model = result.get("pageModel") or {}
