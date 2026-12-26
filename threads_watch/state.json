@@ -772,17 +772,21 @@
   "17923728996546375": {
    "kind": "followup",
    "date": "2026-12-25"
+  },
+  "18095289896306211": {
+   "kind": "unanswered",
+   "date": "2026-12-26"
   }
  },
- "last_run_at": "2026-12-25T10:45:30+09:00",
- "last_report_date": "2026-12-25",
+ "last_run_at": "2026-12-26T10:45:30+09:00",
+ "last_report_date": "2026-12-26",
  "last_report": {
-  "unanswered": 4,
-  "followup": 2,
+  "unanswered": 1,
+  "followup": 0,
   "total_unanswered": 74,
   "total_followup": 94,
-  "posts_scanned": 18,
-  "conversations_checked": 18,
+  "posts_scanned": 20,
+  "conversations_checked": 20,
   "errors": 0
  }
 }
