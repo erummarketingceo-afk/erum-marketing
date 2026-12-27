@@ -776,17 +776,37 @@
   "18095289896306211": {
    "kind": "unanswered",
    "date": "2026-12-26"
+  },
+  "18121974932010784": {
+   "kind": "unanswered",
+   "date": "2026-12-27"
+  },
+  "17920974855663853": {
+   "kind": "unanswered",
+   "date": "2026-12-27"
+  },
+  "18115172168578259": {
+   "kind": "unanswered",
+   "date": "2026-12-27"
+  },
+  "18002258994071378": {
+   "kind": "unanswered",
+   "date": "2026-12-27"
+  },
+  "18150676114579424": {
+   "kind": "unanswered",
+   "date": "2026-12-27"
   }
  },
- "last_run_at": "2026-12-26T10:45:30+09:00",
- "last_report_date": "2026-12-26",
+ "last_run_at": "2026-12-27T10:45:55+09:00",
+ "last_report_date": "2026-12-27",
  "last_report": {
-  "unanswered": 1,
+  "unanswered": 5,
   "followup": 0,
-  "total_unanswered": 74,
+  "total_unanswered": 80,
   "total_followup": 94,
-  "posts_scanned": 20,
-  "conversations_checked": 20,
+  "posts_scanned": 22,
+  "conversations_checked": 22,
   "errors": 0
  }
 }
