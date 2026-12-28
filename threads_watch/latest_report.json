@@ -1,94 +1,14 @@
 {
  "version": 1,
- "report_date": "2026-12-27",
- "generated_at": "2026-12-27T10:45:55+09:00",
- "has_new": true,
- "unanswered_count": 5,
+ "report_date": "2026-12-28",
+ "generated_at": "2026-12-28T10:45:31+09:00",
+ "has_new": false,
+ "unanswered_count": 0,
  "followup_count": 0,
- "total_unanswered": 80,
- "total_followup": 94,
- "posts_scanned": 22,
- "conversations_checked": 22,
+ "total_unanswered": 79,
+ "total_followup": 92,
+ "posts_scanned": 24,
+ "conversations_checked": 24,
  "errors": [],
- "posts": [
-  {
-   "post": {
-    "id": "18115512947300519",
-    "username": "tooth_bae",
-    "text": "치실 쓰다가 피가 나면\n'내가 잇몸을 베었나?' 싶어서\n그 자리는 쏙 빼고 닦게 되시죠?\n\n근데 살살 써도 피가 조금씩 나는 거라면\n오히려 그 자리를 빼놓지 않고\n부드럽게 닦아 주시는 게 좋아요.",
-    "media_type": "TEXT_POST",
-    "created_at": "2026-12-26T13:00:24+09:00",
-    "link": "https://www.threads.com/@tooth_bae/post/DhZcdciDkTm"
-   },
-   "unanswered": [
-    {
-     "id": "18121974932010784",
-     "author": "galaxyworld99",
-     "text": "저도 피 나면 그 자리만 쏙 빼고 닦았어요",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-26T13:27:10+09:00",
-     "link": "https://www.threads.com/@galaxyworld99/post/DhZfheUmF9v"
-    }
-   ],
-   "followups": []
-  },
-  {
-   "post": {
-    "id": "18177028699407795",
-    "username": "tooth_bae",
-    "text": "수원에서 365일 진료하는 치과의사입니다.\n\n맨 뒤 어금니 닦으실 때\n씹는 면 말고 그 뒤쪽까지 칫솔이 잘 닿나요?\n\n잘 안 닿으면\n'첨단칫솔' 한번 써 보세요.",
-    "media_type": "TEXT_POST",
-    "created_at": "2026-12-25T18:32:19+09:00",
-    "link": "https://www.threads.com/@tooth_bae/post/DhXdpkamC_v"
-   },
-   "unanswered": [
-    {
-     "id": "17920974855663853",
-     "author": "galaxyworld99",
-     "text": "뒤쪽 어금니는 늘 애매했는데 한번 써봐야겠어요",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-26T12:25:24+09:00",
-     "link": "https://www.threads.com/@galaxyworld99/post/DhZYdDomDh7"
-    }
-   ],
-   "followups": []
-  },
-  {
-   "post": {
-    "id": "18113675525643700",
-    "username": "tooth_bae",
-    "text": "치과의사 친구 없으면 저랑 친구해요😄\n\n손해 보는 일은 없을 거예요.\n\n원래 스레드 처음 시작하면 답변 더 잘해주는 거 알죠?ㅎㅎ",
-    "media_type": "IMAGE",
-    "created_at": "2026-12-17T12:19:59+09:00",
-    "link": "https://www.threads.com/@tooth_bae/post/DhCMredk4tw"
-   },
-   "unanswered": [
-    {
-     "id": "18115172168578259",
-     "author": "myora.kr",
-     "text": "무서운데 가고 싶은 마음 들었을 때가 제일 좋은 타이밍 같아요. 예약할 때 치과가 무섭다고 미리 말해 두면 설명을 더 천천히 해 주고, 손 들면 멈추기로 약속해 주는 곳도 많아요. 깨진 이는 그대로 두면 더 깨지거나 시릴 수 있어서, 급한 것 하나부터 시작하면 마음이 한결 가벼워요. 지금 시리거나 아픈 이도 있어요?",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-18T18:37:51+09:00",
-     "link": "https://www.threads.com/@myora.kr/post/DhFct83E14Y"
-    },
-    {
-     "id": "18002258994071378",
-     "author": "myora.kr",
-     "text": "저는 치과 선생님이 아니라서 직접 봐 드리진 못해요ㅎㅎ 아프지 않을 때가 가기 제일 편한 때라, 가까운 치과에 깨진 이 한 번 봐 달라고 예약만 해 보세요. 무섭다는 말은 예약할 때 같이 해 두시고요. 깨진 건 앞니예요, 어금니예요?",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-19T08:11:12+09:00",
-     "link": "https://www.threads.com/@myora.kr/post/DhG5zL4k6Tl"
-    },
-    {
-     "id": "18150676114579424",
-     "author": "myora.kr",
-     "text": "본과 3학년 학생입니다! 병원 오시면 보실수는 있으세요ㅎㅎ",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-20T23:27:36+09:00",
-     "link": "https://www.threads.com/@myora.kr/post/DhLHd-mE9lE"
-    }
-   ],
-   "followups": []
-  }
- ]
+ "posts": []
 }
