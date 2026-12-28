@@ -1,0 +1,178 @@
+name: 주짓수방 텔레그램 링크 수집
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: getWebhookInfo + getUpdates 읽기 전용 수집
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, urllib.request, urllib.error
+          from datetime import datetime, timezone
+
+          token = (os.environ.get("BOT_TOKEN") or "").strip()
+          if not token:
+              print("BOT_TOKEN is missing")
+              sys.exit(1)
+
+          base = "https://api.telegram.org/bot" + token + "/"
+
+          def call(method, payload=None):
+              data = None
+              headers = {}
+              if payload is not None:
+                  data = json.dumps(payload).encode("utf-8")
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(base + method, data=data, headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=40) as resp:
+                      return resp.status, json.loads(resp.read().decode("utf-8"))
+              except urllib.error.HTTPError as e:
+                  body = e.read().decode("utf-8", "replace")
+                  try:
+                      return e.code, json.loads(body)
+                  except Exception:
+                      return e.code, {"ok": False, "description": body[:300]}
+              except Exception as e:
+                  return 0, {"ok": False, "description": type(e).__name__}
+
+          def scrub(obj):
+              if isinstance(obj, str):
+                  return obj.replace(token, "[REDACTED]")
+              if isinstance(obj, list):
+                  return [scrub(x) for x in obj]
+              if isinstance(obj, dict):
+                  return {k: scrub(v) for k, v in obj.items()}
+              return obj
+
+          # 1) getWebhookInfo (read-only)
+          st_w, webhook = call("getWebhookInfo")
+          wr = webhook.get("result") or {}
+
+          # 2) getUpdates without offset (read-only, does not consume updates)
+          payload = {
+              "limit": 100,
+              "timeout": 0,
+              "allowed_updates": ["message", "edited_message", "channel_post", "my_chat_member"],
+          }
+          st_u, updates = call("getUpdates", payload)
+
+          result = updates.get("result") or []
+          doc = {
+              "fetched_at": datetime.now(timezone.utc).isoformat(),
+              "webhook_info": {
+                  "http_status": st_w,
+                  "ok": bool(webhook.get("ok")),
+                  "description": webhook.get("description"),
+                  "result": wr,
+              },
+              "getUpdates": {
+                  "http_status": st_u,
+                  "ok": bool(updates.get("ok")),
+                  "description": updates.get("description"),
+                  "result": result,
+              },
+          }
+
+          doc = scrub(doc)
+          blob = json.dumps(doc, ensure_ascii=False, indent=2)
+          if token in blob:
+              print("abort: token string found in output; refusing to write")
+              sys.exit(1)
+          with open("updates.json", "w", encoding="utf-8") as f:
+              f.write(blob)
+
+          # ---- summary (public log: only 주짓수 rooms get detailed lines) ----
+          def extract_urls(msg):
+              urls = []
+              for key in ("text", "caption"):
+                  t = msg.get(key) or ""
+                  urls.extend(re.findall(r"https?://[^\s<>\"']+", t))
+              for key in ("entities", "caption_entities"):
+                  for ent in (msg.get(key) or []):
+                      if ent.get("url"):
+                          urls.append(ent["url"])
+                      elif ent.get("type") == "text_link" and ent.get("url"):
+                          urls.append(ent["url"])
+              return urls
+
+          host = ""
+          try:
+              from urllib.parse import urlparse
+              host = urlparse(wr.get("url") or "").hostname or ""
+          except Exception:
+              host = ""
+
+          print("WEBHOOK " + json.dumps({
+              "http_status": st_w,
+              "ok": bool(webhook.get("ok")),
+              "url_set": bool(wr.get("url")),
+              "url_host": host,
+              "has_custom_certificate": wr.get("has_custom_certificate"),
+              "pending_update_count": wr.get("pending_update_count"),
+              "last_error_date": wr.get("last_error_date"),
+              "last_error_message": wr.get("last_error_message"),
+              "allowed_updates": wr.get("allowed_updates"),
+          }, ensure_ascii=False))
+
+          print("GETUPDATES " + json.dumps({
+              "http_status": st_u,
+              "ok": bool(updates.get("ok")),
+              "description": updates.get("description"),
+              "count": len(result),
+          }, ensure_ascii=False))
+
+          other = {}
+          jj = 0
+          for up in result:
+              kind = up.get("update_id") and [k for k in ("message", "edited_message", "channel_post", "my_chat_member") if k in up]
+              k = kind[0] if kind else "other"
+              obj = up.get(k) if kind else {}
+              chat = (obj or {}).get("chat") or {}
+              title = chat.get("title") or ""
+              ctype = chat.get("type") or ""
+              if "주짓수" in title:
+                  jj += 1
+                  if k == "my_chat_member":
+                      ncm = obj.get("new_chat_member") or {}
+                      print("JJ " + json.dumps({
+                          "update_id": up.get("update_id"), "kind": k,
+                          "chat_title": title, "chat_id": chat.get("id"), "chat_type": ctype,
+                          "date": obj.get("date"), "status": ncm.get("status"),
+                      }, ensure_ascii=False))
+                  else:
+                      urls = extract_urls(obj)
+                      txt = obj.get("text") or obj.get("caption") or ""
+                      print("JJ " + json.dumps({
+                          "update_id": up.get("update_id"), "kind": k,
+                          "chat_title": title, "chat_id": chat.get("id"), "chat_type": ctype,
+                          "message_id": obj.get("message_id"), "date": obj.get("date"),
+                          "url_count": len(urls),
+                          "has_text": bool(obj.get("text")),
+                          "has_caption": bool(obj.get("caption")),
+                          "media": sorted([mk for mk in ("photo", "video", "animation", "document") if obj.get(mk)]),
+                      }, ensure_ascii=False))
+              else:
+                  key = k + ":" + ctype
+                  other[key] = other.get(key, 0) + 1
+          print("OTHER_COUNTS " + json.dumps(other, ensure_ascii=False))
+          print("JJ_COUNT " + str(jj))
+          PY
+
+      - name: updates.json 아티팩트 업로드
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jiujitsu-updates
+          path: updates.json
+          retention-days: 1
+          if-no-files-found: error
