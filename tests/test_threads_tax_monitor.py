@@ -170,7 +170,7 @@ def test_max_new_caps_and_leaves_rest(tmp_path, monkeypatch):
          "text": f"세무사 구해요 {i}", "keyword": "세무사 구해요", "source": "bing_html", "intent": "direct", "is_tax_related": True}
         for i in range(5)
     ]
-    state = {"version": 1, "seen": {f"https://www.threads.com/@old/post/{i}": {"first_seen": m.iso()} for i in range(3)}}
+    state = {"version": 1, "initialized": True, "seen": {f"https://www.threads.com/@old/post/{i}": {"first_seen": m.iso()} for i in range(3)}}
     (tmp_path / "seen.json").write_text(json.dumps(state), encoding="utf-8")
     monkeypatch.setattr(m, "collect", lambda *a, **k: (list(found), [], {}))
     latest = tmp_path / "latest.json"
