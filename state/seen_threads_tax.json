@@ -60,10 +60,70 @@
    "keyword": "세무상담",
    "intent": "general",
    "text": "세무회계 인식 대표세무사 정인식이야. 기장부터 신고까지 한 번에 카톡으로 편하게 상담 우리 가게에 맞춘 절세 플랜. 세금은 어렵게, 상담은 쉽게! 아니 ..."
+  },
+  "https://www.threads.com/@tax_kyung/post/DhQU6PCD1fF": {
+   "first_seen": "2026-12-29T19:48:20+09:00",
+   "keyword": "세무사님",
+   "intent": "direct",
+   "text": "일에 미쳐버린 세무사한테 상담 받을 사람? 당장 아니여도 나 알아둬서 손해 볼 일 없을거야. 서석진세무사야 반가워!!"
+  },
+  "https://www.threads.com/@pyoseontax_official/post/DhaKh-IEnuu": {
+   "first_seen": "2026-12-29T19:48:20+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "이유는 간단하다. 상담을 통해 상대방의 상황을 파악하고, 내가 어떤 도움을 줄 수 있는지 알아가는 과정이기 때문이다. 고객 입장에서도 나라는 회계사가 믿고 업무를 ..."
+  },
+  "https://www.threads.com/@classbinu/post/DhSzpL5n3jl": {
+   "first_seen": "2026-12-29T19:48:20+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "choo_tax세무사인 내가 알려주는 세무사 거르는 법. 1. 계약 전에 업종이랑 매출 구조를 안 물어보면 거름 2. 기장료만 말하고 뭘 해주는지 말 안 하면 거름 3. 신고 때만 ..."
+  },
+  "https://www.threads.com/@localmatch_tax/post/DhSCNFHGmyV": {
+   "first_seen": "2026-12-29T19:48:20+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "세무는 단순히 신고만 잘하는 것이 아니라 내 사업을 얼마나 이해하고 관리해 주느냐가 중요합니다. 무조건 저렴한 곳보다는 소통이 잘되고 믿고 맡길 수 있는 전문가를 ..."
+  },
+  "https://www.threads.com/@eunhae_tax/post/DhSRNQJmFTO": {
+   "first_seen": "2026-12-29T19:48:20+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "연말 되니까 세금 정리할 일 생겨서 세무사 상담 한번 받아볼까 하다가 상담비가 얼마인지 몰라서 한참 미뤘어 막상 알아보니 기장·부가세 10분 전화상담이 2만 2천 원 ..."
+  },
+  "https://www.threads.com/@pyoseontax_official/post/DhWpV_UktOg": {
+   "first_seen": "2026-12-29T19:48:20+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "오늘 상담하고 세무사 사무실을 옮기신 대표님이 계셔. 10년 넘게 사업을 운영하신 분인데 그동안 궁금한 게 있어도 세무사와 직접 소통하기 어려워서 답답한 부분이 많았 ..."
+  },
+  "https://www.threads.com/@_ow.day_/post/DhRWw-OjrT7": {
+   "first_seen": "2026-12-29T19:48:20+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "거리가 멀어도 세무상담이나 기장상담이 가능할까 ? 가까웠음좋겠는데 너무나 먼 그대 ... 당연히 가능하지!! 경상도에서도 우리 사무실에 기장 맡기는 대표님들이 있어!"
+  },
+  "https://www.threads.com/@_socratax/post/DhhFzIDF9Q0": {
+   "first_seen": "2026-12-29T19:48:20+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "대단한 세무 지식을 갖춰야 한다는 게 아니야. 모르는 건 물어보고, 궁금한 건 확인하면 돼. 세무사 사무실에 세금 업무를 맡기는 것과 내 세금에 관심을 갖는 ..."
+  },
+  "https://www.threads.com/@cta_ssong/post/DhZPlrZGbu5": {
+   "first_seen": "2026-12-29T19:48:20+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "세무사 사무실을 찾으실 때 본인 업종을 해본 세무사 이면서 각 대표님들의 성향 및 소통이 잘되는 사무실을 찾는게 자신의 사업을 안전하게 영위할 수 있는 지름길 ..."
+  },
+  "https://www.threads.com/@cta_ssong/post/DhWcsV0GW1n": {
+   "first_seen": "2026-12-29T19:48:20+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "이건 새 사무실에 기존 사무실 연락처만 알려주면 보통 사무실끼리 알아서 주고받음. ... 세무사사무실 직원 1인당 최소 월기장료 5만원짜리는 100개 이상 10만원짜리는 50 ..."
   }
  },
  "initialized": true,
- "last_run_at": "2026-12-29T13:47:06+09:00",
+ "last_run_at": "2026-12-29T19:48:20+09:00",
  "last_check_at": "2026-12-29T12:27:56+09:00",
- "last_new_at": "2026-12-29T13:47:06+09:00"
+ "last_new_at": "2026-12-29T19:48:20+09:00"
 }
