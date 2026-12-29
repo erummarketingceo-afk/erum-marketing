@@ -150,6 +150,20 @@ def test_main_baseline_then_new_only(tmp_path, monkeypatch):
     assert json.loads(latest.read_text(encoding="utf-8"))["run_id"] == first_run_id
 
 
+def test_empty_first_run_still_reports_later(tmp_path, monkeypatch):
+    """첫 실행에 검색이 0건이어도, 그 다음 찾은 글은 새 글로 보고돼야 한다."""
+    results = [[], [{"url": "https://www.threads.com/@c/post/9", "author": "c", "post_code": "9", "title": "세무법인",
+                      "text": "세무법인 찾아요", "keyword": "세무법인", "source": "serper", "intent": "direct", "is_tax_related": True}]]
+    monkeypatch.setattr(m, "collect", lambda *a, **k: (results.pop(0), [], {}))
+    seen, latest = tmp_path / "seen.json", tmp_path / "latest.json"
+    args = ["--seen", str(seen), "--latest", str(latest), "--keywords", "세무법인", "--sleep", "0"]
+    assert m.main(args) == 0   # 첫 실행: 기준선(0건) + initialized
+    assert seen.exists() and not latest.exists()
+    assert m.main(args) == 0   # 다음 실행에서 찾은 글은 새 글로 보고
+    data = json.loads(latest.read_text(encoding="utf-8"))
+    assert data["new_count"] == 1 and data["items"][0]["author"] == "c"
+
+
 def test_max_new_caps_and_leaves_rest(tmp_path, monkeypatch):
     found = [
         {"url": f"https://www.threads.com/@u/post/{i}", "author": "u", "post_code": str(i), "title": "세무사",

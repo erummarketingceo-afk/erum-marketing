@@ -200,7 +200,7 @@ def _bing_headers():
     return {"Referer": "https://www.bing.com/"}
 
 
-def _proxy_get(target_url: str, timeout: int = 30):
+def _proxy_get(target_url: str, timeout: int = 12):
     """무료 CORS 프록시(allorigins)를 거쳐 다른 IP로 검색 페이지를 받는다."""
     url = "https://api.allorigins.win/raw?url=" + urllib.parse.quote(target_url, safe="")
     return http_get(url, timeout=timeout)
@@ -597,7 +597,9 @@ def main(argv=None) -> int:
 
     state = load_json(seen_path, {"version": 1, "seen": {}})
     seen: dict = state.setdefault("seen", {})
-    baseline = (not seen_path.exists() or len(seen) == 0) and not args.no_baseline
+    # 기준선은 "상태 파일을 처음 쓸 때 딱 한 번"만. 검색이 0건인 날에도 다음에 처음 찾은 글이 묻히지 않게.
+    baseline = (not seen_path.exists() or not state.get("initialized")) and not args.no_baseline
+    state["initialized"] = True
 
     # 오래된 기록은 45일 뒤 정리
     cutoff = run_dt - timedelta(days=45)

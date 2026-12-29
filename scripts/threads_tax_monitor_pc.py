@@ -303,7 +303,8 @@ def run_once(args) -> int:
         except Exception:
             pass
 
-    baseline = (len(seen) == 0) and not args.no_baseline
+    baseline = (not SEEN_PATH.exists() or not state.get("initialized")) and not args.no_baseline
+    state["initialized"] = True
     if baseline:
         for it in items:
             seen[it["url"]] = {"first_seen": iso(run_dt), "keyword": it["keyword"], "text": it["text"][:120]}
