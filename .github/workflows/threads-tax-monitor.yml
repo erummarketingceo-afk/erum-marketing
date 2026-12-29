@@ -57,7 +57,7 @@ jobs:
           SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
           SEND_TELEGRAM: ${{ inputs.send_telegram || 'false' }}
           MAX_NEW_PER_RUN: ${{ inputs.max_new || '10' }}
-          TAX_MONITOR_ENGINES: ${{ vars.TAX_MONITOR_ENGINES || 'bing_html,bing_rss,ddg_html,google_html,serper' }}
+          TAX_MONITOR_ENGINES: ${{ vars.TAX_MONITOR_ENGINES || 'threads_api,bing_html,bing_plain,bing_rss,ddg_html,ddg_lite,bing_proxy,google_html,google_proxy,serper' }}
         run: |
           set -euo pipefail
           args=()
