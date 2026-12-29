@@ -1,14 +1,14 @@
 {
  "version": 1,
- "report_date": "2026-12-28",
- "generated_at": "2026-12-28T10:45:31+09:00",
+ "report_date": "2026-12-29",
+ "generated_at": "2026-12-29T10:45:31+09:00",
  "has_new": false,
  "unanswered_count": 0,
  "followup_count": 0,
- "total_unanswered": 79,
+ "total_unanswered": 76,
  "total_followup": 92,
- "posts_scanned": 24,
- "conversations_checked": 24,
+ "posts_scanned": 25,
+ "conversations_checked": 25,
  "errors": [],
  "posts": []
 }

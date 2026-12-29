@@ -798,15 +798,15 @@
    "date": "2026-12-27"
   }
  },
- "last_run_at": "2026-12-28T10:45:31+09:00",
- "last_report_date": "2026-12-28",
+ "last_run_at": "2026-12-29T10:45:31+09:00",
+ "last_report_date": "2026-12-29",
  "last_report": {
   "unanswered": 0,
   "followup": 0,
-  "total_unanswered": 79,
+  "total_unanswered": 76,
   "total_followup": 92,
-  "posts_scanned": 24,
-  "conversations_checked": 24,
+  "posts_scanned": 25,
+  "conversations_checked": 25,
   "errors": 0
  }
 }
