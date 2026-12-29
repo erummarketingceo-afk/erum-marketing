@@ -331,6 +331,7 @@ def collect(
     engine_order: list[str],
     fresh_only: bool = True,
     sleep_s: float = 1.2,
+    debug: bool = False,
 ) -> tuple[list[dict], list[dict], dict]:
     """키워드별로 엔진을 순서대로 시도해 스레드 글 후보를 모은다.
 
@@ -376,6 +377,9 @@ def collect(
                 if item["url"] not in items:
                     items[item["url"]] = item
             got_for_kw += n_kw
+            if debug and n_kw == 0 and raw:
+                sample = " | ".join((r.get("url") or "")[:110] for r in raw[:4])
+                log(f"[debug] {ename} '{kw}' raw {len(raw)}건, threads 0건 -> {sample}")
             if n_kw > 0:
                 # 이 엔진이 이번에 먹혔다 -> 다음 키워드에서도 1순위로
                 order.remove(ename)
@@ -449,7 +453,9 @@ def main(argv=None) -> int:
     run_id = run_dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     log(f"[start] run_id={run_id} keywords={len(keywords)} engines={engine_order}")
 
-    items, errors, stats = collect(keywords, engine_order, fresh_only=not args.no_fresh, sleep_s=args.sleep)
+    items, errors, stats = collect(
+        keywords, engine_order, fresh_only=not args.no_fresh, sleep_s=args.sleep, debug=args.dry_run
+    )
     log("[collected] " + json.dumps({"found": len(items), "stats": stats, "errors": len(errors)}, ensure_ascii=False))
 
     state = load_json(seen_path, {"version": 1, "seen": {}})
