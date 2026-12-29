@@ -332,7 +332,7 @@ def search_serper(query: str) -> list[dict]:
     key = os.environ.get("SERPER_API_KEY", "").strip()
     if not key:
         raise EngineBlocked("serper: SERPER_API_KEY 없음")
-    payload = json.dumps({"q": query, "num": 20, "gl": "kr", "hl": "ko", "tbs": "qdr:w"}).encode()
+    payload = json.dumps({"q": query, "num": 10, "gl": "kr", "hl": "ko", "tbs": "qdr:w"}).encode()
     req = urllib.request.Request(
         "https://google.serper.dev/search",
         data=payload,
@@ -341,6 +341,13 @@ def search_serper(query: str) -> list[dict]:
     try:
         with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
             data = json.loads(resp.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", "replace")[:200]
+        except Exception:
+            pass
+        raise EngineBlocked(f"serper HTTP {exc.code}: {body}")
     except Exception as exc:
         raise EngineBlocked(f"serper error: {exc}")
     out = []
@@ -366,7 +373,7 @@ ENGINES = [
     ("serper", search_serper),
 ]
 ENGINE_FUNCS = dict(ENGINES)
-DEFAULT_ENGINE_ORDER = "threads_api,bing_html,bing_plain,bing_rss,ddg_html,ddg_lite,bing_proxy,google_html,google_proxy,serper"
+DEFAULT_ENGINE_ORDER = "serper,threads_api,bing_html,bing_plain,bing_rss,ddg_html,ddg_lite,bing_proxy,google_html,google_proxy"
 
 
 # ------------------------------------------------------------------ Meta Threads 공식 API (키워드 검색)
@@ -582,7 +589,8 @@ def main(argv=None) -> int:
     engine_order = [e.strip() for e in args.engines.split(",") if e.strip() in ENGINE_FUNCS]
     # Meta Threads 공식 keyword_search(무료)를 항상 1순위로 먼저 시도한다(환경변수로 끌 수 있음).
     if "threads_api" not in engine_order and os.environ.get("THREADS_API_DISABLED", "").lower() not in ("1", "true"):
-        engine_order.insert(0, "threads_api")
+        pos = 1 if (engine_order and engine_order[0] == "serper") else 0
+        engine_order.insert(pos, "threads_api")
     seen_path = Path(args.seen)
     latest_path = Path(args.latest)
 
