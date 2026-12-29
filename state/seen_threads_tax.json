@@ -120,10 +120,70 @@
    "keyword": "세무사사무실",
    "intent": "general",
    "text": "이건 새 사무실에 기존 사무실 연락처만 알려주면 보통 사무실끼리 알아서 주고받음. ... 세무사사무실 직원 1인당 최소 월기장료 5만원짜리는 100개 이상 10만원짜리는 50 ..."
+  },
+  "https://www.threads.com/@tax_dagyeom/post/DhglqK7H5ii": {
+   "first_seen": "2026-12-30T03:46:07+09:00",
+   "keyword": "세무사 구해요",
+   "intent": "direct",
+   "text": "December 3, 2026 at 7:19 PM. 영국 세금 너무 어렵다… 전문가에게 맡길게요 영국에서 활동하는 세무사님을 구해요 !! 댓글 남겨주시면 연락 드리겠습니다아. 2. 2."
+  },
+  "https://www.threads.com/@tax_accountant_usa/post/DhUCEVuEsVC": {
+   "first_seen": "2026-12-30T03:46:07+09:00",
+   "keyword": "세무법인",
+   "intent": "general",
+   "text": "키링 사업을 시작해 도매까지 확장하셨다니 정말 멋집니다! 사업을 운영하시면서 세무 관련 도움이 필요하시면 세무법인 두레택스 서초지사로 편하게 문의 주세요 :)."
+  },
+  "https://www.threads.com/@insik_tax/post/DhdAN57me0g": {
+   "first_seen": "2026-12-30T03:46:07+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "연말·연초를 앞두고 사업자분들을 위한 세무 상담을 진행하고 있습니다. 사업을 하시면서 궁금한 세무 사항이 있으시면 프로필에 있는 번호로 편하게 연락 주세요."
+  },
+  "https://www.threads.com/@maslow.ai.kr/post/DhZ7o8akoop": {
+   "first_seen": "2026-12-30T03:46:07+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "사무실은 방배역쪽에 있고 젊고 커뮤니케이션 꼼꼼한 세무사가 대기중인데! 16."
+  },
+  "https://www.threads.com/@tax.park/post/DhUNCw9I1E6": {
+   "first_seen": "2026-12-30T03:46:07+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "이번에 세무사 사무실 바꿀까 싶어서 알아보는 중인데요. 견적 받으니까 사무실마다 기장료가 꽤 차이가 나더라고요. 근데 싼 데가 왜 싼지 모르겠고, 담당자 얼굴도 한 번 ..."
+  },
+  "https://www.threads.com/@woo_tae_6/post/DhWYveKEy1K": {
+   "first_seen": "2026-12-30T03:46:07+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "세무사 사무실은 1월 부가세 신고가 시작되면 영상 찍을 시간이 없다. 올릴 생각이 있으면 이번 주에 찍어두는 게 맞고, 절세 자료를 새로 정리할 필요도 없다."
+  },
+  "https://www.threads.com/@lazy_tax/post/DhVpvqgJLvD": {
+   "first_seen": "2026-12-30T03:46:07+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "ai활용해서 사무실 세팅중인데 세무사 없어진다는거. ... 진짜 세금에 대해서 너무 상담 받고 싶은데 세무사 사무실을 찾아가면 상담비가 얼마정도 되는지 아시는분."
+  },
+  "https://www.threads.com/@hyehyun.tax/post/DhUeIt3E4p2": {
+   "first_seen": "2026-12-30T03:46:07+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "기장 맡긴 세무사가 있는데도 사업자등록증 먼저 내고 오시는 사장님들 계세요. 사업장 하나 더 내거나, 업종추가하거나. 세무사한테 해 달라고 하시면 되는데 다 하고 ..."
+  },
+  "https://www.threads.com/@woo_tae_6/post/DhRqqq0gUYS": {
+   "first_seen": "2026-12-30T03:46:07+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "세무사 사무실은 1월이 제일 바빠 그때는 찍을 틈이 없잖아 그래서 12월에 미리 하자고 하는 거야. 4편까지 제작비는 안 받아 대신 완성본을 포트폴리오로 보여주는 ..."
+  },
+  "https://www.threads.com/@ceo_planner_jung/post/DhbYAvOFMTl": {
+   "first_seen": "2026-12-30T03:46:07+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "작년 1월 20일쯤 전화 온 대표가 있었어. 세무사 사무실에서 \"12월 매입 계산서가 비어요\" 연락 받고 거래처에 전화 돌리는데 거래처도 연초라 답이 없대."
   }
  },
  "initialized": true,
- "last_run_at": "2026-12-29T19:48:20+09:00",
+ "last_run_at": "2026-12-30T03:46:07+09:00",
  "last_check_at": "2026-12-29T12:27:56+09:00",
- "last_new_at": "2026-12-29T19:48:20+09:00"
+ "last_new_at": "2026-12-30T03:46:07+09:00"
 }

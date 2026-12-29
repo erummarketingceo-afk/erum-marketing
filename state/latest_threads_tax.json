@@ -1,120 +1,120 @@
 {
  "version": 1,
- "run_id": "2026-12-29T10:48:20Z",
- "generated_at": "2026-12-29T19:48:20+09:00",
+ "run_id": "2026-12-29T18:46:07Z",
+ "generated_at": "2026-12-30T03:46:07+09:00",
  "has_new": true,
  "new_count": 10,
- "remaining_unreported": 27,
+ "remaining_unreported": 25,
  "items": [
   {
-   "url": "https://www.threads.com/@tax_kyung/post/DhQU6PCD1fF",
-   "author": "tax_kyung",
-   "text": "일에 미쳐버린 세무사한테 상담 받을 사람? 당장 아니여도 나 알아둬서 손해 볼 일 없을거야. 서석진세무사야 반가워!!",
-   "title": "감사합니다! 열심히 선배 세무사님 발끝 쫓아가볼게요!",
-   "keyword": "세무사님",
+   "url": "https://www.threads.com/@tax_dagyeom/post/DhglqK7H5ii",
+   "author": "tax_dagyeom",
+   "text": "December 3, 2026 at 7:19 PM. 영국 세금 너무 어렵다… 전문가에게 맡길게요 영국에서 활동하는 세무사님을 구해요 !! 댓글 남겨주시면 연락 드리겠습니다아. 2. 2.",
+   "title": "세무상담 필요하시면 연락 주세요! 해외 플랫폼 거래는 ...",
+   "keyword": "세무사 구해요",
    "source": "serper",
    "intent": "direct",
    "published": "",
-   "found_at": "2026-12-29T19:48:20+09:00"
+   "found_at": "2026-12-30T03:46:07+09:00"
   },
   {
-   "url": "https://www.threads.com/@pyoseontax_official/post/DhaKh-IEnuu",
-   "author": "pyoseontax_official",
-   "text": "이유는 간단하다. 상담을 통해 상대방의 상황을 파악하고, 내가 어떤 도움을 줄 수 있는지 알아가는 과정이기 때문이다. 고객 입장에서도 나라는 회계사가 믿고 업무를 ...",
-   "title": "연애 상담보다 세무 상담이 편한 이유. 세법은 아무리 이해 ...",
+   "url": "https://www.threads.com/@tax_accountant_usa/post/DhUCEVuEsVC",
+   "author": "tax_accountant_usa",
+   "text": "키링 사업을 시작해 도매까지 확장하셨다니 정말 멋집니다! 사업을 운영하시면서 세무 관련 도움이 필요하시면 세무법인 두레택스 서초지사로 편하게 문의 주세요 :).",
+   "title": "키링 사업을 시작해 도매까지 확장하셨다니 정말 멋집니다 ...",
+   "keyword": "세무법인",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2026-12-30T03:46:07+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@insik_tax/post/DhdAN57me0g",
+   "author": "insik_tax",
+   "text": "연말·연초를 앞두고 사업자분들을 위한 세무 상담을 진행하고 있습니다. 사업을 하시면서 궁금한 세무 사항이 있으시면 프로필에 있는 번호로 편하게 연락 주세요.",
+   "title": "세무상담 필요하시면 010-2531-4439로 편하게 연락주세요",
    "keyword": "세무상담",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-29T19:48:20+09:00"
+   "found_at": "2026-12-30T03:46:07+09:00"
   },
   {
-   "url": "https://www.threads.com/@classbinu/post/DhSzpL5n3jl",
-   "author": "classbinu",
-   "text": "choo_tax세무사인 내가 알려주는 세무사 거르는 법. 1. 계약 전에 업종이랑 매출 구조를 안 물어보면 거름 2. 기장료만 말하고 뭘 해주는지 말 안 하면 거름 3. 신고 때만 ...",
-   "title": "세무 상담 사업의 마지막 계획",
-   "keyword": "세무상담",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-29T19:48:20+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@localmatch_tax/post/DhSCNFHGmyV",
-   "author": "localmatch_tax",
-   "text": "세무는 단순히 신고만 잘하는 것이 아니라 내 사업을 얼마나 이해하고 관리해 주느냐가 중요합니다. 무조건 저렴한 곳보다는 소통이 잘되고 믿고 맡길 수 있는 전문가를 ...",
-   "title": "마음에 안들면 안하셔도되며 믿고 맡겨주셔도 되는 로컬세무 ...",
-   "keyword": "세무상담",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-29T19:48:20+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@eunhae_tax/post/DhSRNQJmFTO",
-   "author": "eunhae_tax",
-   "text": "연말 되니까 세금 정리할 일 생겨서 세무사 상담 한번 받아볼까 하다가 상담비가 얼마인지 몰라서 한참 미뤘어 막상 알아보니 기장·부가세 10분 전화상담이 2만 2천 원 ...",
-   "title": "세무사랑 세무상담 꼭 필요합니다! 이 상담이 추후 몇천만원 ...",
-   "keyword": "세무상담",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-29T19:48:20+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@pyoseontax_official/post/DhWpV_UktOg",
-   "author": "pyoseontax_official",
-   "text": "오늘 상담하고 세무사 사무실을 옮기신 대표님이 계셔. 10년 넘게 사업을 운영하신 분인데 그동안 궁금한 게 있어도 세무사와 직접 소통하기 어려워서 답답한 부분이 많았 ...",
-   "title": "세무상담 해드립니다~~🎄",
-   "keyword": "세무상담",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-29T19:48:20+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@_ow.day_/post/DhRWw-OjrT7",
-   "author": "_ow.day_",
-   "text": "거리가 멀어도 세무상담이나 기장상담이 가능할까 ? 가까웠음좋겠는데 너무나 먼 그대 ... 당연히 가능하지!! 경상도에서도 우리 사무실에 기장 맡기는 대표님들이 있어!",
-   "title": "거리가 멀어도 세무상담이나 기장상담이 가능할까 ? 가까웠 ...",
-   "keyword": "세무상담",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-29T19:48:20+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@_socratax/post/DhhFzIDF9Q0",
-   "author": "_socratax",
-   "text": "대단한 세무 지식을 갖춰야 한다는 게 아니야. 모르는 건 물어보고, 궁금한 건 확인하면 돼. 세무사 사무실에 세금 업무를 맡기는 것과 내 세금에 관심을 갖는 ...",
-   "title": "다른 세무사무실 직원분께 전화가 왔어. 사무장이었던 거 ...",
+   "url": "https://www.threads.com/@maslow.ai.kr/post/DhZ7o8akoop",
+   "author": "maslow.ai.kr",
+   "text": "사무실은 방배역쪽에 있고 젊고 커뮤니케이션 꼼꼼한 세무사가 대기중인데! 16.",
+   "title": "사무실 어디야?ㅋㅋㅋ 나 세무사 필요도 한데 코딩으로 뭐 ...",
    "keyword": "세무사사무실",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-29T19:48:20+09:00"
+   "found_at": "2026-12-30T03:46:07+09:00"
   },
   {
-   "url": "https://www.threads.com/@cta_ssong/post/DhZPlrZGbu5",
-   "author": "cta_ssong",
-   "text": "세무사 사무실을 찾으실 때 본인 업종을 해본 세무사 이면서 각 대표님들의 성향 및 소통이 잘되는 사무실을 찾는게 자신의 사업을 안전하게 영위할 수 있는 지름길 ...",
-   "title": "난 세무사사무실을 운영하는데 실제로 사무실에서 사용해!",
+   "url": "https://www.threads.com/@tax.park/post/DhUNCw9I1E6",
+   "author": "tax.park",
+   "text": "이번에 세무사 사무실 바꿀까 싶어서 알아보는 중인데요. 견적 받으니까 사무실마다 기장료가 꽤 차이가 나더라고요. 근데 싼 데가 왜 싼지 모르겠고, 담당자 얼굴도 한 번 ...",
+   "title": "오늘 상담하고 세무사 사무실을 옮기신 대표님이 계셔.",
    "keyword": "세무사사무실",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-29T19:48:20+09:00"
+   "found_at": "2026-12-30T03:46:07+09:00"
   },
   {
-   "url": "https://www.threads.com/@cta_ssong/post/DhWcsV0GW1n",
-   "author": "cta_ssong",
-   "text": "이건 새 사무실에 기존 사무실 연락처만 알려주면 보통 사무실끼리 알아서 주고받음. ... 세무사사무실 직원 1인당 최소 월기장료 5만원짜리는 100개 이상 10만원짜리는 50 ...",
-   "title": "ㅎㅎ 사실 세무사사무실의 진짜병목은 사람이야 ! 사장님들 ...",
+   "url": "https://www.threads.com/@woo_tae_6/post/DhWYveKEy1K",
+   "author": "woo_tae_6",
+   "text": "세무사 사무실은 1월 부가세 신고가 시작되면 영상 찍을 시간이 없다. 올릴 생각이 있으면 이번 주에 찍어두는 게 맞고, 절세 자료를 새로 정리할 필요도 없다.",
+   "title": "세무사님들은 부가세 신고 때 어떤 전화를 가장 많이 받아?",
    "keyword": "세무사사무실",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-29T19:48:20+09:00"
+   "found_at": "2026-12-30T03:46:07+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@lazy_tax/post/DhVpvqgJLvD",
+   "author": "lazy_tax",
+   "text": "ai활용해서 사무실 세팅중인데 세무사 없어진다는거. ... 진짜 세금에 대해서 너무 상담 받고 싶은데 세무사 사무실을 찾아가면 상담비가 얼마정도 되는지 아시는분.",
+   "title": "당장 내년부터 ai가 개인 세무사사무실에서 만든 erp 같은 ...",
+   "keyword": "세무사사무실",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2026-12-30T03:46:07+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@hyehyun.tax/post/DhUeIt3E4p2",
+   "author": "hyehyun.tax",
+   "text": "기장 맡긴 세무사가 있는데도 사업자등록증 먼저 내고 오시는 사장님들 계세요. 사업장 하나 더 내거나, 업종추가하거나. 세무사한테 해 달라고 하시면 되는데 다 하고 ...",
+   "title": "아는 세무사님 없으시면 사업자등록 및 궁금하신거 있으면 ...",
+   "keyword": "세무사사무실",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2026-12-30T03:46:07+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@woo_tae_6/post/DhRqqq0gUYS",
+   "author": "woo_tae_6",
+   "text": "세무사 사무실은 1월이 제일 바빠 그때는 찍을 틈이 없잖아 그래서 12월에 미리 하자고 하는 거야. 4편까지 제작비는 안 받아 대신 완성본을 포트폴리오로 보여주는 ...",
+   "title": "병원이나 세무사 사무실 하면서 계정은 있는데 손을 못 대고 ...",
+   "keyword": "세무사사무실",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2026-12-30T03:46:07+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@ceo_planner_jung/post/DhbYAvOFMTl",
+   "author": "ceo_planner_jung",
+   "text": "작년 1월 20일쯤 전화 온 대표가 있었어. 세무사 사무실에서 \"12월 매입 계산서가 비어요\" 연락 받고 거래처에 전화 돌리는데 거래처도 연초라 답이 없대.",
+   "title": "작년 1월 20일쯤 전화 온 대표가 있었어. 세무사 사무실에서 ...",
+   "keyword": "세무사사무실",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2026-12-30T03:46:07+09:00"
   }
  ],
  "source_status": {
@@ -165,7 +165,7 @@
   },
   "serper": {
    "calls": 8,
-   "threads_posts": 50,
+   "threads_posts": 51,
    "blocked": 0
   }
  },
@@ -173,7 +173,7 @@
   {
    "keyword": "세무법인",
    "engine": "threads_api",
-   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AgqTdz7822n4LeVVJrwXjai\"}}"
+   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AHm4o3kdSYxT-bDWSY2x1yx\"}}"
   },
   {
    "keyword": "세무법인",
@@ -188,7 +188,7 @@
   {
    "keyword": "세무법인",
    "engine": "bing_proxy",
-   "error": "bing_html status=500"
+   "error": "TimeoutError: The read operation timed out"
   },
   {
    "keyword": "세무법인",
@@ -198,7 +198,7 @@
   {
    "keyword": "세무법인",
    "engine": "google_proxy",
-   "error": "TimeoutError: The read operation timed out"
+   "error": "google_html status=500"
   }
  ]
 }
