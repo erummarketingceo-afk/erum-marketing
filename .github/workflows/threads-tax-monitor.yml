@@ -71,7 +71,14 @@ jobs:
         if: ${{ always() && !inputs.dry_run }}
         run: |
           set -uo pipefail
-          files=(state/seen_threads_tax.json state/latest_threads_tax.json)
+          files=()
+          for f in state/seen_threads_tax.json state/latest_threads_tax.json; do
+            if [[ -f "$f" ]]; then files+=("$f"); fi
+          done
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "바뀐 상태 없음"
+            exit 0
+          fi
           if [[ -z "$(git status --porcelain -- "${files[@]}")" ]]; then
             echo "바뀐 상태 없음"
             exit 0
