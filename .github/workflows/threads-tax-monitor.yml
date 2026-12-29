@@ -1,0 +1,89 @@
+name: 스레드 세무사 글 0토큰 모니터
+
+# 30분마다(매시 07분, 37분 KST) 무료 검색 경로로 site:threads.com 글을 훑어
+# 새 글 링크만 state/latest_threads_tax.json 에 남긴다. 토큰 소모 없음.
+# - state/seen_threads_tax.json : 이미 본 글 기록(중복 방지)
+# - state/latest_threads_tax.json : "새 글이 있을 때만" 다시 쓰이는 최신 배치
+#   (run_id 가 바뀌면 새 글 있음 -> 바깥 check.sh 가 이 변화를 0토큰으로 감지)
+# 텔레그램 개인 채팅(7870055402) 발송은 기본 꺼짐. 수동 실행에서 send_telegram=true 일 때만.
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'   # GitHub 크론 정각 밀림을 피해 7분·37분에 30분 주기로 돈다
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '상태 저장/커밋 없이 검색 결과만 로그로 확인'
+        type: boolean
+        default: false
+      send_telegram:
+        description: '새 글을 텔레그램(7870055402)으로도 발송'
+        type: boolean
+        default: false
+      max_new:
+        description: '한 실행에서 새 글로 처리할 최대 건수(알림 폭탄 방지)'
+        type: string
+        default: '10'
+      no_baseline:
+        description: '상태 파일이 없어도 찾은 글을 새 글로 보고(첫 실행용)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: threads-tax-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 저장소 받기
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 파이썬 준비
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 세무사 글 모니터 실행
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+          SEND_TELEGRAM: ${{ inputs.send_telegram || 'false' }}
+          MAX_NEW_PER_RUN: ${{ inputs.max_new || '10' }}
+          TAX_MONITOR_ENGINES: ${{ vars.TAX_MONITOR_ENGINES || 'bing_html,bing_rss,ddg_html,google_html,serper' }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then args+=(--dry-run); fi
+          if [[ "${{ inputs.no_baseline }}" == "true" ]]; then args+=(--no-baseline); fi
+          if [[ "${{ inputs.send_telegram }}" == "true" ]]; then args+=(--send-telegram); fi
+          if [[ -n "${{ inputs.max_new }}" ]]; then args+=(--max-new "${{ inputs.max_new }}"); fi
+          python3 -u scripts/threads_tax_monitor.py "${args[@]}"
+
+      - name: 상태 파일 커밋
+        if: ${{ always() && !inputs.dry_run }}
+        run: |
+          set -uo pipefail
+          files=(state/seen_threads_tax.json state/latest_threads_tax.json)
+          if [[ -z "$(git status --porcelain -- "${files[@]}")" ]]; then
+            echo "바뀐 상태 없음"
+            exit 0
+          fi
+          git config user.name "이룸 스레드봇"
+          git config user.email "erum-blog-bot@users.noreply.github.com"
+          git add -- "${files[@]}"
+          git commit -m "스레드 세무사 글 모니터: $(TZ=Asia/Seoul date '+%F %H:%M') 갱신"
+          for i in 1 2 3 4; do
+            git pull --rebase --autostash -q && git push && exit 0
+            echo "push 재시도 $i"
+            sleep 5
+          done
+          echo "상태 파일 push 실패" >&2
+          exit 1
