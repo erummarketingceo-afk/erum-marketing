@@ -20,11 +20,14 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
+import hmac
 import html as html_lib
 import json
 import os
 import random
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -314,6 +317,7 @@ def search_serper(query: str) -> list[dict]:
 
 
 ENGINES = [
+    ("threads_api", None),  # 아래에서 정의
     ("bing_html", search_bing_html),
     ("bing_rss", search_bing_rss),
     ("ddg_html", search_ddg_html),
@@ -321,6 +325,92 @@ ENGINES = [
     ("serper", search_serper),
 ]
 ENGINE_FUNCS = dict(ENGINES)
+
+
+# ------------------------------------------------------------------ Meta Threads 공식 API (키워드 검색)
+# threads_watch 가 쓰는 @tooth_bae 앱 토큰(threads_watch/token.json, TELEGRAM_BOT_TOKEN 키로 복호화)을
+# 그대로 쓴다. 앱에 threads_keyword_search 권한이 있어야 동작한다. 0비용.
+THREADS_GRAPH = "https://graph.threads.com/v1.0"
+_THREADS_TOKEN_CACHE: dict = {}
+
+
+def _threads_key_hex() -> str:
+    key_hex = os.environ.get("THREADS_TOKEN_KEY", "").strip()
+    if key_hex:
+        return key_hex
+    tg = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    if tg:
+        return hmac.new(b"threads-watch-token-key-v1", tg.encode("utf-8"), hashlib.sha256).hexdigest()
+    return ""
+
+
+def load_threads_access_token() -> str:
+    if "token" in _THREADS_TOKEN_CACHE:
+        return _THREADS_TOKEN_CACHE["token"]
+    env_token = os.environ.get("THREADS_ACCESS_TOKEN", "").strip()
+    if env_token:
+        _THREADS_TOKEN_CACHE["token"] = env_token
+        return env_token
+    token_path = Path(os.environ.get("THREADS_TOKEN_FILE", str(REPO_ROOT / "threads_watch" / "token.json")))
+    blob = load_json(token_path, {})
+    key_hex = _threads_key_hex()
+    if not blob.get("ct") or not key_hex:
+        raise EngineBlocked("threads_api: 토큰/키 없음 (threads_watch/token.json, TELEGRAM_BOT_TOKEN)")
+    raw = bytes.fromhex(key_hex.strip())
+    enc_key = hmac.new(raw, b"threads-token-enc", hashlib.sha256).hexdigest()
+    mac_key = hmac.new(raw, b"threads-token-mac", hashlib.sha256).digest()
+    expected = hmac.new(mac_key, f"{blob['iv']}.{blob['ct']}".encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, blob["mac"]):
+        raise EngineBlocked("threads_api: token.json 서명 불일치")
+    proc = subprocess.run(
+        ["openssl", "enc", "-d", "-aes-256-cbc", "-K", enc_key, "-iv", blob["iv"], "-nosalt"],
+        input=base64.b64decode(blob["ct"]),
+        capture_output=True,
+        check=True,
+    )
+    token = proc.stdout.decode("utf-8").strip()
+    _THREADS_TOKEN_CACHE["token"] = token
+    return token
+
+
+def search_threads_api(query: str) -> list[dict]:
+    """Meta 공식 keyword_search(RECENT). query 예: 'site:threads.com 세무법인' -> '세무법인'."""
+    kw = re.sub(r"^\s*site:\s*threads\.(?:com|net)\s*", "", query, flags=re.I).strip().strip('"')
+    token = load_threads_access_token()
+    params = {
+        "q": kw,
+        "search_type": "RECENT",
+        "limit": "50",
+        "fields": "id,text,username,permalink,timestamp,media_type",
+        "access_token": token,
+    }
+    url = f"{THREADS_GRAPH}/keyword_search?" + urllib.parse.urlencode(params)
+    try:
+        with urllib.request.urlopen(url, timeout=HTTP_TIMEOUT) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", "replace")[:300]
+        except Exception:
+            pass
+        raise EngineBlocked(f"threads_api HTTP {exc.code}: {body}")
+    except Exception as exc:
+        raise EngineBlocked(f"threads_api error: {exc}")
+    out = []
+    for post in data.get("data", []) or []:
+        text = post.get("text") or ""
+        out.append({
+            "url": post.get("permalink") or "",
+            "title": clean_text(text.splitlines()[0] if text else "", 120),
+            "snippet": clean_text(text, 400),
+            "published": post.get("timestamp") or "",
+            "author_hint": post.get("username") or "",
+        })
+    return out
+
+
+ENGINE_FUNCS["threads_api"] = search_threads_api
 
 
 # ------------------------------------------------------------------ 수집
@@ -376,6 +466,8 @@ def collect(
                 stats[ename]["threads_posts"] += 1
                 if item["url"] not in items:
                     items[item["url"]] = item
+                    if r.get("published"):
+                        items[item["url"]]["published"] = r["published"]
             got_for_kw += n_kw
             if debug and n_kw == 0 and raw:
                 sample = " | ".join((r.get("url") or "")[:110] for r in raw[:4])
@@ -435,7 +527,7 @@ def main(argv=None) -> int:
                     help="한 실행에서 새 글로 처리할 최대 건수(알림 폭탄 방지)")
     ap.add_argument("--keywords", default=os.environ.get("TAX_MONITOR_KEYWORDS", ""),
                     help="쉼표로 구분한 검색 키워드 (비우면 기본 목록)")
-    ap.add_argument("--engines", default=os.environ.get("TAX_MONITOR_ENGINES", "bing_html,bing_rss,ddg_html,google_html,serper"),
+    ap.add_argument("--engines", default=os.environ.get("TAX_MONITOR_ENGINES", "threads_api,bing_html,bing_rss,ddg_html,google_html,serper"),
                     help="시도할 검색 엔진 순서")
     ap.add_argument("--seen", default=os.environ.get("SEEN_PATH", str(REPO_ROOT / "state" / "seen_threads_tax.json")))
     ap.add_argument("--latest", default=os.environ.get("LATEST_PATH", str(REPO_ROOT / "state" / "latest_threads_tax.json")))
@@ -446,6 +538,9 @@ def main(argv=None) -> int:
 
     keywords = [k.strip() for k in (args.keywords or "").split(",") if k.strip()] or DEFAULT_KEYWORDS
     engine_order = [e.strip() for e in args.engines.split(",") if e.strip() in ENGINE_FUNCS]
+    # Meta Threads 공식 keyword_search(무료)를 항상 1순위로 먼저 시도한다(환경변수로 끌 수 있음).
+    if "threads_api" not in engine_order and os.environ.get("THREADS_API_DISABLED", "").lower() not in ("1", "true"):
+        engine_order.insert(0, "threads_api")
     seen_path = Path(args.seen)
     latest_path = Path(args.latest)
 
@@ -517,6 +612,7 @@ def main(argv=None) -> int:
                 "keyword": it["keyword"],
                 "source": it["source"],
                 "intent": it["intent"],
+                "published": it.get("published", ""),
                 "found_at": iso(run_dt),
             }
             for it in batch
