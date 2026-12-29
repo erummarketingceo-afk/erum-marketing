@@ -200,12 +200,21 @@ def _bing_headers():
     return {"Referer": "https://www.bing.com/"}
 
 
-def search_bing_html(query: str, freshness: str | None = "ez5_2") -> list[dict]:
-    qs = {"q": query, "count": "30", "setlang": "ko", "cc": "KR"}
-    if freshness:
-        qs["filters"] = f'ex1:"{freshness}"'
+def _proxy_get(target_url: str, timeout: int = 30):
+    """무료 CORS 프록시(allorigins)를 거쳐 다른 IP로 검색 페이지를 받는다."""
+    url = "https://api.allorigins.win/raw?url=" + urllib.parse.quote(target_url, safe="")
+    return http_get(url, timeout=timeout)
+
+
+def search_bing_html(query: str, freshness: str | None = "ez5_2", plain: bool = False, proxy: bool = False) -> list[dict]:
+    if plain:
+        qs = {"q": query, "count": "30"}
+    else:
+        qs = {"q": query, "count": "30", "setlang": "ko", "cc": "KR"}
+        if freshness:
+            qs["filters"] = f'ex1:"{freshness}"'
     url = "https://www.bing.com/search?" + urllib.parse.urlencode(qs)
-    status, body = http_get(url, headers=_bing_headers())
+    status, body = (_proxy_get(url) if proxy else http_get(url, headers=_bing_headers()))
     if status in (403, 429) or "마지막 한 단계" in body or "b_captcha" in body:
         raise EngineBlocked(f"bing_html status={status}")
     if status != 200:
@@ -221,6 +230,14 @@ def search_bing_html(query: str, freshness: str | None = "ez5_2") -> list[dict]:
         snippet = clean_text(sm.group(1)) if sm else ""
         out.append({"url": href, "title": title, "snippet": snippet})
     return out
+
+
+def search_bing_plain(query: str) -> list[dict]:
+    return search_bing_html(query, freshness=None, plain=True)
+
+
+def search_bing_proxy(query: str) -> list[dict]:
+    return search_bing_html(query, freshness=None, plain=True, proxy=True)
 
 
 def search_bing_rss(query: str, freshness: str | None = "ez5_2") -> list[dict]:
@@ -272,10 +289,26 @@ def search_ddg_html(query: str, df: str = "w") -> list[dict]:
     return out
 
 
-def search_google_html(query: str) -> list[dict]:
+def search_ddg_lite(query: str) -> list[dict]:
+    data = urllib.parse.urlencode({"q": query, "kl": "kr-ko"}).encode()
+    status, body = http_get("https://lite.duckduckgo.com/lite/", data=data)
+    low = body.lower()
+    if status != 200 or "anomaly" in low or "challenge" in low:
+        raise EngineBlocked(f"ddg_lite status={status}")
+    out = []
+    for m in re.finditer(r'<a[^>]*class="result-link"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', body, re.S):
+        href = html_lib.unescape(m.group(1))
+        if "uddg=" in href:
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(href).query)
+            href = (qs.get("uddg") or [href])[0]
+        out.append({"url": href, "title": clean_text(m.group(2), 200), "snippet": ""})
+    return out
+
+
+def search_google_html(query: str, proxy: bool = False) -> list[dict]:
     qs = {"q": query, "num": "20", "hl": "ko", "gl": "kr", "tbs": "qdr:w", "pws": "0"}
     url = "https://www.google.com/search?" + urllib.parse.urlencode(qs)
-    status, body = http_get(url)
+    status, body = (_proxy_get(url) if proxy else http_get(url))
     if status in (403, 429) or "enablejs" in body or "/sorry/" in body or "captcha" in body.lower():
         raise EngineBlocked(f"google_html status={status}")
     if status != 200:
@@ -289,6 +322,10 @@ def search_google_html(query: str) -> list[dict]:
         seen.add(href)
         out.append({"url": href, "title": "", "snippet": ""})
     return out
+
+
+def search_google_proxy(query: str) -> list[dict]:
+    return search_google_html(query, proxy=True)
 
 
 def search_serper(query: str) -> list[dict]:
@@ -319,12 +356,17 @@ def search_serper(query: str) -> list[dict]:
 ENGINES = [
     ("threads_api", None),  # 아래에서 정의
     ("bing_html", search_bing_html),
+    ("bing_plain", search_bing_plain),
     ("bing_rss", search_bing_rss),
     ("ddg_html", search_ddg_html),
+    ("ddg_lite", search_ddg_lite),
+    ("bing_proxy", search_bing_proxy),
     ("google_html", search_google_html),
+    ("google_proxy", search_google_proxy),
     ("serper", search_serper),
 ]
 ENGINE_FUNCS = dict(ENGINES)
+DEFAULT_ENGINE_ORDER = "threads_api,bing_html,bing_plain,bing_rss,ddg_html,ddg_lite,bing_proxy,google_html,google_proxy,serper"
 
 
 # ------------------------------------------------------------------ Meta Threads 공식 API (키워드 검색)
@@ -440,7 +482,7 @@ def collect(
             fn = ENGINE_FUNCS[ename]
             stats[ename]["calls"] += 1
             try:
-                if ename.startswith("bing") and not fresh_only:
+                if ename in ("bing_html", "bing_rss") and not fresh_only:
                     raw = fn(query, None)
                 elif ename == "ddg_html" and not fresh_only:
                     raw = fn(query, "m")
@@ -527,7 +569,7 @@ def main(argv=None) -> int:
                     help="한 실행에서 새 글로 처리할 최대 건수(알림 폭탄 방지)")
     ap.add_argument("--keywords", default=os.environ.get("TAX_MONITOR_KEYWORDS", ""),
                     help="쉼표로 구분한 검색 키워드 (비우면 기본 목록)")
-    ap.add_argument("--engines", default=os.environ.get("TAX_MONITOR_ENGINES", "threads_api,bing_html,bing_rss,ddg_html,google_html,serper"),
+    ap.add_argument("--engines", default=os.environ.get("TAX_MONITOR_ENGINES", DEFAULT_ENGINE_ORDER),
                     help="시도할 검색 엔진 순서")
     ap.add_argument("--seen", default=os.environ.get("SEEN_PATH", str(REPO_ROOT / "state" / "seen_threads_tax.json")))
     ap.add_argument("--latest", default=os.environ.get("LATEST_PATH", str(REPO_ROOT / "state" / "latest_threads_tax.json")))
