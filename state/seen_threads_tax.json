@@ -240,10 +240,70 @@
    "keyword": "기장",
    "intent": "general",
    "text": "기장 자주 가도 이런 곳을 몰랐네 사진 넘 이쁘다 ... 여행지에서 한 곳을 오래 보는 것도 좋은 일정 같아. ... 갈만한 곳 추천좀. ... 코로나 전에 한국은 그냥 주말에 ..."
+  },
+  "https://www.threads.com/@bedullst/post/DhfJzdvkoUP": {
+   "first_seen": "2026-12-30T16:13:47+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "ys_1000queen오랜만에 세금 강의 듣고 왔음 세무 상담 열심히들 받고 계시다고 모든게 27년에 맞춰져 있긴 하지.. mallangdating국세청 세무상담 받아본 쓰친이 있어??"
+  },
+  "https://www.threads.com/@insik_tax/post/Dhg0M2HI7zr": {
+   "first_seen": "2026-12-30T16:13:47+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "대표님 세무상담 필요하시면 010-2531-4439로 연락주세요 ! · 1.성실/법인 분기결산(통장까지 입출금까지 맞춰줌). => 보고서 전달로 월에 얼마 남았는지 정확히 산출가능 ..."
+  },
+  "https://www.threads.com/@myrutine_zip/post/DhiNrYxnzWF": {
+   "first_seen": "2026-12-30T16:13:47+09:00",
+   "keyword": "세무사님",
+   "intent": "general",
+   "text": "세무사님 주목!! · 1. 개업한지 얼마안되서 남들 다 한다니까 나도 인스타 해야겠는데 어떻게 해야될지 모르겠고, 내년에 나 정말 브랜딩 해보고 싶다,,! · 2. 내 계정 ..."
+  },
+  "https://www.threads.com/@inchantme_official/post/DhSJ1c_kSor": {
+   "first_seen": "2026-12-30T16:13:47+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "길이는 맞으면 허리가 크고, 허리 맞으면 기장이 짧아. 그래서 나는 실패 확률 낮은 것만 골라. 적게 사도 고급스럽게. 키 큰 사람들, 옷 살 때 제일 스트레스받는 게 ..."
+  },
+  "https://www.threads.com/@gijang_color/post/DheHmyRGaRC": {
+   "first_seen": "2026-12-30T16:13:47+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "안녕? 난 기장시장 근처에서 염색전문 헤어샵 운영중 · 뿌리염색이 22,000원이야~~ 네이버예약, 전화예약&상담도 하니깐 편하게 오다가다 들려줭 · 스하리=반하리 ..."
+  },
+  "https://www.threads.com/@kobe.kyun2026/post/DhZgL-RH7YQ": {
+   "first_seen": "2026-12-30T16:13:47+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "기장쪽으로 혼자 머물면서 바베큐도 할수있는 팬션 있을까요? 정보좀 주세요~~~ ... 일광횡계한옥민박 입니다. 오셔서 즐겨주세요.^^ airbnb.com/h/han… ... 오호! 한번 검색해 ..."
+  },
+  "https://www.threads.com/@yoonsscom/post/DhUE8CaE2pF": {
+   "first_seen": "2026-12-30T16:13:47+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "“신앙촌이 죽도 매매 계약의 위법성과 부당함에 대한 사실관계를 인정하고, 과오를 바로잡을 의사가 명백하다면 기장군은 법이 허용하는 범위에서 행정적으로 협조하고 ..."
+  },
+  "https://www.threads.com/@younsubjung/post/DhhYibijIuB": {
+   "first_seen": "2026-12-30T16:13:47+09:00",
+   "keyword": "청년창업세액감면",
+   "intent": "general",
+   "text": "청년 창업자에게 소득세와 법인세를 최대 100% 감면하는 제도가 있음. 조세특례제한법 제6조 청년창업중소기업 세액감면임. 100%는 모든 지역에 적용되지 않음."
+  },
+  "https://www.threads.com/@start_youthceo/post/DhSb2BFgR1L": {
+   "first_seen": "2026-12-30T16:13:47+09:00",
+   "keyword": "청년창업세액감면",
+   "intent": "general",
+   "text": "청년창업세액감면은 창업 당시 만 34세 이하라면, 요건에 따라서 최대 100% 감면 받을 수 있거든. 중요한 것은 세금 신고할 때의 나이가 아니라 창업 당시의 나이라는 점 ..."
+  },
+  "https://www.threads.com/@younsubjung/post/DhhYkQhjO9k": {
+   "first_seen": "2026-12-30T16:13:47+09:00",
+   "keyword": "청년창업세액감면",
+   "intent": "general",
+   "text": "창업중소기업 세액감면, 알고 계셨나요? 창업 후 소득이 난 해부터 5년간 사업소득세를 깎아 줍니다. 감면율은 '실제로 일하는 곳'에 따라 갈려 ..."
   }
  },
  "initialized": true,
- "last_run_at": "2026-12-30T09:29:42+09:00",
+ "last_run_at": "2026-12-30T16:13:47+09:00",
  "last_check_at": "2026-12-29T12:27:56+09:00",
- "last_new_at": "2026-12-30T09:29:42+09:00"
+ "last_new_at": "2026-12-30T16:13:47+09:00"
 }
