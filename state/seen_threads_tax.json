@@ -180,10 +180,70 @@
    "keyword": "세무사사무실",
    "intent": "general",
    "text": "작년 1월 20일쯤 전화 온 대표가 있었어. 세무사 사무실에서 \"12월 매입 계산서가 비어요\" 연락 받고 거래처에 전화 돌리는데 거래처도 연초라 답이 없대."
+  },
+  "https://www.threads.com/@soniatour/post/Dhe_VnYGAnb": {
+   "first_seen": "2026-12-30T09:29:42+09:00",
+   "keyword": "세무사 구해요",
+   "intent": "direct",
+   "text": "전문가에게 맡길게요 영국에서 활동하는 세무사님을 구해요 !! 댓글 남겨주시면 연락 드리겠습니다아 · john.voogle세금이 너무 많다 흐어어어어엉 · yuhyoungtaek ..."
+  },
+  "https://www.threads.com/@gimgra/post/DhYL0zcmU0U": {
+   "first_seen": "2026-12-30T09:29:42+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "secha.taxAI 잘 쓰는 세무사가 좋은 점. \"세무사가 직접 챙길 수 있는 거래처가 늘어난다.\" 지금까지 \"대표세무사가 직접 검토한다\"는 문구는 오히려 규모가 작은 사무실 ..."
+  },
+  "https://www.threads.com/@minheew11/post/DhgGY53I9BI": {
+   "first_seen": "2026-12-30T09:29:42+09:00",
+   "keyword": "세무사님",
+   "intent": "general",
+   "text": "전문분야 분석부터 촬영 가이드, 편집, 4개 채널 게시까지 본업 방해 없이 한 번에 정리해 드립니다.(Ph.D.가 분석해요) 세무사님은 평소처럼 30분만 시간 내어 말씀해 ..."
+  },
+  "https://www.threads.com/@marketer_daon/post/DhU-TLLEgcJ": {
+   "first_seen": "2026-12-30T09:29:42+09:00",
+   "keyword": "세무사님",
+   "intent": "general",
+   "text": "studiooo.sisi세무사님, 1월 부가세 끝나면 바로 5월 종소세죠. 절세보다 뭘 물어볼지 몰라서 답답한 … 한참 세무 관련 이야기를 나눴더니 알고리즘으로 계속 세무사님들 ..."
+  },
+  "https://www.threads.com/@sjy980/post/Dhc5YX-GCnW": {
+   "first_seen": "2026-12-30T09:29:42+09:00",
+   "keyword": "세무사님",
+   "intent": "general",
+   "text": "세무사님들과 협업하고 있는 16년차 사시 출신 변호사입니다^^ 필요하시면 연락주세요~ · 상속 소송 시작하면 1-2년 금방 지나가. · 그런데, 1달 전에 상속재산분할 소장 ..."
+  },
+  "https://www.threads.com/@aven_siru/post/DhVeNAjoxN2": {
+   "first_seen": "2026-12-30T09:29:42+09:00",
+   "keyword": "세무사님",
+   "intent": "general",
+   "text": "세무사님 절세보다 뭘 물어볼지 몰라서 답답한 사장님도 있어요. 직장다니다 공부해서 세무사가 되었다. \"세무사님, 정말 고생 많으셨어요. 너무 감사합니다.\" 이 말은 언 ..."
+  },
+  "https://www.threads.com/@localmatch_tax/post/DhUbDJXGn7W": {
+   "first_seen": "2026-12-30T09:29:42+09:00",
+   "keyword": "세무사님",
+   "intent": "general",
+   "text": "편한 세무사, 친한 세무가, 친절한 세무사, 의지할만한 세무사 찾으세요? 잘 찾아오셨습니다 ㅎㅎ. 필요할때 언제나 함께하는 세무사가 되겠습니다."
+  },
+  "https://www.threads.com/@myung_gyu.kim/post/DhRx0z-k52x": {
+   "first_seen": "2026-12-30T09:29:42+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "기장군이 보건복지부의 '2026년 지역복지사업 평가'에서 희망복지지원단 운영 부문 대상(전국1위), 찾아가는 보건복지서비스 제공 부문 우수상을 받았습니다. 어려움에 ..."
+  },
+  "https://www.threads.com/@gijang_color/post/DhZAAyMI-ME": {
+   "first_seen": "2026-12-30T09:29:42+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "안녕? 난 기장시장 근처에서 염색전문 헤어샵 운영중 · 기장시장 근처에서 컷트머리 전체염색 3만원이라니 근처 분들께 반가운 소식이네요. 스하리 남기고 같이 성장해요!"
+  },
+  "https://www.threads.com/@yujin_1213/post/Dhe9jaamOz4": {
+   "first_seen": "2026-12-30T09:29:42+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "기장 자주 가도 이런 곳을 몰랐네 사진 넘 이쁘다 ... 여행지에서 한 곳을 오래 보는 것도 좋은 일정 같아. ... 갈만한 곳 추천좀. ... 코로나 전에 한국은 그냥 주말에 ..."
   }
  },
  "initialized": true,
- "last_run_at": "2026-12-30T03:46:07+09:00",
+ "last_run_at": "2026-12-30T09:29:42+09:00",
  "last_check_at": "2026-12-29T12:27:56+09:00",
- "last_new_at": "2026-12-30T03:46:07+09:00"
+ "last_new_at": "2026-12-30T09:29:42+09:00"
 }
