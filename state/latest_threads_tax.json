@@ -1,120 +1,120 @@
 {
  "version": 1,
- "run_id": "2026-12-30T15:33:24Z",
- "generated_at": "2026-12-31T00:33:24+09:00",
+ "run_id": "2026-12-30T21:39:33Z",
+ "generated_at": "2026-12-31T06:39:33+09:00",
  "has_new": true,
  "new_count": 10,
- "remaining_unreported": 7,
+ "remaining_unreported": 6,
  "items": [
   {
-   "url": "https://www.threads.com/@91_y_es/post/Dhe-WK2ltiR",
-   "author": "91_y_es",
-   "text": "세무사무실에 맡기려는 사장님! 매달 어떤 안내를 받는지 궁금하지? 상담 영상에선 설명만 하기보다 실제 쓰는 월간 업무표를 책상 위에 놓고 자료 확인 질문 ...",
-   "title": "나도 그정도만 준비했는데 정확한건 세무사무실문의",
+   "url": "https://www.threads.com/@studiooo.sisi/post/DhaMlpSis5q",
+   "author": "studiooo.sisi",
+   "text": "세무사님 릴스, 세금 지식만 담지 않아도 돼요. 세무사를 바꾸고 싶은 사장님은 \"내가 알아듣게 설명해주는지\"도 같이 보거든요.",
+   "title": "세무사님 릴스, 세금 지식만 담지 않아도 돼요. ...",
+   "keyword": "세무사님",
+   "source": "serper",
+   "intent": "direct",
+   "published": "",
+   "found_at": "2026-12-31T06:39:33+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@localmatch_tax/post/Dhg3rJUlAer",
+   "author": "localmatch_tax",
+   "text": "저랑 오래오래 인연맺을 세무사님 찾습니다! 곧 있을 부가세 신고. 우선 이번 신고는 휴먼 세무사님과 함께 소통하며 신고 해보기로 했습니다.",
+   "title": "010 3034 8527로 성함 문자로 보내주면 바로 세무사님 연결 ...",
+   "keyword": "세무사님",
+   "source": "serper",
+   "intent": "direct",
+   "published": "",
+   "found_at": "2026-12-31T06:39:33+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@bongmi7/post/DhWmpk7o8vd",
+   "author": "bongmi7",
+   "text": "여기 일 잘하는 세무사 추천할게 휘현세무회계 02 6368 6387 010 2210 6387 ... 예현세무회계 - 세무사 함정주 (@yhtax0514) · December 13, 2026 at 6:56 PM.",
+   "title": "여기 일 잘하는 세무사 추천할게 휘현세무회계 02 6368 ...",
+   "keyword": "세무사 추천",
+   "source": "serper",
+   "intent": "direct",
+   "published": "",
+   "found_at": "2026-12-31T06:39:33+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@pigeontax/post/Dhgj1dMD4Wp",
+   "author": "pigeontax",
+   "text": "개인사업자를 법인으로 바꾸거나 사업을 넘겨받아 시작하면 창업 세액감면 대상이 아니야. 처음 시작할 때 형태를 잘 정해~^^.",
+   "title": "그렇게 버실거면 법인전환하는게 세무법인보다 본인이 훨씬 ...",
+   "keyword": "세무법인",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2026-12-31T06:39:33+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@tax_dure/post/DhgxDykH_7w",
+   "author": "tax_dure",
+   "text": "이번 12월에 천호역 근처에서 'WANTAX(완택스) 세무회계'를 열었습니다. 회계법인에서 일하면서 상장사 법인세부터 상속·증여, 재개발·재건축 양도세, 세무조사 대응까지 ...",
+   "title": "안녕하세요 세무법인 두레택스입니다^^ 연락 주시면 자세히 ...",
+   "keyword": "세무법인",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2026-12-31T06:39:33+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@tax_sina/post/DhcY1rkn62g",
+   "author": "tax_sina",
+   "text": "신아파트너스세무회계사무소 (@tax_sina). 54 Views. 오픈 축하드리고 성공을 기원합니다. 세무상담 필요하시면 언제든지 연락주세요^^.",
+   "title": "오픈 축하드리고 성공을 기원합니다. 세무상담 필요하시면 ...",
+   "keyword": "세무상담",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2026-12-31T06:39:33+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@lcj48612/post/Dhj3RbrGBMD",
+   "author": "lcj48612",
+   "text": "정말 다양한 분들이 계신데, 하나같이 다들 대단하시고 존경스럽다. designsells.official세무사 사무실 홈페이지를 처음엔 장부 종이, 도장 같은 걸 넣어서 만들었어요.",
+   "title": "아니야 세무사사무실부터 시작했더니 야근이 몸에뵈서 ...",
    "keyword": "세무사사무실",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T00:33:24+09:00"
+   "found_at": "2026-12-31T06:39:33+09:00"
   },
   {
-   "url": "https://www.threads.com/@godshoppingmall/post/Dhckrbqk7ba",
-   "author": "godshoppingmall",
-   "text": "앞으로 주문 시 기존의 기본 기장과 보온성을 고려한 긴 기장 중 선택하실 수 있습니다. 아이들마다 다른 체형과 생활에 맞춰, 예쁨은 물론 따뜻함과 편안함까지 세심하게 ...",
-   "title": "고객 생활 보고 기장 옵션 따로 뺀 거 너무 좋다. ...",
-   "keyword": "기장",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T00:33:24+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@2025goodpartners/post/DhbvICxmFiJ",
-   "author": "2025goodpartners",
-   "text": "청년 창업 세액감면, 주소 따라 이만큼 벌어져~^^ · 1. 수도권 밖이면 100% 2. 과밀억제권역 뺀 수도권이면 75% 3. 과밀억제권역이면 50% · 2026년 1월 1일 이후 창업, 만 ...",
-   "title": "만 35세 넘어서 창업해도 세액감면은 있어",
-   "keyword": "청년창업세액감면",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T00:33:24+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@junhuks/post/DhUjaqOkr5-",
-   "author": "junhuks",
-   "text": "개인사업자를 법인으로 바꾸거나 사업을 넘겨받아 시작하면 창업 세액감면 대상이 아니야. 처음 시작할 때 형태를 잘 정해~^^.",
-   "title": "개인사업자를 유지하면서 새 법인을 세워 청년창업 세액감면 ...",
-   "keyword": "청년창업세액감면",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T00:33:24+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@whihyun_tax/post/DhU_9alFG18",
-   "author": "whihyun_tax",
-   "text": "청년창업중소기업 세액감면: 소득세·법인세 5년간 최대 100% 감면(수도권 외 창업) 2. 창업중소기업 지방세 감면: 취득세 75% 경감+재산세 3년 면제(과밀억제권역 외 ...",
-   "title": "부딪히면서 배우는 게 제일 남는 거야! 24살 창업이면 청년 ...",
-   "keyword": "청년창업세액감면",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T00:33:24+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@daontax1020/post/DhZ8PDkHwrk",
-   "author": "daontax1020",
-   "text": "... 청년 창업 중소기업 세액 감면 제도 활용하시면 좋고 ... 청년창업 세액감면 - 5년간 최대 100%. 세액감면은 창업 당시 34세 이하여야 하고, 지역 따라 50~100 ...",
-   "title": "우연히 들렀습니다. 팔로우 완료했습니다.!!",
-   "keyword": "청년창업세액감면",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T00:33:24+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@chadol_ts/post/DhUCQ3iih49",
-   "author": "chadol_ts",
-   "text": "... 세액감면이 2027년부터 지역 네 단계로 나뉘어요. 일반 창업은 25~70%, 청년 창업은 최대 100%예요. 추계로 신고하면 감면을 못 받으니 장부도 꼭 챙기세요. 어느 지역 ...",
-   "title": "내년에 가게 차릴 계획 있으세요? 창업중소기업 세액감면이 ...",
-   "keyword": "청년창업세액감면",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T00:33:24+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@tax_mk/post/Dhe6RNWEzAX",
-   "author": "tax_mk",
-   "text": "감면 기간은 최대 5년입니다. 같은 청년창업이어도 어디서 사업자등록을 하느냐에 따라 5년간 낼 세금이 완전히 달라집니다. 단, 모든 업종이 되는 건 ...",
-   "title": "대전에서 1월에 여시면 청년 감면은 사업자등록 내기 전에 세 ...",
-   "keyword": "청년창업세액감면",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T00:33:24+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@localmatch_tax/post/DhUqpgrmnTK",
+   "url": "https://www.threads.com/@localmatch_tax/post/DhhlCUnmsL_",
    "author": "localmatch_tax",
-   "text": "나는 서울에서 스타트업이랑 기업성장 쪽을 주로 보는 세무사야. 절세는 기본이고, 정책자금·벤처인증·기업부설연구소처럼 회사가 클 때 필요한 것들을 같이 챙겨.",
-   "title": "새로운 시작을 축하드립니다! 세무사 필요하실 경우 로컬세무 ...",
-   "keyword": "세무사 추천",
+   "text": "절세 전문가 세무사는 우리 세무사님이쥐! 로컬세무왕 카톡상담이나 010 3034 8527로 문자 하나 줘잉 ... 세무사님 절세보다 뭘 물어볼지 몰라서 답답한 사장님도 있어요 ...",
+   "title": "절세 전문가 세무사는 우리 세무사님이쥐! 로컬세무왕 카톡 ...",
+   "keyword": "세무사님",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T00:33:24+09:00"
+   "found_at": "2026-12-31T06:39:33+09:00"
   },
   {
-   "url": "https://www.threads.com/@cho.s__/post/Dhg83R4H31P",
-   "author": "cho.s__",
-   "text": "업력 3년 차, 이제 곧 4년차되는 94년생인데 종소세 청년사업가세액공제 도와줄 세무사 찾고있어! 서울에서 사업자내고 1년차에 대전으로 내려와서 사업장 주소지도 ...",
-   "title": "@pyoseontax_official 잘챙겨쥬는 우리셈사님 추천!!",
-   "keyword": "세무사 추천",
+   "url": "https://www.threads.com/@hanseongsuhan/post/Dhbed0kGSw8",
+   "author": "hanseongsuhan",
+   "text": "세무사가 세무를 봐주는건데 우리 남편은 재무까지 봐주길 바라는 것 같아서 답답해. 세무 공부를 조금이라도 했으면 좋겠다. ㅜ (세법 공부는 공인중개사 세법이 다 ...",
+   "title": "세무사님! 힘내세요..",
+   "keyword": "세무사님",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T00:33:24+09:00"
+   "found_at": "2026-12-31T06:39:33+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@pyoseontax_official/post/DhkpHkciVJv",
+   "author": "pyoseontax_official",
+   "text": "2027년에 서울에서 창업하는 청년이 창업 감면 신청서를 내지 않으면 5년 동안 세금 2,500만원을 더 낼 수 있습니다. 소득세가 해마다 1,000만원 나오는 청년 사장님 ...",
+   "title": "2027년부터 장부 없이 신고하면 '창업중소기업 세액감면' 못 ...",
+   "keyword": "청년창업세액감면",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2026-12-31T06:39:33+09:00"
   }
  ],
  "source_status": {
@@ -165,7 +165,7 @@
   },
   "serper": {
    "calls": 8,
-   "threads_posts": 52,
+   "threads_posts": 58,
    "blocked": 0
   }
  },
@@ -173,7 +173,7 @@
   {
    "keyword": "세무법인",
    "engine": "threads_api",
-   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AG4V4gdxXPzycIIXsg41zQY\"}}"
+   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"A5ckGz5JXXOtYtLpB1ScAGH\"}}"
   },
   {
    "keyword": "세무법인",
