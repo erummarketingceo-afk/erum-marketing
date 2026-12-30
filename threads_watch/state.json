@@ -796,15 +796,23 @@
   "18150676114579424": {
    "kind": "unanswered",
    "date": "2026-12-27"
+  },
+  "18163606825515672": {
+   "kind": "unanswered",
+   "date": "2026-12-30"
+  },
+  "17917585023574831": {
+   "kind": "unanswered",
+   "date": "2026-12-30"
   }
  },
- "last_run_at": "2026-12-29T10:45:31+09:00",
- "last_report_date": "2026-12-29",
+ "last_run_at": "2026-12-30T10:45:41+09:00",
+ "last_report_date": "2026-12-30",
  "last_report": {
-  "unanswered": 0,
+  "unanswered": 2,
   "followup": 0,
-  "total_unanswered": 76,
-  "total_followup": 92,
+  "total_unanswered": 78,
+  "total_followup": 94,
   "posts_scanned": 25,
   "conversations_checked": 25,
   "errors": 0
