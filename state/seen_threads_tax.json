@@ -480,10 +480,70 @@
    "keyword": "세무사 구해요",
    "intent": "general",
    "text": "세무사님 절세보다 뭘 물어볼지 몰라서 답답한 사장님도 있어요. ... 세무사 회계사 정말 괜찮으신가요..? ... 세무사 계정 만들 때 다들 절세 정보부터 올리잖아. 다 맞는 ..."
+  },
+  "https://www.threads.com/@insik_tax/post/DhhcdNOFUzd": {
+   "first_seen": "2026-12-31T18:51:03+09:00",
+   "keyword": "세무사 추천",
+   "intent": "direct",
+   "text": "세무사 추천 좀 해주라 7월에 일반과세로 바뀌고 내년 세금이 너무 두려워 세금 ... 세무회계 인식 세무사 정인식입니다. 세무사 찾고 계시면 010-2531-4439로 ..."
+  },
+  "https://www.threads.com/@fire.inyourmind/post/DhkKoEIEqyD": {
+   "first_seen": "2026-12-31T18:51:03+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "상생기장을 시작하고 매일 1-3개씩 기장 계약을 하고 있습니다. 제 진심을 알아봐주셔서 너무 감사합니다. 탄탄하고 든든한 세무동반자가 되겠습니다. ... 세무서에서 신고서 ..."
+  },
+  "https://www.threads.com/@eunhae_tax/post/Dhfx6AqmIVc": {
+   "first_seen": "2026-12-31T18:51:03+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "김은해 세무사 l 은해 세무회계 (@eunhae_tax). 26 Views. 직접 빠르게 소통하고 업무처리하는 세무사사무실 운영중 ‍♀️."
+  },
+  "https://www.threads.com/@jangarin1137/post/DhYATLMo98t": {
+   "first_seen": "2026-12-31T18:51:03+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "기장군청에 새 군기가 펄럭입니다. 30년 전 만든 군기를 대신할 새 군기입니다. 청사에 새긴 “군민의 것을 군민에게, 군민주권 기장군 ..."
+  },
+  "https://www.threads.com/@boeuntax_official/post/DhkSAg-D7gx": {
+   "first_seen": "2026-12-31T18:51:03+09:00",
+   "keyword": "청년창업세액감면",
+   "intent": "general",
+   "text": "중소기업 특별세액감면은 제조업, 도소매업, 건설업 등 정해진 업종에서 기업 규모와 지역에 따라 세액의 5%에서 30%까지 줄여줘. 소기업이면 ..."
+  },
+  "https://www.threads.com/@cta_leesumi/post/DhXfImIkoFj": {
+   "first_seen": "2026-12-31T18:51:03+09:00",
+   "keyword": "세무사 추천",
+   "intent": "general",
+   "text": "아무 생각없이 빵이나 먹고 따뜻한 이불속에 들어가서 한숨 자고 싶다. 사무실은 발이 시려. 출퇴근 길에는 손이 시리고."
+  },
+  "https://www.threads.com/@taehwanlee.cta/post/DhVBzH6k09k": {
+   "first_seen": "2026-12-31T18:51:03+09:00",
+   "keyword": "세무사 구해요",
+   "intent": "general",
+   "text": "이태환 세무사 | 부산 기장·세무상담 … 무료 헤어&메이크업 모델 구해요 🤍 📍 위치 : 부산 전포동 메이시 (전포대로 188 5층) 💸 비용 : 시술비 무료 (포트폴리오·SNS 활용)"
+  },
+  "https://www.threads.com/@rhrnak138/post/DhYwvOUo5Yp": {
+   "first_seen": "2026-12-31T18:51:03+09:00",
+   "keyword": "세무사 구해요",
+   "intent": "general",
+   "text": "1000명 도전하실 스친이 구해요. 세무사 | 귀금속전문 (@gold_taxkum) 놓고 갈게. 뒷삭 없이 함께 성장하자. 도전 이어가는 중🔥 스하리 하면 반하리 무조건! ✔️ 뒷삭 절대 ..."
+  },
+  "https://www.threads.com/@aldosa.cpa/post/DhjXftPo3RY": {
+   "first_seen": "2026-12-31T18:51:03+09:00",
+   "keyword": "세무사 구해요",
+   "intent": "general",
+   "text": "회사는 임금을 줄 때 임금 총액, 항목별 금액과 계산 방법, 공제 내역을 적은 명세서를 줘야 해요. 종이든 문자나 메일 같은 전자 방식이든 괜찮아요. 5인 미만 사업장도 ..."
+  },
+  "https://www.threads.com/@j_ttt_j_/post/Dhj9r4HgIat": {
+   "first_seen": "2026-12-31T18:51:03+09:00",
+   "keyword": "세무사 구해요",
+   "intent": "general",
+   "text": "choijitab세무사가 세무를 봐주는건데 우리 남편은 재무까지 봐주길 바라는 것 같아서 답답해. 세무 공부를 조금이라도 했으면 좋겠다. 무조건은 아니니, 조건들 정리했습 ..."
   }
  },
  "initialized": true,
- "last_run_at": "2026-12-31T11:34:20+09:00",
+ "last_run_at": "2026-12-31T18:51:03+09:00",
  "last_check_at": "2026-12-29T12:27:56+09:00",
- "last_new_at": "2026-12-31T11:34:20+09:00"
+ "last_new_at": "2026-12-31T18:51:03+09:00"
 }

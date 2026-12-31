@@ -1,120 +1,120 @@
 {
  "version": 1,
- "run_id": "2026-12-31T02:34:20Z",
- "generated_at": "2026-12-31T11:34:20+09:00",
+ "run_id": "2026-12-31T09:51:03Z",
+ "generated_at": "2026-12-31T18:51:03+09:00",
  "has_new": true,
  "new_count": 10,
- "remaining_unreported": 2,
+ "remaining_unreported": 0,
  "items": [
   {
-   "url": "https://www.threads.com/@pogeun_pa/post/Dhhm8cAGjdh",
-   "author": "pogeun_pa",
-   "text": "세무사무소 일은 정말 할 게 너무 많더라고요. 카톡 채널로 쏟아지는 문의와 자료 정리하고, 통화 기록하고, 기장료, 세금계산서, 미수금 챙기고, 제일 중요한 거래처 관리 ...",
-   "title": "세무법인 Next AX - 2 MVP 확인 및 디자인 2시간 성능 개선 ...",
-   "keyword": "세무법인",
+   "url": "https://www.threads.com/@insik_tax/post/DhhcdNOFUzd",
+   "author": "insik_tax",
+   "text": "세무사 추천 좀 해주라 7월에 일반과세로 바뀌고 내년 세금이 너무 두려워 세금 ... 세무회계 인식 세무사 정인식입니다. 세무사 찾고 계시면 010-2531-4439로 ...",
+   "title": "안녕하세요. 세무회계 인식 세무사 정인식입니다. ...",
+   "keyword": "세무사 추천",
+   "source": "serper",
+   "intent": "direct",
+   "published": "",
+   "found_at": "2026-12-31T18:51:03+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@fire.inyourmind/post/DhkKoEIEqyD",
+   "author": "fire.inyourmind",
+   "text": "상생기장을 시작하고 매일 1-3개씩 기장 계약을 하고 있습니다. 제 진심을 알아봐주셔서 너무 감사합니다. 탄탄하고 든든한 세무동반자가 되겠습니다. ... 세무서에서 신고서 ...",
+   "title": "감사합니다! 오늘 새로운 세무사무실 계약했어요!",
+   "keyword": "세무사사무실",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T11:34:20+09:00"
+   "found_at": "2026-12-31T18:51:03+09:00"
   },
   {
-   "url": "https://www.threads.com/@tax_dure/post/DheYXxhn41H",
-   "author": "tax_dure",
-   "text": "치니들 피클로 부가세랑 종소세 처리해도 잘할까? · 직접 신고하시다가 막히는 부분이 있거나 세무사 상담이 필요하시면 세무법인 두레택스 서초지사에도 편하게 문의 ...",
-   "title": "직접 신고하시다가 막히는 부분이 있거나 세무사 상담이 필요 ...",
-   "keyword": "세무상담",
+   "url": "https://www.threads.com/@eunhae_tax/post/Dhfx6AqmIVc",
+   "author": "eunhae_tax",
+   "text": "김은해 세무사 l 은해 세무회계 (@eunhae_tax). 26 Views. 직접 빠르게 소통하고 업무처리하는 세무사사무실 운영중 ‍♀️.",
+   "title": "직접 빠르게 소통하고 업무처리하는 세무사사무실 운영중🙋‍♀️",
+   "keyword": "세무사사무실",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T11:34:20+09:00"
+   "found_at": "2026-12-31T18:51:03+09:00"
   },
   {
-   "url": "https://www.threads.com/@_ow.day_/post/DhdPTvKIHL_",
-   "author": "_ow.day_",
-   "text": "세무쪽으론 완전 문외한이라서 세무상담 먼저 받고 기장상담 진행으로 넘어가고싶은데, 혹시 금액이나 방법 등등 안내해줄수있어? 메시지로 줘도좋아! (네이버 예약하면 ...",
-   "title": "세무쪽으론 완전 문외한이라서 세무상담 먼저 받고 기장상담 ...",
-   "keyword": "세무상담",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T11:34:20+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@ee.yxx/post/Dhj4w6oGN7_",
-   "author": "ee.yxx",
-   "text": "세무사 일 하면서 마음이 안정되고 뿌듯해지는 거래처 사장님들의 말씀은 바로… “늘 감사드려요“ 입니다. 항상 필요한 사람이 되어 ...",
-   "title": "세무사님 저도 다시 한 번 감사드립니다. (꾸벅)",
-   "keyword": "세무사님",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T11:34:20+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@looseandslow.kr/post/Dhb_rICGuTA",
-   "author": "looseandslow.kr",
-   "text": "기장 바다 보고 먹는 점심은 이 조합이 제일 좋더라고요. 다미짬뽕은 기장 다시마랑 미역으로 국물을 냅니다. 하루 점심 네 시간(11:00~15:00, 라스트오더 14:30)만 문을 ...",
-   "title": "연화리엔 무진장 횟집, 남풍, 오가다짬뽕 등 오래된 맛집들이 ...",
+   "url": "https://www.threads.com/@jangarin1137/post/DhYATLMo98t",
+   "author": "jangarin1137",
+   "text": "기장군청에 새 군기가 펄럭입니다. 30년 전 만든 군기를 대신할 새 군기입니다. 청사에 새긴 “군민의 것을 군민에게, 군민주권 기장군 ...",
+   "title": "저도 부산 기장쪽은 오늘 처음 가봤어요ㅎㅎㅎ 부산하면 ...",
    "keyword": "기장",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T11:34:20+09:00"
+   "found_at": "2026-12-31T18:51:03+09:00"
   },
   {
-   "url": "https://www.threads.com/@into_____mico/post/DhZfFzQH-Vo",
-   "author": "into_____mico",
-   "text": "총장104정도가 시중에서는 가장 긴 기장이긴한데. 이보다 긴 기장은 수요층이 많이 없어서 ㅠ 죄송합니당 ㅠ.",
-   "title": "너무너무 감사합니다 !! 고객님이 원하시는 기장도 만들수 ...",
-   "keyword": "기장",
+   "url": "https://www.threads.com/@boeuntax_official/post/DhkSAg-D7gx",
+   "author": "boeuntax_official",
+   "text": "중소기업 특별세액감면은 제조업, 도소매업, 건설업 등 정해진 업종에서 기업 규모와 지역에 따라 세액의 5%에서 30%까지 줄여줘. 소기업이면 ...",
+   "title": "중소기업 특별세액감면은 제조업, 도소매업, 건설업 등 ...",
+   "keyword": "청년창업세액감면",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T11:34:20+09:00"
+   "found_at": "2026-12-31T18:51:03+09:00"
   },
   {
-   "url": "https://www.threads.com/@kkotglida/post/DhasFxME_Ap",
-   "author": "kkotglida",
-   "text": "세무사인 내가 알려주는 세무사 거르는 법. 1. 계약 전에 업종이랑 매출 구조를 안 물어보면 거름 2. 기장료만 말하고 뭘 해주는지 말 안 하면 ...",
-   "title": "제조업 넣으면 바로 세무서에서 일반과세자로 통지오던데 ...",
+   "url": "https://www.threads.com/@cta_leesumi/post/DhXfImIkoFj",
+   "author": "cta_leesumi",
+   "text": "아무 생각없이 빵이나 먹고 따뜻한 이불속에 들어가서 한숨 자고 싶다. 사무실은 발이 시려. 출퇴근 길에는 손이 시리고.",
+   "title": "Photo posted by 이수미 세무사 (@cta_leesumi)",
    "keyword": "세무사 추천",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T11:34:20+09:00"
+   "found_at": "2026-12-31T18:51:03+09:00"
   },
   {
-   "url": "https://www.threads.com/@kimhyunseok1063/post/DheWB-IlHey",
-   "author": "kimhyunseok1063",
-   "text": "[긴급 구인] 세무 스친 구해요. 사업하는 스친도 좋고, 세금이 궁금한 스친도 좋아. 어렵운 세금 이야기, 여기서 쉽고 편하게 나누자 :) 친한 척 마구 해줘! 4. 1.",
-   "title": "창업 전부터 같이 고민해 주시면 대구 사장님들이 든든 ...",
+   "url": "https://www.threads.com/@taehwanlee.cta/post/DhVBzH6k09k",
+   "author": "taehwanlee.cta",
+   "text": "이태환 세무사 | 부산 기장·세무상담 … 무료 헤어&메이크업 모델 구해요 🤍 📍 위치 : 부산 전포동 메이시 (전포대로 188 5층) 💸 비용 : 시술비 무료 (포트폴리오·SNS 활용)",
+   "title": "응원합니다~! 스하리~!",
    "keyword": "세무사 구해요",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T11:34:20+09:00"
+   "found_at": "2026-12-31T18:51:03+09:00"
   },
   {
-   "url": "https://www.threads.com/@eunhae_tax/post/DhVIoaCGJ78",
-   "author": "eunhae_tax",
-   "text": "안녕하세요, 직접 챙겨야 직성이 풀리는 세무사, 김은해 세무사입니다 ‍♀️ · 업무 처리, 세무상담, 대표님 응대, 블로그 글, 귀여운 썸네일(?) 제작까지 전부... · 세법 ...",
-   "title": "안녕하세요오오 🙋‍♀️🙋‍♀️",
+   "url": "https://www.threads.com/@rhrnak138/post/DhYwvOUo5Yp",
+   "author": "rhrnak138",
+   "text": "1000명 도전하실 스친이 구해요. 세무사 | 귀금속전문 (@gold_taxkum) 놓고 갈게. 뒷삭 없이 함께 성장하자. 도전 이어가는 중🔥 스하리 하면 반하리 무조건! ✔️ 뒷삭 절대 ...",
+   "title": "아침부터 스하리~ 뒷삭없이 1000명 도전하실 스친이 구해요",
    "keyword": "세무사 구해요",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T11:34:20+09:00"
+   "found_at": "2026-12-31T18:51:03+09:00"
   },
   {
-   "url": "https://www.threads.com/@choi.moonsoon/post/DhghWuwH3E0",
-   "author": "choi.moonsoon",
-   "text": "세무사님 절세보다 뭘 물어볼지 몰라서 답답한 사장님도 있어요. ... 세무사 회계사 정말 괜찮으신가요..? ... 세무사 계정 만들 때 다들 절세 정보부터 올리잖아. 다 맞는 ...",
-   "title": "계정문제 해결해주는 세무사 궁금해...",
+   "url": "https://www.threads.com/@aldosa.cpa/post/DhjXftPo3RY",
+   "author": "aldosa.cpa",
+   "text": "회사는 임금을 줄 때 임금 총액, 항목별 금액과 계산 방법, 공제 내역을 적은 명세서를 줘야 해요. 종이든 문자나 메일 같은 전자 방식이든 괜찮아요. 5인 미만 사업장도 ...",
+   "title": "원칙 : 실질 조사대비 안전빵 : 세금 더 나오는 쪽 실무",
    "keyword": "세무사 구해요",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T11:34:20+09:00"
+   "found_at": "2026-12-31T18:51:03+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@j_ttt_j_/post/Dhj9r4HgIat",
+   "author": "j_ttt_j_",
+   "text": "choijitab세무사가 세무를 봐주는건데 우리 남편은 재무까지 봐주길 바라는 것 같아서 답답해. 세무 공부를 조금이라도 했으면 좋겠다. 무조건은 아니니, 조건들 정리했습 ...",
+   "title": "세무쪽은 그냥 무조건필요할거같은 느낌인데🤣🤣🤣",
+   "keyword": "세무사 구해요",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2026-12-31T18:51:03+09:00"
   }
  ],
  "source_status": {
@@ -165,7 +165,7 @@
   },
   "serper": {
    "calls": 8,
-   "threads_posts": 55,
+   "threads_posts": 59,
    "blocked": 0
   }
  },
@@ -173,7 +173,7 @@
   {
    "keyword": "세무법인",
    "engine": "threads_api",
-   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AcpeMhSb7XeSEDoaKWrZPBS\"}}"
+   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AoZwoCEonSHVJV-QZwSaBmi\"}}"
   },
   {
    "keyword": "세무법인",
@@ -198,7 +198,7 @@
   {
    "keyword": "세무법인",
    "engine": "google_proxy",
-   "error": "TimeoutError: The read operation timed out"
+   "error": "google_html status=500"
   }
  ]
 }
