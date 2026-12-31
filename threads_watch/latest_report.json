@@ -1,57 +1,14 @@
 {
  "version": 1,
- "report_date": "2026-12-30",
- "generated_at": "2026-12-30T10:45:41+09:00",
- "has_new": true,
- "unanswered_count": 2,
+ "report_date": "2026-12-31",
+ "generated_at": "2026-12-31T10:45:39+09:00",
+ "has_new": false,
+ "unanswered_count": 0,
  "followup_count": 0,
  "total_unanswered": 78,
- "total_followup": 94,
+ "total_followup": 93,
  "posts_scanned": 25,
  "conversations_checked": 25,
  "errors": [],
- "posts": [
-  {
-   "post": {
-    "id": "17883792009562467",
-    "username": "tooth_bae",
-    "text": "치과의사인 제가 말리고 싶은 양치 습관이 하나 있어요.\n오히려 부지런한 분들이 많이 하시는데요.\n\n바로 '새콤한 거 먹자마자 양치하기'예요.\n\n이럴 땐 물로 먼저 헹구고\n한 시간쯤 있다가 닦으시는 게 좋아요.",
-    "media_type": "TEXT_POST",
-    "created_at": "2026-12-26T18:32:52+09:00",
-    "link": "https://www.threads.com/@tooth_bae/post/DhaCggNmI44"
-   },
-   "unanswered": [
-    {
-     "id": "18163606825515672",
-     "author": "sapna.s0001",
-     "text": "Follow me back please please please please please please please",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-27T12:30:08+09:00",
-     "link": "https://www.threads.com/@sapna.s0001/post/Dhb9yqsCvOm"
-    }
-   ],
-   "followups": []
-  },
-  {
-   "post": {
-    "id": "18113675525643700",
-    "username": "tooth_bae",
-    "text": "치과의사 친구 없으면 저랑 친구해요😄\n\n손해 보는 일은 없을 거예요.\n\n원래 스레드 처음 시작하면 답변 더 잘해주는 거 알죠?ㅎㅎ",
-    "media_type": "IMAGE",
-    "created_at": "2026-12-17T12:19:59+09:00",
-    "link": "https://www.threads.com/@tooth_bae/post/DhCMredk4tw"
-   },
-   "unanswered": [
-    {
-     "id": "17917585023574831",
-     "author": "ddangkong.__",
-     "text": "기비야 나 어금니 빠질것같다 이미 썩은듯",
-     "media_type": "TEXT_POST",
-     "created_at": "2026-12-17T20:05:23+09:00",
-     "link": "https://www.threads.com/@ddangkong.__/post/DhDB8LzmOJ8"
-    }
-   ],
-   "followups": []
-  }
- ]
+ "posts": []
 }
