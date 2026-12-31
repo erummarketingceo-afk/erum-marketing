@@ -420,10 +420,70 @@
    "keyword": "청년창업세액감면",
    "intent": "general",
    "text": "2027년에 서울에서 창업하는 청년이 창업 감면 신청서를 내지 않으면 5년 동안 세금 2,500만원을 더 낼 수 있습니다. 소득세가 해마다 1,000만원 나오는 청년 사장님 ..."
+  },
+  "https://www.threads.com/@pogeun_pa/post/Dhhm8cAGjdh": {
+   "first_seen": "2026-12-31T11:34:20+09:00",
+   "keyword": "세무법인",
+   "intent": "general",
+   "text": "세무사무소 일은 정말 할 게 너무 많더라고요. 카톡 채널로 쏟아지는 문의와 자료 정리하고, 통화 기록하고, 기장료, 세금계산서, 미수금 챙기고, 제일 중요한 거래처 관리 ..."
+  },
+  "https://www.threads.com/@tax_dure/post/DheYXxhn41H": {
+   "first_seen": "2026-12-31T11:34:20+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "치니들 피클로 부가세랑 종소세 처리해도 잘할까? · 직접 신고하시다가 막히는 부분이 있거나 세무사 상담이 필요하시면 세무법인 두레택스 서초지사에도 편하게 문의 ..."
+  },
+  "https://www.threads.com/@_ow.day_/post/DhdPTvKIHL_": {
+   "first_seen": "2026-12-31T11:34:20+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "세무쪽으론 완전 문외한이라서 세무상담 먼저 받고 기장상담 진행으로 넘어가고싶은데, 혹시 금액이나 방법 등등 안내해줄수있어? 메시지로 줘도좋아! (네이버 예약하면 ..."
+  },
+  "https://www.threads.com/@ee.yxx/post/Dhj4w6oGN7_": {
+   "first_seen": "2026-12-31T11:34:20+09:00",
+   "keyword": "세무사님",
+   "intent": "general",
+   "text": "세무사 일 하면서 마음이 안정되고 뿌듯해지는 거래처 사장님들의 말씀은 바로… “늘 감사드려요“ 입니다. 항상 필요한 사람이 되어 ..."
+  },
+  "https://www.threads.com/@looseandslow.kr/post/Dhb_rICGuTA": {
+   "first_seen": "2026-12-31T11:34:20+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "기장 바다 보고 먹는 점심은 이 조합이 제일 좋더라고요. 다미짬뽕은 기장 다시마랑 미역으로 국물을 냅니다. 하루 점심 네 시간(11:00~15:00, 라스트오더 14:30)만 문을 ..."
+  },
+  "https://www.threads.com/@into_____mico/post/DhZfFzQH-Vo": {
+   "first_seen": "2026-12-31T11:34:20+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "총장104정도가 시중에서는 가장 긴 기장이긴한데. 이보다 긴 기장은 수요층이 많이 없어서 ㅠ 죄송합니당 ㅠ."
+  },
+  "https://www.threads.com/@kkotglida/post/DhasFxME_Ap": {
+   "first_seen": "2026-12-31T11:34:20+09:00",
+   "keyword": "세무사 추천",
+   "intent": "general",
+   "text": "세무사인 내가 알려주는 세무사 거르는 법. 1. 계약 전에 업종이랑 매출 구조를 안 물어보면 거름 2. 기장료만 말하고 뭘 해주는지 말 안 하면 ..."
+  },
+  "https://www.threads.com/@kimhyunseok1063/post/DheWB-IlHey": {
+   "first_seen": "2026-12-31T11:34:20+09:00",
+   "keyword": "세무사 구해요",
+   "intent": "general",
+   "text": "[긴급 구인] 세무 스친 구해요. 사업하는 스친도 좋고, 세금이 궁금한 스친도 좋아. 어렵운 세금 이야기, 여기서 쉽고 편하게 나누자 :) 친한 척 마구 해줘! 4. 1."
+  },
+  "https://www.threads.com/@eunhae_tax/post/DhVIoaCGJ78": {
+   "first_seen": "2026-12-31T11:34:20+09:00",
+   "keyword": "세무사 구해요",
+   "intent": "general",
+   "text": "안녕하세요, 직접 챙겨야 직성이 풀리는 세무사, 김은해 세무사입니다 ‍♀️ · 업무 처리, 세무상담, 대표님 응대, 블로그 글, 귀여운 썸네일(?) 제작까지 전부... · 세법 ..."
+  },
+  "https://www.threads.com/@choi.moonsoon/post/DhghWuwH3E0": {
+   "first_seen": "2026-12-31T11:34:20+09:00",
+   "keyword": "세무사 구해요",
+   "intent": "general",
+   "text": "세무사님 절세보다 뭘 물어볼지 몰라서 답답한 사장님도 있어요. ... 세무사 회계사 정말 괜찮으신가요..? ... 세무사 계정 만들 때 다들 절세 정보부터 올리잖아. 다 맞는 ..."
   }
  },
  "initialized": true,
- "last_run_at": "2026-12-31T06:39:33+09:00",
+ "last_run_at": "2026-12-31T11:34:20+09:00",
  "last_check_at": "2026-12-29T12:27:56+09:00",
- "last_new_at": "2026-12-31T06:39:33+09:00"
+ "last_new_at": "2026-12-31T11:34:20+09:00"
 }
