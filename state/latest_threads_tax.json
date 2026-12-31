@@ -1,94 +1,83 @@
 {
  "version": 1,
- "run_id": "2026-12-31T17:51:11Z",
- "generated_at": "2027-01-01T02:51:11+09:00",
+ "run_id": "2026-12-31T23:28:41Z",
+ "generated_at": "2027-01-01T08:28:41+09:00",
  "has_new": true,
- "new_count": 3,
+ "new_count": 2,
  "remaining_unreported": 0,
  "items": [
   {
-   "url": "https://www.threads.com/@taxhaeseong/post/DhhLmctiuSK",
-   "author": "taxhaeseong",
-   "text": "이번에 세무사 사무실 바꿀까 싶어서 알아보는 중인데요. 견적 받으니까 사무실마다 기장료가 꽤 차이가 나더라고요. 근데 싼 데가 왜 싼지 모르겠고, 담당자 얼굴도 한 번 ...",
-   "title": "세무사님들, 장기 파트너 찾습니다.",
-   "keyword": "세무사사무실",
-   "source": "serper",
-   "intent": "direct",
-   "published": "",
-   "found_at": "2027-01-01T02:51:11+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@bulster.official/post/DhfkP8JGcP1",
-   "author": "bulster.official",
-   "text": "13년차 세무사가 직접 검토 후 신고 ✓ 전국 어디서든 비대면 신고 가능 ✓ 홈택스 수임동의로 간편한 자료 확인 ✓ 상담은 무료, 수수료는 신고 전 미리 안내 ...",
-   "title": "반하리 왓오 🐔🔥 의리의리",
-   "keyword": "세무사 구해요",
-   "source": "serper",
-   "intent": "direct",
-   "published": "",
-   "found_at": "2027-01-01T02:51:11+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@maslow.ai.kr/post/DhfNyOkD0Vk",
-   "author": "maslow.ai.kr",
-   "text": "직장다니다 공부해서 세무사가 되었다. 세무사가 되고보니 다양한 사업자분들을 보게 되는데.. 정말 다양한 분들이 계신데, 하나같이 다들 대단하시고 존경스럽다.",
-   "title": "세무사님 서울에 있으면 좋아요?ㅋㅋ",
-   "keyword": "세무사님",
+   "url": "https://www.threads.com/@benee.minee/post/DhmvjjOmFlD",
+   "author": "benee.minee",
+   "text": "연애 상담보다 세무 상담이 편한 이유. 세법은 아무리 이해가 안 돼도 근거 조항이라도 있음. 연애는 어제까지만 해도 된다더니 ...",
+   "title": "세무사님 상담, 오늘 같은 날은 보통 일찍 퇴근하시겠지,.",
+   "keyword": "세무상담",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2027-01-01T02:51:11+09:00"
+   "found_at": "2027-01-01T08:28:41+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@leedongwook_tax/post/DhmJM7DnVrv",
+   "author": "leedongwook_tax",
+   "text": "창업 세액감면 - 5년간 비수도권 최대 100%, 수도권 75%, 서울 등 과밀억제권역 50% 2. 군 복무 기간 - 최대 6년까지 나이에서 빼줌 3. 창업 취득세 감면 - 사업용 ...",
+   "title": "청년창업세액감면 받는 사장님들 주목🚨 나이도 충족! 지역 ...",
+   "keyword": "청년창업세액감면",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2027-01-01T08:28:41+09:00"
   }
  ],
  "source_status": {
   "threads_api": {
-   "calls": 2,
+   "calls": 1,
    "threads_posts": 0,
-   "blocked": 2
+   "blocked": 1
   },
   "bing_html": {
-   "calls": 2,
+   "calls": 1,
    "threads_posts": 0,
    "blocked": 0
   },
   "bing_plain": {
-   "calls": 2,
+   "calls": 1,
    "threads_posts": 0,
    "blocked": 0
   },
   "bing_rss": {
-   "calls": 2,
+   "calls": 1,
    "threads_posts": 0,
    "blocked": 0
   },
   "ddg_html": {
-   "calls": 2,
+   "calls": 1,
    "threads_posts": 0,
-   "blocked": 2
+   "blocked": 1
   },
   "ddg_lite": {
-   "calls": 2,
+   "calls": 1,
    "threads_posts": 0,
-   "blocked": 2
+   "blocked": 1
   },
   "bing_proxy": {
-   "calls": 2,
+   "calls": 1,
    "threads_posts": 0,
-   "blocked": 2
+   "blocked": 1
   },
   "google_html": {
-   "calls": 2,
+   "calls": 1,
    "threads_posts": 0,
-   "blocked": 2
+   "blocked": 1
   },
   "google_proxy": {
-   "calls": 2,
+   "calls": 1,
    "threads_posts": 0,
-   "blocked": 2
+   "blocked": 1
   },
   "serper": {
    "calls": 8,
-   "threads_posts": 50,
+   "threads_posts": 52,
    "blocked": 0
   }
  },
@@ -96,7 +85,7 @@
   {
    "keyword": "세무법인",
    "engine": "threads_api",
-   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AsiL2cnIQB6X2OtT72ubM9K\"}}"
+   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AxV6yTNGXd0HKmrQNcDNh-Y\"}}"
   },
   {
    "keyword": "세무법인",
@@ -111,47 +100,17 @@
   {
    "keyword": "세무법인",
    "engine": "bing_proxy",
-   "error": "bing_html status=500"
-  },
-  {
-   "keyword": "세무법인",
-   "engine": "google_html",
-   "error": "google_html status=200"
-  },
-  {
-   "keyword": "세무법인",
-   "engine": "google_proxy",
    "error": "TimeoutError: The read operation timed out"
   },
   {
-   "keyword": "세무사 추천",
-   "engine": "threads_api",
-   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AoBAAHhbRQ99QZ-mVUzwTh-\"}}"
-  },
-  {
-   "keyword": "세무사 추천",
-   "engine": "ddg_html",
-   "error": "ddg_html status=202"
-  },
-  {
-   "keyword": "세무사 추천",
-   "engine": "ddg_lite",
-   "error": "ddg_lite status=202"
-  },
-  {
-   "keyword": "세무사 추천",
-   "engine": "bing_proxy",
-   "error": "bing_html status=520"
-  },
-  {
-   "keyword": "세무사 추천",
+   "keyword": "세무법인",
    "engine": "google_html",
    "error": "google_html status=200"
   },
   {
-   "keyword": "세무사 추천",
+   "keyword": "세무법인",
    "engine": "google_proxy",
-   "error": "google_html status=408"
+   "error": "google_html status=500"
   }
  ]
 }

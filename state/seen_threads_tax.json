@@ -558,10 +558,22 @@
    "keyword": "세무사님",
    "intent": "general",
    "text": "직장다니다 공부해서 세무사가 되었다. 세무사가 되고보니 다양한 사업자분들을 보게 되는데.. 정말 다양한 분들이 계신데, 하나같이 다들 대단하시고 존경스럽다."
+  },
+  "https://www.threads.com/@benee.minee/post/DhmvjjOmFlD": {
+   "first_seen": "2027-01-01T08:28:41+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "연애 상담보다 세무 상담이 편한 이유. 세법은 아무리 이해가 안 돼도 근거 조항이라도 있음. 연애는 어제까지만 해도 된다더니 ..."
+  },
+  "https://www.threads.com/@leedongwook_tax/post/DhmJM7DnVrv": {
+   "first_seen": "2027-01-01T08:28:41+09:00",
+   "keyword": "청년창업세액감면",
+   "intent": "general",
+   "text": "창업 세액감면 - 5년간 비수도권 최대 100%, 수도권 75%, 서울 등 과밀억제권역 50% 2. 군 복무 기간 - 최대 6년까지 나이에서 빼줌 3. 창업 취득세 감면 - 사업용 ..."
   }
  },
  "initialized": true,
- "last_run_at": "2027-01-01T02:51:11+09:00",
+ "last_run_at": "2027-01-01T08:28:41+09:00",
  "last_check_at": "2026-12-29T12:27:56+09:00",
- "last_new_at": "2027-01-01T02:51:11+09:00"
+ "last_new_at": "2027-01-01T08:28:41+09:00"
 }
