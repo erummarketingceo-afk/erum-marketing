@@ -1,171 +1,94 @@
 {
  "version": 1,
- "run_id": "2026-12-31T09:51:03Z",
- "generated_at": "2026-12-31T18:51:03+09:00",
+ "run_id": "2026-12-31T17:51:11Z",
+ "generated_at": "2027-01-01T02:51:11+09:00",
  "has_new": true,
- "new_count": 10,
+ "new_count": 3,
  "remaining_unreported": 0,
  "items": [
   {
-   "url": "https://www.threads.com/@insik_tax/post/DhhcdNOFUzd",
-   "author": "insik_tax",
-   "text": "세무사 추천 좀 해주라 7월에 일반과세로 바뀌고 내년 세금이 너무 두려워 세금 ... 세무회계 인식 세무사 정인식입니다. 세무사 찾고 계시면 010-2531-4439로 ...",
-   "title": "안녕하세요. 세무회계 인식 세무사 정인식입니다. ...",
-   "keyword": "세무사 추천",
+   "url": "https://www.threads.com/@taxhaeseong/post/DhhLmctiuSK",
+   "author": "taxhaeseong",
+   "text": "이번에 세무사 사무실 바꿀까 싶어서 알아보는 중인데요. 견적 받으니까 사무실마다 기장료가 꽤 차이가 나더라고요. 근데 싼 데가 왜 싼지 모르겠고, 담당자 얼굴도 한 번 ...",
+   "title": "세무사님들, 장기 파트너 찾습니다.",
+   "keyword": "세무사사무실",
    "source": "serper",
    "intent": "direct",
    "published": "",
-   "found_at": "2026-12-31T18:51:03+09:00"
+   "found_at": "2027-01-01T02:51:11+09:00"
   },
   {
-   "url": "https://www.threads.com/@fire.inyourmind/post/DhkKoEIEqyD",
-   "author": "fire.inyourmind",
-   "text": "상생기장을 시작하고 매일 1-3개씩 기장 계약을 하고 있습니다. 제 진심을 알아봐주셔서 너무 감사합니다. 탄탄하고 든든한 세무동반자가 되겠습니다. ... 세무서에서 신고서 ...",
-   "title": "감사합니다! 오늘 새로운 세무사무실 계약했어요!",
-   "keyword": "세무사사무실",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T18:51:03+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@eunhae_tax/post/Dhfx6AqmIVc",
-   "author": "eunhae_tax",
-   "text": "김은해 세무사 l 은해 세무회계 (@eunhae_tax). 26 Views. 직접 빠르게 소통하고 업무처리하는 세무사사무실 운영중 ‍♀️.",
-   "title": "직접 빠르게 소통하고 업무처리하는 세무사사무실 운영중🙋‍♀️",
-   "keyword": "세무사사무실",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T18:51:03+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@jangarin1137/post/DhYATLMo98t",
-   "author": "jangarin1137",
-   "text": "기장군청에 새 군기가 펄럭입니다. 30년 전 만든 군기를 대신할 새 군기입니다. 청사에 새긴 “군민의 것을 군민에게, 군민주권 기장군 ...",
-   "title": "저도 부산 기장쪽은 오늘 처음 가봤어요ㅎㅎㅎ 부산하면 ...",
-   "keyword": "기장",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T18:51:03+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@boeuntax_official/post/DhkSAg-D7gx",
-   "author": "boeuntax_official",
-   "text": "중소기업 특별세액감면은 제조업, 도소매업, 건설업 등 정해진 업종에서 기업 규모와 지역에 따라 세액의 5%에서 30%까지 줄여줘. 소기업이면 ...",
-   "title": "중소기업 특별세액감면은 제조업, 도소매업, 건설업 등 ...",
-   "keyword": "청년창업세액감면",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T18:51:03+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@cta_leesumi/post/DhXfImIkoFj",
-   "author": "cta_leesumi",
-   "text": "아무 생각없이 빵이나 먹고 따뜻한 이불속에 들어가서 한숨 자고 싶다. 사무실은 발이 시려. 출퇴근 길에는 손이 시리고.",
-   "title": "Photo posted by 이수미 세무사 (@cta_leesumi)",
-   "keyword": "세무사 추천",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T18:51:03+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@taehwanlee.cta/post/DhVBzH6k09k",
-   "author": "taehwanlee.cta",
-   "text": "이태환 세무사 | 부산 기장·세무상담 … 무료 헤어&메이크업 모델 구해요 🤍 📍 위치 : 부산 전포동 메이시 (전포대로 188 5층) 💸 비용 : 시술비 무료 (포트폴리오·SNS 활용)",
-   "title": "응원합니다~! 스하리~!",
+   "url": "https://www.threads.com/@bulster.official/post/DhfkP8JGcP1",
+   "author": "bulster.official",
+   "text": "13년차 세무사가 직접 검토 후 신고 ✓ 전국 어디서든 비대면 신고 가능 ✓ 홈택스 수임동의로 간편한 자료 확인 ✓ 상담은 무료, 수수료는 신고 전 미리 안내 ...",
+   "title": "반하리 왓오 🐔🔥 의리의리",
    "keyword": "세무사 구해요",
    "source": "serper",
-   "intent": "general",
+   "intent": "direct",
    "published": "",
-   "found_at": "2026-12-31T18:51:03+09:00"
+   "found_at": "2027-01-01T02:51:11+09:00"
   },
   {
-   "url": "https://www.threads.com/@rhrnak138/post/DhYwvOUo5Yp",
-   "author": "rhrnak138",
-   "text": "1000명 도전하실 스친이 구해요. 세무사 | 귀금속전문 (@gold_taxkum) 놓고 갈게. 뒷삭 없이 함께 성장하자. 도전 이어가는 중🔥 스하리 하면 반하리 무조건! ✔️ 뒷삭 절대 ...",
-   "title": "아침부터 스하리~ 뒷삭없이 1000명 도전하실 스친이 구해요",
-   "keyword": "세무사 구해요",
+   "url": "https://www.threads.com/@maslow.ai.kr/post/DhfNyOkD0Vk",
+   "author": "maslow.ai.kr",
+   "text": "직장다니다 공부해서 세무사가 되었다. 세무사가 되고보니 다양한 사업자분들을 보게 되는데.. 정말 다양한 분들이 계신데, 하나같이 다들 대단하시고 존경스럽다.",
+   "title": "세무사님 서울에 있으면 좋아요?ㅋㅋ",
+   "keyword": "세무사님",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2026-12-31T18:51:03+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@aldosa.cpa/post/DhjXftPo3RY",
-   "author": "aldosa.cpa",
-   "text": "회사는 임금을 줄 때 임금 총액, 항목별 금액과 계산 방법, 공제 내역을 적은 명세서를 줘야 해요. 종이든 문자나 메일 같은 전자 방식이든 괜찮아요. 5인 미만 사업장도 ...",
-   "title": "원칙 : 실질 조사대비 안전빵 : 세금 더 나오는 쪽 실무",
-   "keyword": "세무사 구해요",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T18:51:03+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@j_ttt_j_/post/Dhj9r4HgIat",
-   "author": "j_ttt_j_",
-   "text": "choijitab세무사가 세무를 봐주는건데 우리 남편은 재무까지 봐주길 바라는 것 같아서 답답해. 세무 공부를 조금이라도 했으면 좋겠다. 무조건은 아니니, 조건들 정리했습 ...",
-   "title": "세무쪽은 그냥 무조건필요할거같은 느낌인데🤣🤣🤣",
-   "keyword": "세무사 구해요",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2026-12-31T18:51:03+09:00"
+   "found_at": "2027-01-01T02:51:11+09:00"
   }
  ],
  "source_status": {
   "threads_api": {
-   "calls": 1,
+   "calls": 2,
    "threads_posts": 0,
-   "blocked": 1
+   "blocked": 2
   },
   "bing_html": {
-   "calls": 1,
+   "calls": 2,
    "threads_posts": 0,
    "blocked": 0
   },
   "bing_plain": {
-   "calls": 1,
+   "calls": 2,
    "threads_posts": 0,
    "blocked": 0
   },
   "bing_rss": {
-   "calls": 1,
+   "calls": 2,
    "threads_posts": 0,
    "blocked": 0
   },
   "ddg_html": {
-   "calls": 1,
+   "calls": 2,
    "threads_posts": 0,
-   "blocked": 1
+   "blocked": 2
   },
   "ddg_lite": {
-   "calls": 1,
+   "calls": 2,
    "threads_posts": 0,
-   "blocked": 1
+   "blocked": 2
   },
   "bing_proxy": {
-   "calls": 1,
+   "calls": 2,
    "threads_posts": 0,
-   "blocked": 1
+   "blocked": 2
   },
   "google_html": {
-   "calls": 1,
+   "calls": 2,
    "threads_posts": 0,
-   "blocked": 1
+   "blocked": 2
   },
   "google_proxy": {
-   "calls": 1,
+   "calls": 2,
    "threads_posts": 0,
-   "blocked": 1
+   "blocked": 2
   },
   "serper": {
    "calls": 8,
-   "threads_posts": 59,
+   "threads_posts": 50,
    "blocked": 0
   }
  },
@@ -173,7 +96,7 @@
   {
    "keyword": "세무법인",
    "engine": "threads_api",
-   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AoZwoCEonSHVJV-QZwSaBmi\"}}"
+   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AsiL2cnIQB6X2OtT72ubM9K\"}}"
   },
   {
    "keyword": "세무법인",
@@ -188,7 +111,7 @@
   {
    "keyword": "세무법인",
    "engine": "bing_proxy",
-   "error": "TimeoutError: The read operation timed out"
+   "error": "bing_html status=500"
   },
   {
    "keyword": "세무법인",
@@ -198,7 +121,37 @@
   {
    "keyword": "세무법인",
    "engine": "google_proxy",
-   "error": "google_html status=500"
+   "error": "TimeoutError: The read operation timed out"
+  },
+  {
+   "keyword": "세무사 추천",
+   "engine": "threads_api",
+   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AoBAAHhbRQ99QZ-mVUzwTh-\"}}"
+  },
+  {
+   "keyword": "세무사 추천",
+   "engine": "ddg_html",
+   "error": "ddg_html status=202"
+  },
+  {
+   "keyword": "세무사 추천",
+   "engine": "ddg_lite",
+   "error": "ddg_lite status=202"
+  },
+  {
+   "keyword": "세무사 추천",
+   "engine": "bing_proxy",
+   "error": "bing_html status=520"
+  },
+  {
+   "keyword": "세무사 추천",
+   "engine": "google_html",
+   "error": "google_html status=200"
+  },
+  {
+   "keyword": "세무사 추천",
+   "engine": "google_proxy",
+   "error": "google_html status=408"
   }
  ]
 }

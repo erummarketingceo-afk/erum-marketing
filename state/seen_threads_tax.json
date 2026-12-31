@@ -540,10 +540,28 @@
    "keyword": "세무사 구해요",
    "intent": "general",
    "text": "choijitab세무사가 세무를 봐주는건데 우리 남편은 재무까지 봐주길 바라는 것 같아서 답답해. 세무 공부를 조금이라도 했으면 좋겠다. 무조건은 아니니, 조건들 정리했습 ..."
+  },
+  "https://www.threads.com/@taxhaeseong/post/DhhLmctiuSK": {
+   "first_seen": "2027-01-01T02:51:11+09:00",
+   "keyword": "세무사사무실",
+   "intent": "direct",
+   "text": "이번에 세무사 사무실 바꿀까 싶어서 알아보는 중인데요. 견적 받으니까 사무실마다 기장료가 꽤 차이가 나더라고요. 근데 싼 데가 왜 싼지 모르겠고, 담당자 얼굴도 한 번 ..."
+  },
+  "https://www.threads.com/@bulster.official/post/DhfkP8JGcP1": {
+   "first_seen": "2027-01-01T02:51:11+09:00",
+   "keyword": "세무사 구해요",
+   "intent": "direct",
+   "text": "13년차 세무사가 직접 검토 후 신고 ✓ 전국 어디서든 비대면 신고 가능 ✓ 홈택스 수임동의로 간편한 자료 확인 ✓ 상담은 무료, 수수료는 신고 전 미리 안내 ..."
+  },
+  "https://www.threads.com/@maslow.ai.kr/post/DhfNyOkD0Vk": {
+   "first_seen": "2027-01-01T02:51:11+09:00",
+   "keyword": "세무사님",
+   "intent": "general",
+   "text": "직장다니다 공부해서 세무사가 되었다. 세무사가 되고보니 다양한 사업자분들을 보게 되는데.. 정말 다양한 분들이 계신데, 하나같이 다들 대단하시고 존경스럽다."
   }
  },
  "initialized": true,
- "last_run_at": "2026-12-31T18:51:03+09:00",
+ "last_run_at": "2027-01-01T02:51:11+09:00",
  "last_check_at": "2026-12-29T12:27:56+09:00",
- "last_new_at": "2026-12-31T18:51:03+09:00"
+ "last_new_at": "2027-01-01T02:51:11+09:00"
 }
