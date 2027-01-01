@@ -1,32 +1,54 @@
 {
  "version": 1,
- "run_id": "2026-12-31T23:28:41Z",
- "generated_at": "2027-01-01T08:28:41+09:00",
+ "run_id": "2027-01-01T04:00:03Z",
+ "generated_at": "2027-01-01T13:00:03+09:00",
  "has_new": true,
- "new_count": 2,
+ "new_count": 4,
  "remaining_unreported": 0,
  "items": [
   {
-   "url": "https://www.threads.com/@benee.minee/post/DhmvjjOmFlD",
-   "author": "benee.minee",
-   "text": "연애 상담보다 세무 상담이 편한 이유. 세법은 아무리 이해가 안 돼도 근거 조항이라도 있음. 연애는 어제까지만 해도 된다더니 ...",
-   "title": "세무사님 상담, 오늘 같은 날은 보통 일찍 퇴근하시겠지,.",
-   "keyword": "세무상담",
+   "url": "https://www.threads.com/@hyehyun.tax/post/DhfgfG0E1yP",
+   "author": "hyehyun.tax",
+   "text": "도소매, 일반음식점업인데 세무사 추천 해줄 사람 있어? 지금 세무사 연락도 너무 늦고.. 장기휴가도 가고 별 도움도 안돼 궁금한 거 물어보면 회신 준다 하고 다음날 ...",
+   "title": "ㅋㅋㅋ짜증나시겠네여.. 연락주세요 01055430703 전경현 ...",
+   "keyword": "세무사 추천",
    "source": "serper",
-   "intent": "general",
+   "intent": "direct",
    "published": "",
-   "found_at": "2027-01-01T08:28:41+09:00"
+   "found_at": "2027-01-01T13:00:03+09:00"
   },
   {
-   "url": "https://www.threads.com/@leedongwook_tax/post/DhmJM7DnVrv",
-   "author": "leedongwook_tax",
-   "text": "창업 세액감면 - 5년간 비수도권 최대 100%, 수도권 75%, 서울 등 과밀억제권역 50% 2. 군 복무 기간 - 최대 6년까지 나이에서 빼줌 3. 창업 취득세 감면 - 사업용 ...",
-   "title": "청년창업세액감면 받는 사장님들 주목🚨 나이도 충족! 지역 ...",
-   "keyword": "청년창업세액감면",
+   "url": "https://www.threads.com/@may.one_jiwon/post/DhnSmpqo9yT",
+   "author": "may.one_jiwon",
+   "text": "- 1,500곳 기업관리, 기장 재계약률 97.3% - 23년째 함께하시는 기업도 있음 - 한국세무사 + 미국세무사 협업 + 일본 세무회계사무소 협약까지!",
+   "title": "세무법인숲 윤대현세무사",
+   "keyword": "세무법인",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2027-01-01T08:28:41+09:00"
+   "found_at": "2027-01-01T13:00:03+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@woo_tae_6/post/Dhcqbz8ip0r",
+   "author": "woo_tae_6",
+   "text": "소개로만 고객이 오는 세무사 사무실은 고객을 스스로 늘릴 방법이 없다. 소개해주던 사장님이 가게를 접으면 그 길도 같이 없어진다. 소개받은 사람 ...",
+   "title": "소개로만 고객이 오는 세무사 사무실은 고객을 스스로 늘릴 ...",
+   "keyword": "세무사사무실",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2027-01-01T13:00:03+09:00"
+  },
+  {
+   "url": "https://www.threads.com/@hesunigram/post/Dhf6sVDH6bd",
+   "author": "hesunigram",
+   "text": "연초에 부산 여행을 다녀오려고 하는데, 관광객들은 모르는 우리동네 찐맛집 같은 곳들 있을까????? 메뉴는 다 상관없어! 시장통이어도 괜찮아!!",
+   "title": "기장손칼국수요!! 기장시장에있어요!!",
+   "keyword": "기장",
+   "source": "serper",
+   "intent": "general",
+   "published": "",
+   "found_at": "2027-01-01T13:00:03+09:00"
   }
  ],
  "source_status": {
@@ -85,7 +107,7 @@
   {
    "keyword": "세무법인",
    "engine": "threads_api",
-   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AxV6yTNGXd0HKmrQNcDNh-Y\"}}"
+   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"ACsEYhpOCkRkS682sr47fof\"}}"
   },
   {
    "keyword": "세무법인",
@@ -100,7 +122,7 @@
   {
    "keyword": "세무법인",
    "engine": "bing_proxy",
-   "error": "TimeoutError: The read operation timed out"
+   "error": "bing_html status=520"
   },
   {
    "keyword": "세무법인",
@@ -110,7 +132,7 @@
   {
    "keyword": "세무법인",
    "engine": "google_proxy",
-   "error": "google_html status=500"
+   "error": "TimeoutError: The read operation timed out"
   }
  ]
 }
