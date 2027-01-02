@@ -612,10 +612,52 @@
    "keyword": "세무사 구해요",
    "intent": "general",
    "text": "오늘이면 2026년은 끝나지만 세무대리인의 2026년은 이제 시작이다. · 이제시작이지ㅋㅋㅋ · 후 심호흡 한번 하고 시작합니다~~ · 내일부터 달리는거임?"
+  },
+  "https://www.threads.com/@geo_master1/post/DhbykD3EnOf": {
+   "first_seen": "2027-01-02T10:56:48+09:00",
+   "keyword": "세무사 추천",
+   "intent": "direct",
+   "text": "세무사 사무소는 네이버 플레이스만 잘 채워 두면 AI 추천에도 나온다고들 한다. \"세무사 추천\"을 물으면 맞는 말이다. 7월 2일부터 11월 29일까지 네이버 AI탭 답변 4,824 ..."
+  },
+  "https://www.threads.com/@gijang_color/post/DhjnzSimTkW": {
+   "first_seen": "2027-01-02T10:56:48+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "기장염색방| 기장미용실 기장염색 기장새치염색 기장뿌리염색 일광염색 일광뿌리염색 일광새치염색 (@gijang_color). 난 기장시장 근처에서 염색전문 헤어"
+  },
+  "https://www.threads.com/@gijang_color/post/DhcLvIMGcfl": {
+   "first_seen": "2027-01-02T10:56:48+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "기장염색방| 기장미용실 기장염색 … 해운대에서 '퍼펙트라인' 운영하고 있는 뷰티 디렉터예요! ​얼굴형도, 평소 화장하는 스타일도 다 다른데 똑같은 눈썹, 똑같은 메이크 ..."
+  },
+  "https://www.threads.com/@seoyk0903/post/DhemB9YjB5t": {
+   "first_seen": "2027-01-02T10:56:48+09:00",
+   "keyword": "청년창업세액감면",
+   "intent": "general",
+   "text": "세금 부담이 확 줄었어 · 1. 청년창업 세액감면 - 5년간 최대 100% 감면 2. 청년창업대출 - 최대 1억원(2%대 저금리) 3. 청년형 ISA - 최대 400만원 비과세 4. 청년 첫차 ..."
+  },
+  "https://www.threads.com/@taxshield89/post/DhloD6QH8xg": {
+   "first_seen": "2027-01-02T10:56:48+09:00",
+   "keyword": "청년창업세액감면",
+   "intent": "general",
+   "text": "유튜버도 창업 감면이 된다는 말만 듣고 소득세 환급부터 청구하시면 안 됩니다. 창업중소기업 세액감면(새로 창업한 중소기업의 세금을 줄여 주는 제도)은 유튜버라고 ..."
+  },
+  "https://www.threads.com/@aody.sng_/post/Dhe6EIGn_SC": {
+   "first_seen": "2027-01-02T10:56:48+09:00",
+   "keyword": "청년창업세액감면",
+   "intent": "general",
+   "text": "종합소득세를 내셨는데 \"창업감면\"을 못 들어보셨다면, 최근 5년 치 종합소득세 신고서를 확인해 보세요. 아래 요건이 맞으면 50~100% 감면 대상이고, 반영을 놓쳤다면 ..."
+  },
+  "https://www.threads.com/@pyoseontax_official/post/DhkpIo8iQb7": {
+   "first_seen": "2027-01-02T10:56:48+09:00",
+   "keyword": "청년창업세액감면",
+   "intent": "general",
+   "text": "2027년에 서울에서 창업하는 청년이 창업 감면 신청서를 내지 않으면 5년 동안 세금 2,500만원을 더 낼 수 있습니다. 소득세가 해마다 1,000만원 나오는 청년 사장님 ..."
   }
  },
  "initialized": true,
- "last_run_at": "2027-01-02T05:50:18+09:00",
+ "last_run_at": "2027-01-02T10:56:48+09:00",
  "last_check_at": "2026-12-29T12:27:56+09:00",
- "last_new_at": "2027-01-02T05:50:18+09:00"
+ "last_new_at": "2027-01-02T10:56:48+09:00"
 }
