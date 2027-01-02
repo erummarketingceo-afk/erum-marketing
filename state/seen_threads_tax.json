@@ -654,10 +654,40 @@
    "keyword": "청년창업세액감면",
    "intent": "general",
    "text": "2027년에 서울에서 창업하는 청년이 창업 감면 신청서를 내지 않으면 5년 동안 세금 2,500만원을 더 낼 수 있습니다. 소득세가 해마다 1,000만원 나오는 청년 사장님 ..."
+  },
+  "https://www.threads.com/@_socratax/post/Dhjjh9SH9RW": {
+   "first_seen": "2027-01-02T18:01:28+09:00",
+   "keyword": "세무상담",
+   "intent": "general",
+   "text": "진짜 세금에 대해서 너무 상담 받고 싶은데 세무사 사무실을 찾아가면 상담비가 얼마정도 되는지 아시는분...!"
+  },
+  "https://www.threads.com/@taxnode_song/post/Dhm0enAgVuc": {
+   "first_seen": "2027-01-02T18:01:28+09:00",
+   "keyword": "세무사사무실",
+   "intent": "general",
+   "text": "오늘 상담하고 세무사 사무실을 옮기신 대표님이 계셔. 10년 넘게 사업을 운영하신 분인데 그동안 궁금한 게 있어도 세무사와 직접 소통하기 어려워서 답답한 부분이 많았 ..."
+  },
+  "https://www.threads.com/@iiraraii/post/Dhe76Pgn9h-": {
+   "first_seen": "2027-01-02T18:01:28+09:00",
+   "keyword": "기장",
+   "intent": "general",
+   "text": "아이랑 가기 좋은 이유 아기의자, 개별룸, 대형룸 다 갖춰져 있고 홀도 넓어서 유모차나 대가족 움직이기 편해. 갓 지은 솥밥에 숭늉까지 나오고 잡채, 생선구이, ..."
+  },
+  "https://www.threads.com/@budgee1234/post/DhrfYGIFJhY": {
+   "first_seen": "2027-01-02T18:01:28+09:00",
+   "keyword": "청년창업세액감면",
+   "intent": "general",
+   "text": "1. 청년창업사관학교 - 사업화 자금 최대 1억원 2. 청년전용창업자금 - 최대 1억원, 연 2.5% 고정 3. · 창업 당시 34세 이하에 수도권 밖이면 세액감면이 5년 100%임."
+  },
+  "https://www.threads.com/@bongmi7/post/Dhgw1MSo5zV": {
+   "first_seen": "2027-01-02T18:01:28+09:00",
+   "keyword": "세무사 추천",
+   "intent": "general",
+   "text": "지피티 프로100이상이면 복식부기도 세무사 필요없습니다. 코덱스로 세무 프로그램짜서 하면 됩니다. 1년전엔 에이아이 성능문제로 좀 힘들것 같았는데 지금은 쌉가능 ..."
   }
  },
  "initialized": true,
- "last_run_at": "2027-01-02T10:56:48+09:00",
+ "last_run_at": "2027-01-02T18:01:28+09:00",
  "last_check_at": "2026-12-29T12:27:56+09:00",
- "last_new_at": "2027-01-02T10:56:48+09:00"
+ "last_new_at": "2027-01-02T18:01:28+09:00"
 }
