@@ -1,65 +1,43 @@
 {
  "version": 1,
- "run_id": "2027-01-02T09:01:28Z",
- "generated_at": "2027-01-02T18:01:28+09:00",
+ "run_id": "2027-01-02T16:12:07Z",
+ "generated_at": "2027-01-03T01:12:07+09:00",
  "has_new": true,
- "new_count": 5,
+ "new_count": 3,
  "remaining_unreported": 0,
  "items": [
   {
-   "url": "https://www.threads.com/@_socratax/post/Dhjjh9SH9RW",
-   "author": "_socratax",
-   "text": "진짜 세금에 대해서 너무 상담 받고 싶은데 세무사 사무실을 찾아가면 상담비가 얼마정도 되는지 아시는분...!",
-   "title": "이제 1월에 필요해 부가세 신고해야 해서",
+   "url": "https://www.threads.com/@tax_sina/post/Dheuhxwn3Wd",
+   "author": "tax_sina",
+   "text": "신아 파트너스 세무회계사무소에서 상담해드리겠습니다. 전화 상담 및 방문 상담 가능하십니다. 편하신 시간에 연락주세요^^ ... 신고 전 두 세무사가 서로 확인합니다. 한 ...",
+   "title": "신아 파트너스 세무회계사무소에서 상담해드리겠습니다. ...",
    "keyword": "세무상담",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2027-01-02T18:01:28+09:00"
+   "found_at": "2027-01-03T01:12:07+09:00"
   },
   {
-   "url": "https://www.threads.com/@taxnode_song/post/Dhm0enAgVuc",
-   "author": "taxnode_song",
-   "text": "오늘 상담하고 세무사 사무실을 옮기신 대표님이 계셔. 10년 넘게 사업을 운영하신 분인데 그동안 궁금한 게 있어도 세무사와 직접 소통하기 어려워서 답답한 부분이 많았 ...",
-   "title": "12월 31일에 세무사가 제일 듣고 싶은 말.",
-   "keyword": "세무사사무실",
+   "url": "https://www.threads.com/@hojae0111/post/DhjV_QKAhEr",
+   "author": "hojae0111",
+   "text": "AI 활용을 고민해 오신 사장님, 댓글에 '세팅'을 남겨 주시면 DM으로 지원서를 보내 드립니다. 지원서를 읽고 업체 한 곳을 추첨해 세무상담과 함께 도와드리겠습니다.",
+   "title": "ai가 세무업계를 없앴다고?",
+   "keyword": "세무상담",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2027-01-02T18:01:28+09:00"
+   "found_at": "2027-01-03T01:12:07+09:00"
   },
   {
-   "url": "https://www.threads.com/@iiraraii/post/Dhe76Pgn9h-",
-   "author": "iiraraii",
-   "text": "아이랑 가기 좋은 이유 아기의자, 개별룸, 대형룸 다 갖춰져 있고 홀도 넓어서 유모차나 대가족 움직이기 편해. 갓 지은 솥밥에 숭늉까지 나오고 잡채, 생선구이, ...",
-   "title": "기장 풍원장시골밥상",
-   "keyword": "기장",
+   "url": "https://www.threads.com/@srai.co.kr/post/Dhrd3bFFubt",
+   "author": "srai.co.kr",
+   "text": "회계사 영상은 결산 한 달 전에 찍어둬요 연말이 가까워지면 결산, 세금 질문이 늘어나요. 그때 찍으면 이미 늦어요. 1) 대표님들이 제일 많이 하는 질문 ...",
+   "title": "회계사 1차 계산문제, 앞에서부터 다 풀면 시간이 먼저 끝 ...",
+   "keyword": "세무사 구해요",
    "source": "serper",
    "intent": "general",
    "published": "",
-   "found_at": "2027-01-02T18:01:28+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@budgee1234/post/DhrfYGIFJhY",
-   "author": "budgee1234",
-   "text": "1. 청년창업사관학교 - 사업화 자금 최대 1억원 2. 청년전용창업자금 - 최대 1억원, 연 2.5% 고정 3. · 창업 당시 34세 이하에 수도권 밖이면 세액감면이 5년 100%임.",
-   "title": "📌 창업할 2030, 사업화 1억원부터 봐라 1. 청년창업사관학교",
-   "keyword": "청년창업세액감면",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2027-01-02T18:01:28+09:00"
-  },
-  {
-   "url": "https://www.threads.com/@bongmi7/post/Dhgw1MSo5zV",
-   "author": "bongmi7",
-   "text": "지피티 프로100이상이면 복식부기도 세무사 필요없습니다. 코덱스로 세무 프로그램짜서 하면 됩니다. 1년전엔 에이아이 성능문제로 좀 힘들것 같았는데 지금은 쌉가능 ...",
-   "title": "응원합니다 세무기장 추천해줄까?",
-   "keyword": "세무사 추천",
-   "source": "serper",
-   "intent": "general",
-   "published": "",
-   "found_at": "2027-01-02T18:01:28+09:00"
+   "found_at": "2027-01-03T01:12:07+09:00"
   }
  ],
  "source_status": {
@@ -96,7 +74,7 @@
   "bing_proxy": {
    "calls": 1,
    "threads_posts": 0,
-   "blocked": 1
+   "blocked": 0
   },
   "google_html": {
    "calls": 1,
@@ -118,7 +96,7 @@
   {
    "keyword": "세무법인",
    "engine": "threads_api",
-   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"ARrFD-IEB3HGLSzIjkSxB6m\"}}"
+   "error": "threads_api HTTP 403: {\"error\":{\"message\":\"Application does not have permission for this action\",\"code\":10,\"type\":\"THApiException\",\"fbtrace_id\":\"AR8U7ac48tKmMbbBVG9ZT70\"}}"
   },
   {
    "keyword": "세무법인",
@@ -132,18 +110,13 @@
   },
   {
    "keyword": "세무법인",
-   "engine": "bing_proxy",
-   "error": "TimeoutError: The read operation timed out"
-  },
-  {
-   "keyword": "세무법인",
    "engine": "google_html",
    "error": "google_html status=200"
   },
   {
    "keyword": "세무법인",
    "engine": "google_proxy",
-   "error": "TimeoutError: The read operation timed out"
+   "error": "google_html status=200"
   }
  ]
 }
